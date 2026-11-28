@@ -437,14 +437,28 @@ $$;
 --
 --  تُعرَّف قبل recompute_market_state لأن plpgsql يتحقق من وجود الدوال
 --  المستدعاة عند الإنشاء (check_function_bodies).
+--
+--  واليوم الذي تُكتب فيه اللقطة هو يوم *الدليل*، لا يوم تشغيل cron.
+--  `now() at time zone tz` كتب تصويتاً رآه التجار الساعة 23:50 على يوم الغد،
+--  لأن أول إعادة حساب بعده وقعت 00:05. و«مفتوح» صفة لاصقة في السجل (حتى لا
+--  يمحوها إغلاق المساء)، فخلية يوم لم يفتح فيه السوق بقيت «مفتوح» في التقويم
+--  إلى الأبد — والفرق بين «فتح اليوم» و«فتح أمس» هو بالضبط السؤال الذي يفتح
+--  التاجر هذا التبويب ليطرحه. p_evidence هو وقت أحدث تصويت مُحتسب (أو وقت
+--  قرار الإدارة)؛ غيابه يعني «لا دليل»، ويبقى اليوم هو اليوم.
 -- -----------------------------------------------------------------------------
+-- The signature gains a parameter, so the old one must go: `create or replace`
+-- with an extra defaulted argument creates an *overload*, and every 6-argument
+-- call then fails with "function is not unique".
+drop function if exists public.snapshot_day(text, text, text, text, double precision, text);
+
 create or replace function public.snapshot_day(
-    p_slug   text,
-    p_status text,
-    p_opens  text,
-    p_closes text,
-    p_conf   double precision,
-    p_source text
+    p_slug     text,
+    p_status   text,
+    p_opens    text,
+    p_closes   text,
+    p_conf     double precision,
+    p_source   text,
+    p_evidence timestamptz
 ) returns void
 language plpgsql
 security definer
@@ -457,7 +471,7 @@ begin
     select * into m from public.markets where slug = p_slug;
     if not found then return; end if;
 
-    d := (now() at time zone m.timezone)::date;
+    d := (coalesce(p_evidence, now()) at time zone m.timezone)::date;
 
     if p_status in ('open','closed') then
         insert into public.state_history
@@ -502,7 +516,7 @@ begin
 end;
 $$;
 
-revoke all on function public.snapshot_day(text, text, text, text, double precision, text) from public;
+revoke all on function public.snapshot_day(text, text, text, text, double precision, text, timestamptz) from public;
 
 -- إعادة حساب حالة سوق واحد. تُستدعى من cron ومن الـ trigger.
 create or replace function public.recompute_market_state(p_slug text)
@@ -571,7 +585,12 @@ begin
 
         -- An official closure is the most important row in the history; it used
         -- to be lost because this branch returned before writing it.
-        perform public.snapshot_day(p_slug, ov.status, ov.opens_at, ov.closes_at, 1.0, 'admin');
+        -- NULL on purpose, unlike the traders' branch: an override is a standing
+        -- instruction that covers every day it is valid for, so each pass has to
+        -- stamp the day it is covering. Passing `ov.updated_at` would mark only the
+        -- day the closure was announced and leave the rest of a three-day shutdown
+        -- looking like nobody knew.
+        perform public.snapshot_day(p_slug, ov.status, ov.opens_at, ov.closes_at, 1.0, 'admin', null);
         return;
     end if;
 
@@ -724,7 +743,7 @@ begin
     -- heard about, and the honest "لا سجل بعد" state became unreachable.
     -- An unknown verdict is only worth recording when someone actually voted.
     if v_status <> 'unknown' or v_total_w > 0 then
-        perform public.snapshot_day(p_slug, v_status, v_opens, v_closes, v_conf, 'traders');
+        perform public.snapshot_day(p_slug, v_status, v_opens, v_closes, v_conf, 'traders', v_evidence);
     end if;
 
     -- Reputation: a vote that matched the consensus raises the device; a lone
