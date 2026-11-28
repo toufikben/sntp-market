@@ -44,7 +44,7 @@ import java.time.YearMonth
  * invented.
  */
 @Composable
-fun HistorySection(history: Map<String, String>, fromCache: Boolean) {
+fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured: Boolean) {
     val today = MarketTime.today()
     val currentMonth = YearMonth.from(today)
 
@@ -166,7 +166,18 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean) {
     // failed request that did not fail — the read succeeded and the archive is
     // what is thin. The caveat line is the same one drawn under a populated grid,
     // because it is the only claim that is true either way.
-    if (fromCache) {
+    if (!configured) {
+        // A build without a server is not offline. It used to print «لا يوجد اتصال»
+        // over a working 4G connection, blaming the network for a missing URL and
+        // telling the trader to wait for something that would never change.
+        Text(
+            text = stringResource(R.string.history_not_configured),
+            style = MaterialTheme.typography.bodyMedium,
+            color = SntpColors.TextSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    } else if (fromCache) {
         Text(
             text = stringResource(
                 if (history.isEmpty()) R.string.history_offline else R.string.history_cached
