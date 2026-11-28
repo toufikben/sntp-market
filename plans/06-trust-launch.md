@@ -145,6 +145,7 @@ git add . && git commit -m "feat(notifications: OEM battery guidance" && git pus
 ### Task 6: بوابة الإطلاق
 
 - [ ] CI أخضر لكل المخططات.
+- [ ] **Final multi-round audit after completion:** 3 independent passes on final tree: (1) logic vs `00-spec.md`, (2) code/SQL/Edge/Compose, (3) cross-phase interface conflicts. Every finding recorded in `plans/99-audit.md` with fix + evidence; no launch before clean rounds.
 - [ ] AR/FR متطابقتان (العدد النهائي يُسجَّل في audit).
 - [ ] لا تحصيل قبل Task 5 من Phase 0.
 - [ ] Supabase جديد + أسرار GitHub جاهزة.
