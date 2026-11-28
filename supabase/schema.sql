@@ -538,6 +538,7 @@ declare
     v_closes     text := null;
     v_prev_status text;
     v_evidence   timestamptz;
+    v_snapshot   timestamptz;
 begin
     select * into m from public.markets where slug = p_slug and active;
     if not found then return; end if;
@@ -704,6 +705,22 @@ begin
        and counted
        and public.observed_at(client_time, server_time) > now() - interval '3 hours';
 
+    -- The day written into the archive is the day of the evidence that *won*, not
+    -- the newest vote of any side. Three traders seeing «open» at 23:50 and one
+    -- dissenter at 00:02 still produce «open», but v_evidence would be 00:02 and
+    -- that verdict would land on tomorrow's cell — a day nobody confirmed as open.
+    -- For an unconfirmed verdict there is no winning side, so the newest vote is
+    -- the evidence: it is what made the answer uncertain.
+    v_snapshot := v_evidence;
+    if v_status in ('open','closed') then
+        select max(public.observed_at(client_time, server_time)) into v_snapshot
+          from public.reports
+         where market_slug = p_slug
+           and counted
+           and status = v_status
+           and public.observed_at(client_time, server_time) > now() - interval '3 hours';
+    end if;
+
     -- Same upsert, same reason: the traders' verdict must survive a market whose
     -- `market_state` row was never created.
     insert into public.market_state as ms (
@@ -743,7 +760,7 @@ begin
     -- heard about, and the honest "لا سجل بعد" state became unreachable.
     -- An unknown verdict is only worth recording when someone actually voted.
     if v_status <> 'unknown' or v_total_w > 0 then
-        perform public.snapshot_day(p_slug, v_status, v_opens, v_closes, v_conf, 'traders', v_evidence);
+        perform public.snapshot_day(p_slug, v_status, v_opens, v_closes, v_conf, 'traders', v_snapshot);
     end if;
 
     -- Reputation: a vote that matched the consensus raises the device; a lone
