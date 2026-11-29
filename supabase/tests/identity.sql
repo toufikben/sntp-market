@@ -27,8 +27,27 @@ end $$;
 reset role;
 
 -- Identity tables exist. to_regclass works regardless of the caller's role.
-select to_regclass('public.profiles'), to_regclass('public.integrity_grants');
-select current_user, current_setting('role');
+select 1/0 where to_regclass('public.profiles') is null;
+select 1/0 where to_regclass('public.integrity_grants') is null;
+
+-- Both identity tables have RLS enabled; integrity_grants has no client policy
+-- at all (only the service role may touch it).
+select 1/0 where not (
+    select c.relrowsecurity from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'profiles'
+);
+select 1/0 where not (
+    select c.relrowsecurity from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'integrity_grants'
+);
+select 1/0 where exists (
+    select 1 from pg_policy p
+    join pg_class c on c.oid = p.polrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'integrity_grants'
+);
 
 -- Two test users.
 insert into auth.users (id) values
