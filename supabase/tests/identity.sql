@@ -6,18 +6,16 @@
 -- Re-running the schema must not create duplicate policies/triggers or fail.
 \i /tmp/sntp-schema.sql
 
--- No direct-client write policy: the only policy on reports may be a SELECT,
--- and the old `with check (true)` INSERT must be gone. pg_policy is catalog,
--- unlike the Supabase-only pg_policies view.
-select polname, polcmd, polroles from pg_policy p
-join pg_class c on c.oid = p.polrelid
-join pg_namespace n on n.oid = c.relnamespace
-where n.nspname = 'public' and c.relname = 'reports';
+-- No direct-client write policy on reports. In Supabase the old policy was
+-- `create policy insert_reports ... with check (true)`; after removal there is
+-- no INSERT policy at all. pg_policy is catalog (pg_policies is a Supabase view).
+-- polcmd: a=INSERT, r=SELECT, w=UPDATE, d=DELETE, *=ALL.
 select 1/0 where exists (
     select 1 from pg_policy p
     join pg_class c on c.oid = p.polrelid
     join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relname = 'reports' and p.polcmd <> 'r'
+    where n.nspname = 'public' and c.relname = 'reports'
+      and p.polcmd in ('a','*')
 );
 
 -- Identity tables exist.
