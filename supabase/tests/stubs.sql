@@ -9,7 +9,7 @@ end $$;
 -- Auth schema/helpers. auth.uid() always null here: RLS write paths are tested
 -- through their security-definer functions, not by impersonating a user.
 -- Supabase's event triggers create this view lazily; stock postgres lacks it.
-create view if not exists pg_policies as
+create or replace view pg_policies as
 select
     n.nspname as schemaname,
     c.relname as tablename,
