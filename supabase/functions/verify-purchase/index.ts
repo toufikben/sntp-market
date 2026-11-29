@@ -2,7 +2,6 @@ import { verifyPurchase, type PurchaseState } from "../_shared/billing.ts";
 
 export interface Deps {
   db: any;
-  userId: string;
   verify: (
     packageName: string,
     sku: string,
