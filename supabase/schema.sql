@@ -114,6 +114,36 @@ on conflict (id) do nothing;
 -- -----------------------------------------------------------------------------
 -- 4. الأجهزة والسمعة
 -- -----------------------------------------------------------------------------
+-- -----------------------------------------------------------------------------
+-- Shop submissions and ownership claims. Nothing here publishes directly:
+-- a moderator approves in Dashboard and writes to `shops`.
+-- -----------------------------------------------------------------------------
+create table if not exists public.shop_claims (
+    id bigserial primary key,
+    shop_id text references public.shops(id) on delete cascade,
+    market_slug text not null references public.markets(slug) on delete cascade,
+    user_id uuid not null references auth.users(id) on delete cascade,
+    name text,
+    category text,
+    phone text,
+    whatsapp text,
+    shop_number text,
+    description text,
+    image_path text,
+    lat double precision,
+    lng double precision,
+    status text not null default 'pending' check (status in ('pending','approved','rejected')),
+    review_note text,
+    created_at timestamptz not null default now(),
+    reviewed_at timestamptz,
+    reviewed_by uuid
+);
+alter table public.shop_claims enable row level security;
+drop policy if exists read_own_claims on public.shop_claims;
+create policy read_own_claims on public.shop_claims
+    for select using (user_id = auth.uid());
+grant select on public.shop_claims to authenticated;
+
 create table if not exists public.devices (
     device_id     text primary key,
     reputation    int  not null default 100,   -- 100 = عادي، 180 = موثوق جداً، 40 = مشكوك فيه
