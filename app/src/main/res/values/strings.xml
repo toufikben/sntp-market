@@ -221,4 +221,16 @@
     <string name="forecast_saved">حفط التوقع</string>
     <string name="forecast_bad_time">الوقت يجب أن يكون HH:mm</string>
     <string name="forecast_failed">تعذر الإرسال</string>
+    <string name="feedback_title">أبلغ عن خطأ</string>
+    <string name="feedback_wrong_time">وقت فتح/إغلاق خاطئ</string>
+    <string name="feedback_wrong_shop">معلومة محل خاطئة</string>
+    <string name="feedback_ad">إعلان مخالف</string>
+    <string name="feedback_other">أخرى</string>
+    <string name="feedback_text">اكتب البلاغ</string>
+    <string name="feedback_submit">إرسال البلاغ</string>
+    <string name="feedback_sent">أُرسل البلاغ وسيُراجعه المشرف</string>
+    <string name="feedback_failed">تعذر إرسال البلاغ</string>
+    <string name="ramadan_advisory">قد تتغير الأوقات في رمضان — تحقق من تصويت التجار</string>
+    <string name="settings_oem">ضبط الإشعارات على جهازك</string>
+    <string name="settings_oem_desc">على Xiaomi وOppo وRealme، فعّل التشغيل التلقائي والسماح بإشعارات الخلفية للتطبيق؛ قد يتأخر الإشعار إذا قفل النظام التطبيق.</string>
 </resources>

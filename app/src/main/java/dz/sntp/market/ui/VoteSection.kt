@@ -141,6 +141,14 @@ fun WeekSection(
         style = MaterialTheme.typography.labelSmall,
         color = SntpColors.TextSecondary,
     )
+    if (dz.sntp.market.util.HijriCalendar.isRamadan(today)) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.ramadan_advisory),
+            style = MaterialTheme.typography.labelSmall,
+            color = SntpColors.DeepGreen,
+        )
+    }
     Spacer(Modifier.height(12.dp))
 
     val today = MarketTime.today()

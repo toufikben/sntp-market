@@ -401,6 +401,7 @@ private fun MainContent(
                             onOpenBattery = { openBatterySettings(context) },
                             onPrivacy = { openUrl(context, PRIVACY_URL) },
                             onUpgrade = { vm.setShowUpgrade(true) },
+                            onFeedback = { vm.showFeedback(true) },
                             onDeleteAccount = { vm.requestDeleteAccount() },
                             onClose = { vm.setShowSettings(false) },
                         )
@@ -463,6 +464,14 @@ private fun MainContent(
             onSubmit = { status, opens, closes -> vm.submitForecast(status, opens, closes) },
             onDismiss = { vm.openForecast(null) },
         )
+
+        if (ui.showFeedback) {
+            FeedbackDialog(
+                result = ui.feedbackResult,
+                onSubmit = { kind, text -> vm.submitFeedback(kind, text) },
+                onDismiss = { vm.showFeedback(false) },
+            )
+        }
 
         AddShopDialog(
             visible = ui.showAddShop,

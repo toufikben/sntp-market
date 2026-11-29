@@ -147,6 +147,25 @@ on conflict (id) do nothing;
 
 
 -- -----------------------------------------------------------------------------
+-- User reports: a trader can flag bad data; the row stays open until an admin
+-- resolves it. The user can read his own reports but never edit their status.
+-- -----------------------------------------------------------------------------
+create table if not exists public.feedback (
+    id bigserial primary key,
+    user_id uuid references auth.users(id) on delete set null,
+    market_slug text references public.markets(slug) on delete cascade,
+    kind text not null check (kind in ('wrong_time','wrong_shop','ad','other')),
+    text text not null,
+    status text not null default 'open' check (status in ('open','resolved','rejected')),
+    admin_note text,
+    created_at timestamptz not null default now()
+);
+alter table public.feedback enable row level security;
+drop policy if exists read_own_feedback on public.feedback;
+create policy read_own_feedback on public.feedback for select using (user_id = auth.uid());
+grant select on public.feedback to authenticated;
+
+-- -----------------------------------------------------------------------------
 -- Trader forecasts: one row per (market, day, user). A single vote never
 -- confirms a week; each day is counted on its own.
 -- -----------------------------------------------------------------------------

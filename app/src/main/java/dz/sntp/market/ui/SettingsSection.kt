@@ -43,6 +43,7 @@ fun SettingsSection(
     onOpenBattery: () -> Unit,
     onPrivacy: () -> Unit,
     onUpgrade: () -> Unit,
+    onFeedback: () -> Unit,
     onDeleteAccount: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -95,6 +96,20 @@ fun SettingsSection(
     }
 
     HorizontalDivider(color = SntpColors.Divider, modifier = Modifier.padding(vertical = 4.dp))
+
+    Column(Modifier.padding(vertical = 12.dp)) {
+        Text(
+            text = stringResource(R.string.settings_oem),
+            style = MaterialTheme.typography.bodyLarge,
+            color = SntpColors.TextPrimary,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = stringResource(R.string.settings_oem_desc),
+            style = MaterialTheme.typography.labelSmall,
+            color = SntpColors.TextSecondary,
+        )
+    }
 
     SettingRow(
         title = stringResource(R.string.settings_battery),
@@ -158,6 +173,16 @@ fun SettingsSection(
                 )
             }
         }
+    }
+
+    HorizontalDivider(color = SntpColors.Divider, modifier = Modifier.padding(vertical = 4.dp))
+
+    TextButton(onClick = onFeedback) {
+        Text(
+            stringResource(R.string.feedback_title),
+            color = SntpColors.DeepGreen,
+            fontWeight = FontWeight.Bold,
+        )
     }
 
     HorizontalDivider(color = SntpColors.Divider, modifier = Modifier.padding(vertical = 4.dp))

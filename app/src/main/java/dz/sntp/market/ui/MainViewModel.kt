@@ -76,6 +76,8 @@ data class UiState(
     val showSettings: Boolean = false,
     val forecastDay: String? = null,
     val forecastResult: String? = null,
+    val showFeedback: Boolean = false,
+    val feedbackResult: String? = null,
     val addShopResult: String? = null,
     val versionName: String = BuildConfig.VERSION_NAME,
 )
@@ -402,6 +404,32 @@ class MainViewModel : ViewModel() {
         .replace("\\", "\\\\")
         .replace("\"", "\\\"")
         .replace("\n", "\\n")
+
+    fun showFeedback(show: Boolean) = _ui.update {
+        it.copy(showFeedback = show, feedbackResult = null)
+    }
+
+    fun submitFeedback(kind: String, text: String) {
+        if (text.isBlank()) {
+            _ui.update { it.copy(feedbackResult = "failed") }
+            return
+        }
+        viewModelScope.launch {
+            val session = app.auth.ensureIdentity().getOrNull()
+            if (session == null) {
+                _ui.update { it.copy(feedbackResult = "failed") }
+                return@launch
+            }
+            val q = "\""
+            fun f(name: String, value: String) = q + name + q + ":" + q + value + q
+            val body = "{" + f("market", repo.marketSlug) + "," +
+                f("kind", kind) + "," + f("text", escapeJson(text)) + "}"
+            val result = repo.postFunction("submit-feedback", body, session)
+            _ui.update {
+                it.copy(feedbackResult = if (result.isSuccess) "sent" else "failed")
+            }
+        }
+    }
 
     fun requestDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = true) }
     fun cancelDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = false) }

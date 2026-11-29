@@ -247,3 +247,19 @@ begin
     reset role;
     if v_visible <> 0 then raise exception 'inactive announcement must be hidden'; end if;
 end $$;
+
+
+-- Feedback: default open, only the author can read it.
+insert into public.feedback (user_id, market_slug, kind, text)
+values ('00000000-0000-0000-0000-000000000001', 'fc', 'wrong_time', 'test');
+select pg_temp.expect(
+    (select status from public.feedback where kind = 'wrong_time' limit 1) = 'open',
+    'new report is open');
+do $$
+declare v_visible int;
+begin
+    set local role authenticated;
+    select count(*) into v_visible from public.feedback;
+    reset role;
+    if v_visible <> 1 then raise exception 'author must see own report'; end if;
+end $$;
