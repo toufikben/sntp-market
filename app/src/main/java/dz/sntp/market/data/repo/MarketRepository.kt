@@ -2,7 +2,9 @@ package dz.sntp.market.data.repo
 
 import android.content.Context
 import dz.sntp.market.data.local.Prefs
+import dz.sntp.market.data.model.AdItem
 import dz.sntp.market.data.model.DaySchedule
+import dz.sntp.market.data.model.filterLiveAds
 import dz.sntp.market.data.model.Freshness
 import dz.sntp.market.data.model.MarketState
 import dz.sntp.market.data.model.MarketStateDto
@@ -387,6 +389,22 @@ class MarketRepository(
             )
         }
         client.postFunction("vote", payload, bearer)
+    }
+
+    /**
+     * Live paid offers only. The client re-checks the campaign window and caps
+     * the list at 10; RLS is necessary but never trusted as the only guard.
+     */
+    suspend fun loadAdItems(): List<AdItem> {
+        if (!isConfigured) return emptyList()
+        val body = client.get(
+            "ad_items?select=*,campaigns!inner(market_slug,starts_at,ends_at,active)" +
+            "&campaigns.market_slug=eq.$marketSlug&campaigns.active=eq.true" +
+            "&order=sort_order.asc,id.asc"
+        ).getOrNull() ?: return emptyList()
+        val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
+            .getOrDefault(emptyList())
+        return filterLiveAds(all, java.time.Instant.now().toString())
     }
 
     /** Edge function call, with the caller's JWT forwarded. */
