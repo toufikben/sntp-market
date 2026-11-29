@@ -606,6 +606,114 @@ create table if not exists public.admin_actions (
     created_at timestamptz not null default now()
 );
 
+-- -----------------------------------------------------------------------------
+-- مراجعة طلبات المحلات.
+--
+-- بدون هذه الدالة كان الطلب يدخل الطابور ولا يخرج منه أبداً: `shop_claims` يُكتب
+-- فقط، و`shops` لا يُكتب إلا من Dashboard. أي أن «الإضافة تحت المراجعة» كانت
+-- وعداً بلا طريق تنفيذ. الدالة هنا هي الطريق: المراجع (reviewer أو admin) يوافق
+-- أو يرفض، والموافقة وحدها هي التي تنشر.
+--
+-- `security definer` لأن RLS على `shops` تمنع الكتابة من التطبيق، و`is_reviewer()`
+-- هي البوابة. كل قرار يُسجَّل في `admin_actions` بـactor وpayload، لأن الموافقة
+-- على محل ليست حدثاً بلا شاهد.
+-- -----------------------------------------------------------------------------
+create or replace function public.review_shop_claim(
+    p_claim_id bigint,
+    p_decision text,
+    p_note     text default null
+) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+    c          public.shop_claims;
+    v_device   text;
+    v_shop_id  text;
+    v_old      jsonb;
+begin
+    if not public.is_reviewer() then
+        raise exception 'not a reviewer' using errcode = '42501';
+    end if;
+    if p_decision not in ('approved','rejected') then
+        raise exception 'bad decision %', p_decision using errcode = '22023';
+    end if;
+
+    select * into c from public.shop_claims where id = p_claim_id for update;
+    if not found then
+        raise exception 'no such claim' using errcode = 'P0002';
+    end if;
+    -- القرار نهائي: إعادة المراجعة تعني طلباً جديداً، لا تعديلاً صامتاً على قرار
+    -- سابق. وإلا صار ممكناً نشر محل ثم إخفاؤه بلا أثر واضح في السجل.
+    if c.status <> 'pending' then
+        raise exception 'claim already %', c.status using errcode = '22023';
+    end if;
+
+    if p_decision = 'approved' then
+        if c.shop_id is not null then
+            -- ادعاء ملكية: نحدّث المحل القائم، ولا ننشئ نسخة ثانية منه.
+            select to_jsonb(s) into v_old from public.shops s where s.id = c.shop_id;
+            if v_old is null then
+                raise exception 'claimed shop no longer exists' using errcode = 'P0002';
+            end if;
+            if (v_old->>'market_slug') <> c.market_slug then
+                raise exception 'claim market does not match the shop' using errcode = '22023';
+            end if;
+
+            select p.device_id into v_device from public.profiles p where p.user_id = c.user_id;
+
+            update public.shops s set
+                verified_owner = true,
+                owner_device   = coalesce(s.owner_device, v_device),
+                phone          = coalesce(s.phone, c.phone),
+                whatsapp       = coalesce(s.whatsapp, c.whatsapp),
+                lat            = coalesce(s.lat, c.lat),
+                lng            = coalesce(s.lng, c.lng),
+                image_path     = coalesce(s.image_path, c.image_path)
+             where s.id = c.shop_id;
+            v_shop_id := c.shop_id;
+        else
+            -- محل جديد. المعرّف من رقم الطلب: فريد، ولا يعتمد على اسم قد يتكرر.
+            v_shop_id := c.market_slug || '-claim-' || c.id::text;
+            insert into public.shops (
+                id, market_slug, name, category, phone, whatsapp, shop_number,
+                lat, lng, image_path, active
+            ) values (
+                v_shop_id, c.market_slug, coalesce(nullif(c.name,''), 'محل'), c.category,
+                c.phone, c.whatsapp, c.shop_number, c.lat, c.lng, c.image_path,
+                -- الموافقة هي النشر. الطلب نفسه لا يصل إلى `shops` قبلها.
+                true
+            )
+            on conflict (id) do nothing;
+            v_old := null;
+        end if;
+    end if;
+
+    update public.shop_claims set
+        status      = p_decision,
+        review_note = p_note,
+        reviewed_at = now(),
+        reviewed_by = auth.uid()
+     where id = p_claim_id;
+
+    insert into public.admin_actions (actor, action, market_slug, payload)
+    values (
+        auth.uid()::text,
+        case when c.shop_id is null then 'add_shop' else 'claim_shop' end,
+        c.market_slug,
+        jsonb_build_object(
+            'claim_id', c.id,
+            'decision', p_decision,
+            'shop_id',  v_shop_id,
+            'old',      v_old,
+            'note',     p_note
+        )
+    );
+
+    return v_shop_id;
+end $$;
+
+revoke all on function public.review_shop_claim(bigint, text, text) from public;
+grant execute on function public.review_shop_claim(bigint, text, text) to authenticated;
+
 -- =============================================================================
 --  المحرّك: وزن كل تصويت + الإجماع
 -- =============================================================================

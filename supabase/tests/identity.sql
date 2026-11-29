@@ -264,3 +264,130 @@ begin
     reset role;
     if v_visible <> 1 then raise exception 'author must see own report'; end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Shop moderation: a claim is a queue entry, and only a reviewer's approval
+-- publishes. Before `review_shop_claim` existed a row could be written and never
+-- acted on, so "add a shop under review" was a promise with no executor.
+-- Written as one block because `\gset` variables are not interpolated inside a
+-- dollar-quoted body.
+-- ---------------------------------------------------------------------------
+insert into public.markets (id,slug,name_ar,name_fr,lat,lng)
+values ('mt','mt','a','b',0,0) on conflict do nothing;
+insert into auth.users (id) values
+    ('00000000-0000-0000-0000-0000000000a1'),
+    ('00000000-0000-0000-0000-0000000000a2'),
+    ('00000000-0000-0000-0000-0000000000a3')
+on conflict do nothing;
+insert into public.profiles (user_id, role) values
+    ('00000000-0000-0000-0000-0000000000a1', 'user'),
+    ('00000000-0000-0000-0000-0000000000a2', 'reviewer')
+on conflict (user_id) do update set role = excluded.role;
+
+do $$
+declare
+    v_claim  bigint;
+    v_claim2 bigint;
+    v_claim3 bigint;
+    v_shops  int;
+begin
+    -- A plain user submits a new shop.
+    insert into public.shop_claims
+        (market_slug, user_id, name, category, phone, lat, lng)
+    values ('mt','00000000-0000-0000-0000-0000000000a1',
+            'محل الاختبار','أحذية','0550000000',36.72,3.17)
+    returning id into v_claim;
+
+    if (select count(*) from public.shops where market_slug = 'mt') <> 0 then
+        raise exception 'a pending claim must not create a shop';
+    end if;
+
+    -- A plain user cannot approve, and the refusal publishes nothing.
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000a1', true);
+    set local role authenticated;
+    begin
+        perform public.review_shop_claim(v_claim, 'approved');
+        raise exception 'a plain user approved a claim';
+    exception when insufficient_privilege then null;
+    end;
+    reset role;
+
+    if (select count(*) from public.shops where market_slug = 'mt') <> 0 then
+        raise exception 'a refused approval must not publish anything';
+    end if;
+
+    -- A reviewer's approval publishes exactly one shop and records the decision.
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000a2', true);
+    set local role authenticated;
+    perform public.review_shop_claim(v_claim, 'approved', 'ok');
+    reset role;
+
+    if (select count(*) from public.shops where market_slug = 'mt') <> 1 then
+        raise exception 'approval must publish exactly one shop';
+    end if;
+    if (select phone from public.shops where market_slug = 'mt') <> '0550000000' then
+        raise exception 'the published shop must carry the submitted phone';
+    end if;
+    if (select status from public.shop_claims where id = v_claim) <> 'approved' then
+        raise exception 'the claim must be marked approved';
+    end if;
+    if (select reviewed_by from public.shop_claims where id = v_claim)
+       <> '00000000-0000-0000-0000-0000000000a2'::uuid then
+        raise exception 'the reviewer must be recorded';
+    end if;
+    if (select count(*) from public.admin_actions
+         where action = 'add_shop' and market_slug = 'mt') <> 1 then
+        raise exception 'the approval must be in the audit log';
+    end if;
+
+    -- A second decision on the same claim is refused: the first one is final.
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000a2', true);
+    set local role authenticated;
+    begin
+        perform public.review_shop_claim(v_claim, 'rejected');
+        raise exception 'a settled claim was reviewed twice';
+    exception when invalid_parameter_value then null;
+    end;
+    reset role;
+
+    -- An ownership claim updates the shop it names instead of creating a copy.
+    insert into public.shops (id, market_slug, name, active)
+    values ('mt-shop-1','mt','محل قائم',true);
+    insert into public.shop_claims (shop_id, market_slug, user_id, phone)
+    values ('mt-shop-1','mt','00000000-0000-0000-0000-0000000000a3','0661111111')
+    returning id into v_claim2;
+
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000a2', true);
+    set local role authenticated;
+    perform public.review_shop_claim(v_claim2, 'approved');
+    reset role;
+
+    select count(*) into v_shops from public.shops where market_slug = 'mt';
+    if v_shops <> 2 then
+        raise exception 'an ownership claim must not create a second shop (got %)', v_shops;
+    end if;
+    if not (select verified_owner from public.shops where id = 'mt-shop-1') then
+        raise exception 'the claim must mark the existing shop as owner-verified';
+    end if;
+    if (select phone from public.shops where id = 'mt-shop-1') <> '0661111111' then
+        raise exception 'the claimed phone must be written onto the shop';
+    end if;
+
+    -- A rejected claim publishes nothing at all.
+    insert into public.shop_claims (market_slug, user_id, name)
+    values ('mt','00000000-0000-0000-0000-0000000000a1','محل مرفوض')
+    returning id into v_claim3;
+
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000a2', true);
+    set local role authenticated;
+    perform public.review_shop_claim(v_claim3, 'rejected', 'بيانات ناقصة');
+    reset role;
+
+    select count(*) into v_shops from public.shops where market_slug = 'mt';
+    if v_shops <> 2 then
+        raise exception 'a rejected claim must not publish';
+    end if;
+    if (select review_note from public.shop_claims where id = v_claim3) <> 'بيانات ناقصة' then
+        raise exception 'the rejection note must be kept';
+    end if;
+end $$;
