@@ -9,13 +9,13 @@
 -- No direct-client write policy on reports. In Supabase the old policy was
 -- `create policy insert_reports ... with check (true)`; after removal there is
 -- no INSERT policy at all. pg_policy is catalog (pg_policies is a Supabase view).
--- polcmd: a=INSERT, r=SELECT, w=UPDATE, d=DELETE, *=ALL.
+-- polcmd codes: i=INSERT, a=ALL, r=SELECT, w=UPDATE, d=DELETE.
 select 1/0 where exists (
     select 1 from pg_policy p
     join pg_class c on c.oid = p.polrelid
     join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relname = 'reports'
-      and p.polcmd in ('a','*')
+      and p.polcmd in ('i','a')
 );
 
 -- Identity tables exist.
