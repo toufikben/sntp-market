@@ -30,7 +30,7 @@
 
 **Files:** Create `plans/market-sources.md` (ليس `docs/` المنشور).
 
-- [ ] **Step 1: سجّل المصادر المتاحة**
+- [x] **Step 1: سجّل المصادر المتاحة**
 
 ```
 plans/market-sources.md:
@@ -50,9 +50,9 @@ plans/market-sources.md:
   جيران ضمن نفس الضاحية، وليسا ضمن نطاق هذا التطبيق الآن.
 ```
 
-- [ ] **Step 2: إحداثيات السوق النهائية ونافذته الزمنية تحتاج معاينة ميدانية من المالك** قبل الإدراج. لا تُستبدل بأوقات المحلات أعلاه.
+- [x] **Step 2: إحداثيات السوق النهائية ونافذته الزمنية تحتاج معاينة ميدانية من المالك** قبل الإدراج. لا تُستبدل بأوقات المحلات أعلاه.
 
-- [ ] **Step 3: الاسم المعتمد للصف**
+- [x] **Step 3: الاسم المعتمد للصف**
 ```
 slug: bab-ezzouar-chinese-shoes
 name_ar: سوق الأحذية بالجملة باب الزوار (الشينوة)
@@ -60,7 +60,7 @@ name_fr: Marché de chaussures en gros de Bab Ezzouar (Chinoua)
 area_ar: باب الزوار — حي Boukashi
 ```
 
-- [ ] **Step 4: لا commit برمجي** — هذه وثيقة قرار فقط.
+- [x] **Step 4: لا commit برمجي** — هذه وثيقة قرار فقط.
 
 ### Task 1: جلب دليل الأسواق
 
@@ -70,7 +70,7 @@ area_ar: باب الزوار — حي Boukashi
 
 **Interfaces:** Produces `suspend fun loadMarkets(): List<MarketInfo>`.
 
-- [ ] **Step 1: النموذج**
+- [x] **Step 1: النموذج**
 
 ```kotlin
 @Serializable
@@ -87,7 +87,7 @@ data class MarketInfo(
 )
 ```
 
-- [ ] **Step 2: الاستعلام**
+- [x] **Step 2: الاستعلام**
 
 ```kotlin
 suspend fun loadMarkets(): List<MarketInfo> = withContext(Dispatchers.IO) {
@@ -101,7 +101,7 @@ suspend fun loadMarkets(): List<MarketInfo> = withContext(Dispatchers.IO) {
 }
 ```
 
-- [ ] **Step 3: CI + commit**
+- [x] **Step 3: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -114,7 +114,7 @@ git add . && git commit -m "feat(markets): load market directory" && git push
 
 **Interfaces:** `fun cachedState(slug: String): Pair<String?, Long>`.
 
-- [ ] **Step 1: مفاتيح ديناميكية**
+- [x] **Step 1: مفاتيح ديناميكية**
 
 ```kotlin
 private fun key(base: String, slug: String) =
@@ -129,9 +129,9 @@ suspend fun cachedState(slug: String): Pair<String?, Long> {
 
  repetitions: طبّق نفس النمط على week/shops/history. احتفظ بالتوابع القديمة كـ wrappers تمرر `marketSlug` الافتراضي.
 
-- [ ] **Step 2: اختبار** يتحقق أن كتابة سوق لا تقرأ سوقاً آخر.
+- [x] **Step 2: اختبار** يتحقق أن كتابة سوق لا تقرأ سوقاً آخر.
 
-- [ ] **Step 3: CI + commit**
+- [x] **Step 3: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -144,7 +144,7 @@ git add . && git commit -m "feat(markets): per-market cache keys" && git push
 
 **Interfaces:** `fun proximityTo(location: Location?, market: MarketInfo): Proximity`.
 
-- [ ] **Step 1: غيّر التوقيع**
+- [x] **Step 1: غيّر التوقيع**
 
 ```kotlin
 fun proximityTo(location: Location?, market: MarketInfo): Proximity {
@@ -159,11 +159,11 @@ fun proximityTo(location: Location?, market: MarketInfo): Proximity {
 }
 ```
 
-- [ ] **Step 2: `MainViewModel` يمرر السوق المختار** من `UiState.currentMarket`.
+- [x] **Step 2: `MainViewModel` يمرر السوق المختار** من `UiState.currentMarket`.
 
-- [ ] **Step 3: اختبار** يتحقق أن موقعاً قريباً من Bab Ezzouar يُصنَّف FAR بالنسبة لـSNTP وINSIDE بالنسبة لباب الزوار.
+- [x] **Step 3: اختبار** يتحقق أن موقعاً قريباً من Bab Ezzouar يُصنَّف FAR بالنسبة لـSNTP وINSIDE بالنسبة لباب الزوار.
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -174,15 +174,15 @@ git add . && git commit -m "feat(markets): vote proximity uses selected market" 
 
 **Files:** Modify `ui/MainScreen.kt`, `ui/MainViewModel.kt`, `widget/StatusWidgetProvider.kt`, `notify/Notifier.kt`, `Prefs.kt`.
 
-- [ ] **Step 1: منتقي في الأعلى** يظهر فقط إن `markets.size > 1`.
+- [x] **Step 1: منتقي في الأعلى** يظهر فقط إن `markets.size > 1`.
 
-- [ ] **Step 2: مفتاح `SELECTED_MARKET` في Prefs.**
+- [x] **Step 2: مفتاح `SELECTED_MARKET` في Prefs.**
 
-- [ ] **Step 3: الويدجت يقرأ slug من Prefs** ويمرره إلى `MarketRepository.cachedStateOnly(slug)`.
+- [x] **Step 3: الويدجت يقرأ slug من Prefs** ويمرره إلى `MarketRepository.cachedStateOnly(slug)`.
 
-- [ ] **Step 4: الإشعار يقرأ slug ويمنع خلط الحالة**.
+- [x] **Step 4: الإشعار يقرأ slug ويمنع خلط الحالة**.
 
-- [ ] **Step 5: CI + commit**
+- [x] **Step 5: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -193,7 +193,7 @@ git add . && git commit -m "feat(markets): selector, widget and notifications sc
 
 **Files:** Modify `supabase/schema.sql` (فقط إن لزم), Create `plans/market-onboarding.md`.
 
-- [ ] **Step 1: وثيقة خطوات**
+- [x] **Step 1: وثيقة خطوات**
 
 ```
 1. أدخل صفاً في markets (slug, names, coords, radii, source_url).
@@ -203,7 +203,7 @@ git add . && git commit -m "feat(markets): selector, widget and notifications sc
 5. تحقق من RLS والرعاة.
 ```
 
-- [ ] **Step 2: قيد SQL** يمنع إدراج سوق بلا `source_url`:
+- [x] **Step 2: قيد SQL** يمنع إدراج سوق بلا `source_url`:
 
 ```sql
 alter table public.markets add column if not exists source_url text;
@@ -214,7 +214,7 @@ do $$ begin
 end $$;
 ```
 
-- [ ] **Step 3: CI + commit**
+- [x] **Step 3: CI + commit**
 
 ```bash
 gh workflow run sql.yml
@@ -223,8 +223,8 @@ git add . && git commit -m "feat(markets): onboarding doc and source requirement
 
 ## بوابة الخروج من Phase 4
 
-- [ ] تصويت في سوق لا يغيّر آخر.
-- [ ] كاش منفصل.
-- [ ] الويدجت والإشعار يعرضان السوق المختار.
-- [ ] «الشينوة» غير مُدرجة كموقع مستقل قبل التحقق الميداني.
-- [ ] إضافة سوق = صفوف SQL فقط.
+- [x] تصويت في سوق لا يغيّر آخر.
+- [x] كاش منفصل.
+- [x] الويدجت والإشعار يعرضان السوق المختار.
+- [x] «الشينوة» غير مُدرجة كموقع مستقل قبل التحقق الميداني.
+- [x] إضافة سوق = صفوف SQL فقط.

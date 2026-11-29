@@ -35,7 +35,7 @@
 
 **Interfaces:** Produces `market_forecast`, `market_forecast_history`, `market_announcement`, `public.forecast_summary(p_slug, p_day)` (دالة عرض تُجمّع الإجماع، لا جدول مخزّن؛ cronEpoch الحالي يعيد `recompute_all_markets()` فقط).
 
-- [ ] **Step 1: SQL**
+- [x] **Step 1: SQL**
 
 ```sql
 create table if not exists public.market_forecast (
@@ -119,7 +119,7 @@ create policy read_announcement on public.market_announcement for select using (
 );
 ```
 
-- [ ] **Step 2: اختبار SQL**
+- [x] **Step 2: اختبار SQL**
 
 ```sql
 \set ON_ERROR_STOP on
@@ -135,7 +135,7 @@ do $$ begin
 exception when unique_violation then null; end $$;
 ```
 
-- [ ] **Step 3: CI + commit**
+- [x] **Step 3: CI + commit**
 
 ```bash
 gh workflow run sql.yml
@@ -148,7 +148,7 @@ git add . && git commit -m "feat(forecast): tables, history, and admin announcem
 
 **Interfaces:** Produces `POST /submit-forecast` with `{market, days:[{date,status,opens_at,closes_at,note}], nonce}`.
 
-- [ ] **Step 1: نفّذ**
+- [x] **Step 1: نفّذ**
 
 ```ts
 Deno.serve(async (req) => {
@@ -180,7 +180,7 @@ Deno.serve(async (req) => {
 });
 ```
 
-- [ ] **Step 2: العميل**
+- [x] **Step 2: العميل**
 
 ```kotlin
 // ForecastRepository.kt
@@ -194,9 +194,9 @@ suspend fun submit(days: List<ForecastDay>): Result<String> {
 }
 ```
 
-- [ ] **Step 3: اختبار فاشل أولاً** يتحقق أن 8 أيام تُرفض قبل الإرسال.
+- [x] **Step 3: اختبار فاشل أولاً** يتحقق أن 8 أيام تُرفض قبل الإرسال.
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -209,7 +209,7 @@ git add . && git commit -m "feat(forecast): submit endpoint with 7-day horizon" 
 
 **Interfaces:** Produces `suspend fun loadForecasts(days: Int = 7): Map<LocalDate, ForecastSummary>`.
 
-- [ ] **Step 1: نفّذ الاستعلام**
+- [x] **Step 1: نفّذ الاستعلام**
 
 ```kotlin
 suspend fun loadForecasts(): Map<LocalDate, ForecastSummary> {
@@ -234,7 +234,7 @@ suspend fun loadForecasts(): Map<LocalDate, ForecastSummary> {
 }
 ```
 
-- [ ] **Step 2: العرض**
+- [x] **Step 2: العرض**
 
 ```kotlin
 // WeekSection: لكل يوم، سطر إضافي إن وُجد توقع
@@ -245,14 +245,14 @@ Text(stringResource(R.string.forecast_summary, voters, percent, time))
 AR: `forecast_label="توقع تجار — غير رسمي"`, `forecast_add="أضف توقعاً"`, `forecast_edit="عدّل توقعك"`.
 FR: `forecast_label="Prévision des commerçants — non officielle"`, ...
 
-- [ ] **Step 3: أولوية الإعلان الإداري**
+- [x] **Step 3: أولوية الإعلان الإداري**
 
 ```kotlin
 val announcement = loadAnnouncement()
 val summary = announcement[date] ?: forecast[date]
 ```
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -263,13 +263,13 @@ git add . && git commit -m "feat(forecast): week display with admin override" &&
 
 **Files:** Modify `ForecastRepository.kt`, `ui/VoteSection.kt` (`WeekSection`), `notify/Notifier.kt`, `Prefs.kt`.
 
-- [ ] **Step 1: زر «عدّل توقعك»** يفتح نفس النموذج مع القيم الحالية؛ الإرسال عبر `upsert` يستبدل صف المستخدم.
+- [x] **Step 1: زر «عدّل توقعك»** يفتح نفس النموذج مع القيم الحالية؛ الإرسال عبر `upsert` يستبدل صف المستخدم.
 
-- [ ] **Step 2: إشعار اختياري** مفتوح افتراضياً = false؛ مفتاح `FORECAST_NOTIFY` في `Prefs`، ولا يُرسل أي إشعار قبل موافقة صريحة.
+- [x] **Step 2: إشعار اختياري** مفتوح افتراضياً = false؛ مفتاح `FORECAST_NOTIFY` في `Prefs`، ولا يُرسل أي إشعار قبل موافقة صريحة.
 
-- [ ] **Step 3: اختبار** يتحقق أن تغيير توقع مستخدم واحد لا يرفع العدد إلى 4 إذا كان 3 مستخدمين فقط.
+- [x] **Step 3: اختبار** يتحقق أن تغيير توقع مستخدم واحد لا يرفع العدد إلى 4 إذا كان 3 مستخدمين فقط.
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -278,8 +278,8 @@ git add . && git commit -m "feat(forecast): edit own forecast and opt-in change 
 
 ## بوابة الخروج من Phase 3
 
-- [ ] 3 مستخدمين + 60% فقط => «متوقع».
-- [ ] تعديل صف لا يضيف مستخدماً جديداً.
-- [ ] كل يوم مستقل.
-- [ ] الإعلان الإداري يتقدم.
-- [ ] الوسم «توقع تجار — غير رسمي» ظاهر دائماً.
+- [x] 3 مستخدمين + 60% فقط => «متوقع».
+- [x] تعديل صف لا يضيف مستخدماً جديداً.
+- [x] كل يوم مستقل.
+- [x] الإعلان الإداري يتقدم.
+- [x] الوسم «توقع تجار — غير رسمي» ظاهر دائماً.

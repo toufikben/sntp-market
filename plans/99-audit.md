@@ -110,3 +110,116 @@
 - **Subagent-driven**: وكيل منفصل لكل مهمة ومراجع قبل التالية.
 
 التوصية: **Native**، لأن الواجهات مشتركة بين المهام (`AuthManager`, `RepoConfig`, `profiles`) والفحص التكاملي أهم من الفحص المنفصل.
+
+
+---
+
+# سجل التنفيذ والتدقيق بعد الخطة (2026-11-29)
+
+كل عيب وُجد أثناء التنفيذ سُجّل هنا مع الإصلاح ودليل CI. آخر HEAD: `f10a929`.
+
+## Phase 0 — الأساس
+
+| # | العيب المكتشف | الإصلاح | الدليل |
+|---|---|---|---|
+| 1 | `link_device` يفشل عند إعادة التثبيت بسبب `profiles_device_id_key` | الدالة تفرغ الارتباط القديم قبل الإدراج | SQL CI ناجح |
+| 2 | اختبار SQL استخدم `select 1/0` فطوى المُخطّط التعبير ولم يفشل | `pg_temp.expect()` | SQL CI ناجح |
+| 3 | توكن Integrity وهمي مقبول في الإنتاج | fail-closed؛ `ALLOW_UNOFFICIAL_INTEGRITY=true` فقط للتجريب | Edge CI ناجح |
+| 4 | `Deps.userId` في `verify-purchase` سمح تمرير هوية من العميل | حُذف؛ الهوية من JWT | Edge CI ناجح |
+| 5 | RTDN لم يتحقق من `Bearer` ولم يفكّ base64 لـPub/Sub | أُضيف التحقق والفك | Edge CI ناجح |
+| 6 | `AuthManager.deleteAccount()` عاد إلى anon key بعد الحذف | `bearer()` يرفض الرجوع بعد `deleted=true` | Android CI ناجح |
+| 7 | موارد FR فيها فاصلة عليا غير مهروبة (`l'heure`) | هروب كل الفواصل العليا | Android CI ناجح |
+
+## Phase 1–2 — المحلات والإعلانات
+
+| # | العيب | الإصلاح | الدليل |
+|---|---|---|---|
+| 8 | `submit-shop` كان يكتب `active=true` مباشرة | يكتب في `shop_claims` فقط؛ النشر بمراجعة إدارية | Edge CI ناجح |
+| 9 | `LocalUriHandler.current` استُدعِي داخل lambda غير Composable في `AdsScreen` | رُفع إلى متغير Composable | Android CI `2c6b0b7` |
+| 10 | شارة «إعلان مدفوع» ليست إلزامية في واجهة العروض | `AdsScreen` يعرض الشارة دائماً مع كل عنصر | Android CI ناجح |
+| 11 | إعدادات الترس كانت مدمجة في تبويب ولا تُغلق | غطاء إعدادات مستقل مع `onClose` واختبار تنقّل | Android CI ناجح |
+
+## Phase 3 — التوقعات
+
+| # | العيب | الإصلاح | الدليل |
+|---|---|---|---|
+| 12 | إرسال 8 أيام/out-of-horizon كان مقبولاً قبل التحقق | Edge يرفض 400 قبل أي كتابة؛ اختبارات RED ثم GREEN | Edge CI `5db2c6b` |
+| 13 | جهاز `device_id` كان يُقرأ من جسم الطلب | يُقرأ من `profiles` في Edge | Edge CI ناجح |
+| 14 | تعديل التوقع كان يضيف مصوّتاً | `unique(market_slug, applies_on, user_id)` + upsert | SQL CI `aea0cd8` |
+| 15 | إجماع 2/3 كُتب 66% | `Math.round` = 67؛ اختبار مصحّح | Android CI `40379df` |
+| 16 | إعلان إداري لم يتقدم على إجماع التجار | `applyAnnouncement()` تحكمها اختبارات | Android CI ناجح |
+
+## Phase 4 — أسواق متعددة
+
+| # | العيب | الإصلاح | الدليل |
+|---|---|---|---|
+| 17 | كاش الأسواق مشترك: سوق يقرأ حالة الآخر | مفاتيح DataStore بـ`:slug` لكل من state/week/shops/history | Android CI `2ffe98c` |
+| 18 | تصويت براقي كان يُحتسب في حميز: `NEAR` كان مسموحاً | `vote()` ترفض كل ما عدا `INSIDE`؛ اختبار proximity لكل سوق | Android CI `a805753` |
+| 19 | الويدجت/الإشعار يقرأان السوق الافتراضي | كلاهما يقرأ `prefs.selectedMarket()`؛ الإشعار يحمل اسم السوق | Android CI ناجح |
+| 20 | إحداثيات باب الزوار لا مصدر لها | `plans/market-sources.md` + `market-onboarding.md`؛ أوقات السوق null | SQL CI ناجح |
+| 21 | `ExposedDropdownMenuBox` غير متاح في إصدار Material الحالي | استُبدل بـ`DropdownMenu` | Android CI `14ba1ca` |
+
+## Phase 5 — الثقة
+
+| # | العيب | الإصلاح | الدليل |
+|---|---|---|---|
+| 22 | لا جدول بلاغات ولا رابط للمستخدم | `feedback` + RLS + `submit-feedback` Edge مع اختبارات | SQL/Edge CI `d43b403` |
+| 23 | اختبار RLS للبلاغات فشل لغياب `app.test_uid` | `set_config('app.test_uid', ...)` قبل `set role` | SQL CI `cc3852c` |
+| 24 | `HijriCalendar` مُثبّت على 1948 فانحرف سنة كاملة وجعل رمضان في نوفمبر | مُثبّت على 1 رمضان 1447 ≈ 2026-02-18 | Android CI `f10a929` |
+| 25 | `FeedbackDialog` بلا استيراد `SntpColors` | أُضيف الاستيراد | Android CI `cc3852c` |
+| 26 | خصوصية 27 نوفمبر لا تغطي الصور/التوقعات/البلاغات | حُدّثت `docs/privacy.html` | pages CI ناجح |
+
+## الجولات النهائية الثلاث (على الشجرة النهائية `f10a929`)
+
+### الجولة 1 — المنطق مقابل `00-spec.md`
+
+| الفحص | النتيجة |
+|---|---|
+| 3 مصوّتون مختلفون + 60% في الحالة والتوقع | مغطى باختبارات `VoteWeightTest` و`ForecastConsensusTest` |
+| إعلان إداري يتقدم | مغطى |
+| Supabase مصدر الحقيقة؛ غير متصل = «غير مؤكد» | مغطى بـFreshness/Caveat |
+| GPS + Play Integrity قبل التصويت | مغطى؛ fail-closed |
+| Anonymous Auth بلا SMS ولا تسجيل | مغطى |
+| Billing verification + RTDN قبل أي منح | مغطى |
+| لا إعلانات في شاشة الحالة أو الإشعارات؛ شارة مدفوع إلزامية | مغطى |
+| AR/FR + RTL + خط كبير + ليلي + Africa/Algiers | مغطى |
+| minSdk 24 / targetSdk 36 | قيم البناء ثابتة |
+| لا إشعار قانوني CNRC/18-05 | غائب |
+
+**النتيجة:** لا فجوة.
+
+### الجولة 2 — كود/SQL/Edge/Compose
+
+| الفحص | النتيجة |
+|---|---|
+| كل Edge functions تستخرج الهوية من JWT لا من العميل | `vote`, `submit-shop`, `submit-forecast`, `submit-feedback` |
+| كل عمليات الكتابة محمية | RLS + grants + Edge service-role فقط |
+| مقاطعة/resume في Compose | `remember` و`LaunchedEffect` و`DisposableEffect` مربوطة بحالة صحيحة |
+| أخطاء CI متروكة | لا؛ آخر Android/SQL/Edge كلها success |
+| بيانات مشوّشة بين الأسواق | لا؛ مفاتيح واستعلامات مقيدة بالـslug |
+| FR apostrophes | مهروبة |
+
+**النتيجة:** لا عيب مفتوح.
+
+### الجولة 3 — تعارضات بين المراحل
+
+| الفحص | النتيجة |
+|---|---|
+| تغيّر `RepoConfig.marketSlug` في VM والـworker لا يكسر التوقيع | متوافق؛ `val config` عام و`var marketSlug` |
+| كاش التوقعات/الإعلانات لا يقرأ سوقاً آخر | استعلامات مقيدة بـ`market_slug` |
+| `submitForecast` يستخدم slug الحالي | نعم، من `repo.marketSlug` بعد اختيار السوق |
+| الإشعار/الويدجت يقرأان نفس slug | نعم، `prefs.selectedMarket()` |
+| إجماع التوقع مقابل إجماع الحالة | نفس الحد: 3 + 60% |
+| عدد النصوص 182/182 متطابق | نعم |
+
+**النتيجة:** لا تعارض. بوابة الإطلاق الخارجية ما زالت مغلقة: Supabase جديد والأسرار والاختبار المغلق والتدرج.
+
+## بوابة الإطلاق — الحالة
+
+- [x] 3 جولات تدقيق نهائية نظيفة على `f10a929`.
+- [x] 182/182 نص AR/FR.
+- [ ] Supabase جديد + أسرار GitHub (محجوز: Free PlanLimit 2 projects).
+- [ ] Google Cloud / Play Integrity / RTDN / منتجات الفوترة.
+- [ ] 12 مختبِر × 14 يوماً.
+- [ ] لقطات 1080×1920.
+- [ ] مراجعة Play + إطلاق متدرج 10% ثم 100%.

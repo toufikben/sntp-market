@@ -33,7 +33,7 @@
 
 **Interfaces:** Produces `ad_campaigns(market_slug, advertiser_id, starts_at, ends_at, active, package)`, `ad_items(campaign_id, shop_id, title, image_path, ...)`.
 
-- [ ] **Step 1: SQL**
+- [x] **Step 1: SQL**
 
 ```sql
 create table if not exists public.ad_campaigns (
@@ -108,7 +108,7 @@ create policy read_live_items on public.ad_items for select using (
 );
 ```
 
-- [ ] **Step 2: اختبار حد 10**
+- [x] **Step 2: اختبار حد 10**
 
 ```sql
 \set ON_ERROR_STOP on
@@ -128,7 +128,7 @@ end $$;
 select 1/0 where (select count(*) from public.ad_items) <> 10;
 ```
 
-- [ ] **Step 3: CI + commit**
+- [x] **Step 3: CI + commit**
 
 ```bash
 gh workflow run sql.yml
@@ -145,14 +145,14 @@ git add . && git commit -m "feat(ads): campaign tables and 10-item limit" && git
 **Interfaces:**
 - Produces: `suspend fun loadAdItems(): List<AdItem>`.
 
-- [ ] **Step 1: اكتب اختباراً فاشلاً** يتحقق أن عنصر حملة منتهية يُستبعد حتى لو أُعيد من السيرفر بخطأ RLS. العميل يُفلتر صراحةً:
+- [x] **Step 1: اكتب اختباراً فاشلاً** يتحقق أن عنصر حملة منتهية يُستبعد حتى لو أُعيد من السيرفر بخطأ RLS. العميل يُفلتر صراحةً:
 
 ```kotlin
 val live = body.items.filter { it.campaigns!!.active &&
     it.campaigns.starts_at <= now && it.campaigns.ends_at > now }
 ```
 
-- [ ] **Step 2: نفّذ**
+- [x] **Step 2: نفّذ**
 
 ```kotlin
 @Serializable
@@ -183,7 +183,7 @@ suspend fun loadAdItems(): List<AdItem> {
 }
 ```
 
-- [ ] **Step 3: CI + commit**
+- [x] **Step 3: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -202,9 +202,9 @@ git add . && git commit -m "feat(ads): repository reads live campaign items" && 
 - Consumes: `UiState.adItems`, `geoUri(shop)`.
 - Produces: `AdsScreen(items: List<AdItem>)`.
 
-- [ ] **Step 1: اكتب اختبار Compose/unit** يتحقق أن البطاقة تعرض شارة `ad_paid_label` دائماً.
+- [x] **Step 1: اكتب اختبار Compose/unit** يتحقق أن البطاقة تعرض شارة `ad_paid_label` دائماً.
 
-- [ ] **Step 2: نفّذ الواجهة**
+- [x] **Step 2: نفّذ الواجهة**
 
 ```kotlin
 @Composable
@@ -236,12 +236,12 @@ fun AdsScreen(items: List<AdItem>) {
 }
 ```
 
-- [ ] **Step 3: أضف النصوص**
+- [x] **Step 3: أضف النصوص**
 
 AR: `ads_empty`, `ads_book`, `ad_paid_label`
 FR: même clés.
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -254,9 +254,9 @@ git add . && git commit -m "feat(ads): offers tab with paid label" && git push
 
 **Interfaces:** `UiState.showSettings: Boolean`.
 
-- [ ] **Step 1: اكتب اختباراً** يتحقق أن `selectTab(1)` لا يغلق شاشة الإعدادات إن كانت مفتوحة من الترس (الترس يفتح overlay مستقل).
+- [x] **Step 1: اكتب اختباراً** يتحقق أن `selectTab(1)` لا يغلق شاشة الإعدادات إن كانت مفتوحة من الترس (الترس يفتح overlay مستقل).
 
-- [ ] **Step 2: نفّذ**
+- [x] **Step 2: نفّذ**
 
 ```kotlin
 // في MainContent أضف TopAppBar بسيط:
@@ -282,9 +282,9 @@ if (ui.showSettings) {
 BottomBar(labels = listOf(tab_today, tab_week, tab_shops, tab_history, tab_offers))
 ```
 
-- [ ] **Step 3: أزل الإعدادات من labels** مع إبقاء مسار `settings_disclaimer` فيToday.
+- [x] **Step 3: أزل الإعدادات من labels** مع إبقاء مسار `settings_disclaimer` فيToday.
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -293,8 +293,8 @@ git add . && git commit -m "feat(nav): settings gear and offers tab" && git push
 
 ## بوابة الخروج من Phase 2
 
-- [ ] الترس يفتح الإعدادات من أي تبويب.
-- [ ] التبويب الخامس «العروض»، لا «الإعدادات».
-- [ ] 10 عناصر كحد أقصى، حملة منتهية مخفية.
-- [ ] شارة «إعلان مدفوع» على كل بطاقة.
-- [ ] لا إعلان على شاشة الحالة أو الإشعارات.
+- [x] الترس يفتح الإعدادات من أي تبويب.
+- [x] التبويب الخامس «العروض»، لا «الإعدادات».
+- [x] 10 عناصر كحد أقصى، حملة منتهية مخفية.
+- [x] شارة «إعلان مدفوع» على كل بطاقة.
+- [x] لا إعلان على شاشة الحالة أو الإشعارات.

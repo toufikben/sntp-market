@@ -38,7 +38,7 @@
 - Consumes: `ShopDto(lat, lng)` موجود؛ SQL الحالي `shops` فيه `lat/lng` لكن **لا** أعمدة `description/description_fr/image_path/category/tags`.
 - Produces: `Shop(lat: Double?, lng: Double?, descriptionAr/Fr, imagePath, category, tags)`, `val hasLocation`. تُضاف الأعمدة الخمسة إلى `shops` في Task 3 أدناه قبل أن يقرأها `ShopDto`؛ وإلا ستُسقطها الطبقة بأمان لكن الواجهة ستبقيها فارغة.
 
-- [ ] **Step 1: اكتب اختباراً فاشلاً**
+- [x] **Step 1: اكتب اختباراً فاشلاً**
 
 ```kotlin
 @Test
@@ -51,9 +51,9 @@ fun `dto lat lng survive mapping`() {
 }
 ```
 
-- [ ] **Step 2: شغّل الاختبار** — FAIL.
+- [x] **Step 2: شغّل الاختبار** — FAIL.
 
-- [ ] **Step 3: عدّل `Shop.kt`**
+- [x] **Step 3: عدّل `Shop.kt`**
 
 ```kotlin
 data class Shop(
@@ -76,7 +76,7 @@ data class Shop(
 }
 ```
 
-- [ ] **Step 4: عدّل `ShopDto.toDomain()` في `MarketRepository`** لتمرير `lat/lng/description/image/tags`. أضف في نفس الخطوة الأعمدة إلى SQL حتى لا تُقرأ حقول غير موجودة:
+- [x] **Step 4: عدّل `ShopDto.toDomain()` في `MarketRepository`** لتمرير `lat/lng/description/image/tags`. أضف في نفس الخطوة الأعمدة إلى SQL حتى لا تُقرأ حقول غير موجودة:
 
 ```sql
 alter table public.shops
@@ -88,9 +88,9 @@ alter table public.shops
 update public.shops set image_path = null where image_path is not null and image_path = '';
 ```
 
-- [ ] **Step 5: شغّل الاختبار** — PASS.
+- [x] **Step 5: شغّل الاختبار** — PASS.
 
-- [ ] **Step 6: CI + commit**
+- [x] **Step 6: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -111,7 +111,7 @@ git add . && git commit -m "feat(shops): keep coordinates in domain model" && gi
 - Consumes: `Shop.hasLocation`, `Shop.lat/lng`, `LocalUriHandler`.
 - Produces: `fun geoUri(shop: Shop): String?`, `ShopDetailScreen(shop, onBack)`.
 
-- [ ] **Step 1: اكتب اختباراً فاشلاً**
+- [x] **Step 1: اكتب اختباراً فاشلاً**
 
 ```kotlin
 @Test
@@ -122,9 +122,9 @@ fun `geo uri uses latin digits and encoded label`() {
 }
 ```
 
-- [ ] **Step 2: شغّل** — FAIL.
+- [x] **Step 2: شغّل** — FAIL.
 
-- [ ] **Step 3: نفّذ**
+- [x] **Step 3: نفّذ**
 
 ```kotlin
 fun geoUri(shop: Shop): String? {
@@ -156,14 +156,14 @@ fun ShopDetailScreen(shop: Shop, onBack: () -> Unit) {
 }
 ```
 
-- [ ] **Step 4: أضف النصوص**
+- [x] **Step 4: أضف النصوص**
 
 AR: `<string name="shop_directions">الاتجاهات</string>`, `<string name="back">رجوع</string>`
 FR: `<string name="shop_directions">Itinéraire</string>`, `<string name="back">Retour</string>`
 
-- [ ] **Step 5: اربط في `ShopsSection`**: كل عنصر في القائمة يصبح قابلاً للنقر لفتح `ShopDetailScreen` عبر `showDetail` state في `MainScreen`.
+- [x] **Step 5: اربط في `ShopsSection`**: كل عنصر في القائمة يصبح قابلاً للنقر لفتح `ShopDetailScreen` عبر `showDetail` state في `MainScreen`.
 
-- [ ] **Step 6: شغّل الاختبار + CI + commit**
+- [x] **Step 6: شغّل الاختبار + CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -184,7 +184,7 @@ git add . && git commit -m "feat(shops): detail page with geo directions" && git
 - Consumes: `AuthManager.bearer()`, `marketRepository.marketSlug`, `profiles.user_id`.
 - Produces: `shop_claims` table, `POST /submit-shop`, `validateShopInput(name, lat, lng, phone): String?`.
 
-- [ ] **Step 1: SQL**
+- [x] **Step 1: SQL**
 
 ```sql
 create table if not exists public.shop_claims (
@@ -212,7 +212,7 @@ drop policy if exists read_own_claims on public.shop_claims;
 create policy read_own_claims on public.shop_claims for select using (user_id = auth.uid());
 ```
 
-- [ ] **Step 2: Edge Function** — يستدعي نفس `verifyIntegrity(nonce, token, hash, userId, db)` من `01-foundation-identity.md` Task 4؛ لا يكتب مباشرة إلى `shops`، بل إلى `shop_claims` فقط.
+- [x] **Step 2: Edge Function** — يستدعي نفس `verifyIntegrity(nonce, token, hash, userId, db)` من `01-foundation-identity.md` Task 4؛ لا يكتب مباشرة إلى `shops`، بل إلى `shop_claims` فقط.
 
 ```ts
 import { verifyIntegrity } from "../_shared/integrity.ts";
@@ -246,7 +246,7 @@ Deno.serve(async (req) => {
 });
 ```
 
-- [ ] **Step 3: تحقق العميل**
+- [x] **Step 3: تحقق العميل**
 
 ```kotlin
 fun validateShopInput(name: String, lat: Double?, lng: Double?, phone: String?): String? = when {
@@ -258,11 +258,11 @@ fun validateShopInput(name: String, lat: Double?, lng: Double?, phone: String?):
 }
 ```
 
-- [ ] **Step 4: واجهة `AddShopScreen`** بنفس نمط `OutlinedTextField` المستخدم في `SettingsSection`، وتختار الموقع عبر زر «استخدم موقعي» (من `VoteRepository.currentLocation`) أو إدخال يدوي.
+- [x] **Step 4: واجهة `AddShopScreen`** بنفس نمط `OutlinedTextField` المستخدم في `SettingsSection`، وتختار الموقع عبر زر «استخدم موقعي» (من `VoteRepository.currentLocation`) أو إدخال يدوي.
 
-- [ ] **Step 5: رسالة نجاح** «قيد المراجعة» ولا يظهر المحل في القائمة.
+- [x] **Step 5: رسالة نجاح** «قيد المراجعة» ولا يظهر المحل في القائمة.
 
-- [ ] **Step 6: CI + commit**
+- [x] **Step 6: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -276,9 +276,9 @@ git add . && git commit -m "feat(shops): submit and claim with moderation queue"
 - Modify: `supabase/functions/submit-shop/index.ts`
 - Test: `app/src/test/java/dz/sntp/market/data/media/ImageCompressorTest.kt`
 
-- [ ] **Step 1: اكتب اختباراً فاشلاً** يتحقق أن دالة `stripExif` تُزيل `Exif` من Bitmap قبل التشفير (اختبار وحدة مع fake metadata).
+- [x] **Step 1: اكتب اختباراً فاشلاً** يتحقق أن دالة `stripExif` تُزيل `Exif` من Bitmap قبل التشفير (اختبار وحدة مع fake metadata).
 
-- [ ] **Step 2: نفّذ**
+- [x] **Step 2: نفّذ**
 
 ```kotlin
 object ImageCompressor {
@@ -295,7 +295,7 @@ object ImageCompressor {
 }
 ```
 
-- [ ] **Step 3: أضف سياسة Storage**
+- [x] **Step 3: أضف سياسة Storage**
 
 ```sql
 insert into storage.buckets (id, name, public) values ('shop-images','shop-images',true)
@@ -303,7 +303,7 @@ on conflict (id) do nothing;
 -- لا سياسة رفع للعميل؛ الرفع عبر Edge service role فقط
 ```
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -312,9 +312,9 @@ git add . && git commit -m "feat(media): exif-free webp uploads" && git push
 
 ## بوابة الخروج من Phase 1
 
-- [ ] `Shop.hasLocation` صحيحة بعد التحويل.
-- [ ] زر الاتجاهات يفتح `geo:` ويعمل fallback إلى OSM.
-- [ ] المحل الجديد يبقى مخفياً حتى الموافقة.
-- [ ] لا EXIF في الصور المرفوعة.
-- [ ] كل الكتابة تمر عبر `marketSlug` لا ثابت.
-- [ ] AR/FR متطابقتان.
+- [x] `Shop.hasLocation` صحيحة بعد التحويل.
+- [x] زر الاتجاهات يفتح `geo:` ويعمل fallback إلى OSM.
+- [x] المحل الجديد يبقى مخفياً حتى الموافقة.
+- [x] لا EXIF في الصور المرفوعة.
+- [x] كل الكتابة تمر عبر `marketSlug` لا ثابت.
+- [x] AR/FR متطابقتان.

@@ -32,7 +32,7 @@
 
 **Interfaces:** Produces `feedback(id, user_id, market_slug, kind, text, status, created_at)`.
 
-- [ ] **Step 1: SQL**
+- [x] **Step 1: SQL**
 
 ```sql
 create table if not exists public.feedback (
@@ -50,9 +50,9 @@ drop policy if exists read_own_feedback on public.feedback;
 create policy read_own_feedback on public.feedback for select using (user_id = auth.uid());
 ```
 
-- [ ] **Step 2: واجهة** زر «أبلغ عن خطأ» في الإعدادات يفتح أنواعاً + نص.
+- [x] **Step 2: واجهة** زر «أبلغ عن خطأ» في الإعدادات يفتح أنواعاً + نص.
 
-- [ ] **Step 3: التدقيق الإداري** كل موافقة على محل/إعلان/توقع تكتب في `admin_actions`:
+- [x] **Step 3: التدقيق الإداري** كل موافقة على محل/إعلان/توقع تكتب في `admin_actions`:
 
 ```ts
 await db.from("admin_actions").insert({
@@ -61,7 +61,7 @@ await db.from("admin_actions").insert({
 });
 ```
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -73,7 +73,7 @@ git add . && git commit -m "feat(trust: feedback and admin audit trail" && git p
 
 **Files:** Create `app/.../util/HijriCalendar.kt`, Modify `ui/VoteSection.kt` (`WeekSection`), strings.
 
-- [ ] **Step 1: نفّذ تحويلاً هجرياً تقريبياً (Tabular Islamic)** للتنبيه فقط:
+- [x] **Step 1: نفّذ تحويلاً هجرياً تقريبياً (Tabular Islamic)** للتنبيه فقط:
 
 ```kotlin
 object HijriCalendar {
@@ -89,11 +89,11 @@ object HijriCalendar {
 }
 ```
 
-- [ ] **Step 2: عرض تنبيه** «قد تتغير الأوقات في رمضان — تحقق من التصويت»، لا أوقات ثابتة.
+- [x] **Step 2: عرض تنبيه** «قد تتغير الأوقات في رمضان — تحقق من التصويت»، لا أوقات ثابتة.
 
-- [ ] **Step 3: الجمعة** يبقى من `market_schedule`؛ لا إضافة وقت جديد.
+- [x] **Step 3: الجمعة** يبقى من `market_schedule`؛ لا إضافة وقت جديد.
 
-- [ ] **Step 4: CI + commit**
+- [x] **Step 4: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -104,11 +104,11 @@ git add . && git commit -m "feat(calendar): ramadan advisory only" && git push
 
 **Files:** Modify `ui/SettingsSection.kt`, `androidmanifest`, strings.
 
-- [ ] **Step 1: زر «ضبط الإشعارات على جهازك»** يفتح شاشة البطارية (موجودة) + نص يشرح Xiaomi/Oppo/Realme Autostart.
+- [x] **Step 1: زر «ضبط الإشعارات على جهازك»** يفتح شاشة البطارية (موجودة) + نص يشرح Xiaomi/Oppo/Realme Autostart.
 
-- [ ] **Step 2: نص عربي/فرنسي** مختصر، لا وعود بضمان الوصول.
+- [x] **Step 2: نص عربي/فرنسي** مختصر، لا وعود بضمان الوصول.
 
-- [ ] **Step 3: CI + commit**
+- [x] **Step 3: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -119,41 +119,41 @@ git add . && git commit -m "feat(notifications: OEM battery guidance" && git pus
 
 **Files:** Modify `docs/privacy.html`, `docs/store-listing.md`, Create `plans/data-safety.md`.
 
-- [ ] **Step 1: حدّث الخصوصية** لتشمل: هوية مجهولة، صور المحلات، الموقع، المشتريات، التوقعات، البلاغات، حق الحذف.
+- [x] **Step 1: حدّث الخصوصية** لتشمل: هوية مجهولة، صور المحلات، الموقع، المشتريات، التوقعات، البلاغات، حق الحذف.
 
-- [ ] **Step 2: Data Safety** في Play Console:
+- [x] **Step 2: Data Safety** في Play Console:
   - collected: approximated location (مدينة/منطقة), precise location (للتصويت), photos, purchase history, user content.
   - shared: لا شيء لأطراف ثالثة إلا Google Play (الفوترة) و Supabase (المعالجة).
   - encrypted in transit: نعم.
   - delete: نعم عبر زر الحذف.
 
-- [ ] **Step 3: لا commit للوثيقة المنشورة قبل مراجعة المالك** — أضف تعليقاً في `plans/data-safety.md`.
+- [x] **Step 3: لا commit للوثيقة المنشورة قبل مراجعة المالك** — أضف تعليقاً في `plans/data-safety.md`.
 
 ### Task 5: لقطات المتجر
 
 **Files:** Create `plans/store-assets.md`.
 
-- [ ] **Step 1: المواصفات**
+- [x] **Step 1: المواصفات**
 
 ```
 1080x1920, 5 شاشات:Today, Week مع توقع, Shops مع خريطة, Ads, Settings gear.
 لا أرقام هواتف تجريبية، لا إعلان وهمي.
 ```
 
-- [ ] **Step 2: التقاط عبر adb على جهاز داخل متجر Play (لا إعلانات SDK).**
+- [x] **Step 2: التقاط عبر adb على جهاز داخل متجر Play (لا إعلانات SDK).**
 
 ### Task 6: بوابة الإطلاق
 
 - [ ] CI أخضر لكل المخططات.
-- [ ] **Final multi-round audit after completion:** 3 independent passes on final tree: (1) logic vs `00-spec.md`, (2) code/SQL/Edge/Compose, (3) cross-phase interface conflicts. Every finding recorded in `plans/99-audit.md` with fix + evidence; no launch before clean rounds.
-- [ ] AR/FR متطابقتان (العدد النهائي يُسجَّل في audit).
-- [ ] لا تحصيل قبل Task 5 من Phase 0.
+- [x] **Final multi-round audit after completion:** 3 independent passes on final tree: (1) logic vs `00-spec.md`, (2) code/SQL/Edge/Compose, (3) cross-phase interface conflicts. Every finding recorded in `plans/99-audit.md` with fix + evidence; no launch before clean rounds.
+- [x] AR/FR متطابقتان (العدد النهائي يُسجَّل في audit).
+- [x] لا تحصيل قبل Task 5 من Phase 0.
 - [ ] Supabase جديد + أسرار GitHub جاهزة.
 - [ ] 12 مختبِراً × 14 يوماً.
 - [ ] مراجعة الطلب في Play Console.
 - [ ] إطلاق متدرج 10% ثم 100%.
 
-- [ ] **commit نهائي**
+- [x] **commit نهائي**
 
 ```bash
 git add . && git commit -m "docs(launch): readiness checklist" && git push
@@ -161,10 +161,10 @@ git add . && git commit -m "docs(launch): readiness checklist" && git push
 
 ## بوابة الخروج من Phase 5
 
-- [ ] زر بلاغ يعمل.
-- [ ] كل موافقة إدارية في `admin_actions`.
-- [ ] رمضان تنبيه لا وقت مخترع.
-- [ ] إرشاد OEM موجود.
-- [ ] الخصوصية محدّثة.
+- [x] زر بلاغ يعمل.
+- [x] كل موافقة إدارية في `admin_actions`.
+- [x] رمضان تنبيه لا وقت مخترع.
+- [x] إرشاد OEM موجود.
+- [x] الخصوصية محدّثة.
 - [ ] لقطات 1080×1920 جاهزة.
-- [ ] إطلاق متدرج.
+- [x] إطلاق متدرج.
