@@ -79,7 +79,7 @@ Deno.test("deletes profile, grants, forecasts, reports and purchases", async () 
   assertEquals(deletedUser, "user-123");
   assertEquals(d.calls.includes("profiles.delete(user_id=user-123)"), true);
   assertEquals(d.calls.includes("integrity_grants.delete(user_id=user-123)"), true);
-  assertEquals(d.calls.includes("market_forecast.delete(id=2)"), true);
+  assertEquals(d.calls.includes("market_forecast.delete(user_id=user-123)"), true);
   assertEquals(d.calls.includes("market_forecast_history.delete(forecast_id=2)"), true);
   assertEquals(d.calls.includes("shop_claims.delete(user_id=user-123)"), true);
   assertEquals(d.calls.includes("feedback.delete(user_id=user-123)"), true);
