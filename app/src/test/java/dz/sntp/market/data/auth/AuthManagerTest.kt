@@ -140,7 +140,7 @@ class AuthManagerTest {
     @Test
     fun `a failed device link still leaves a usable identity`() = runBlocking {
         val api = FakeApi(
-            signIn = { Result.success(session("new-jwt", "r9")) },
+            signInResponse = { Result.success(session("new-jwt", "r9")) },
             linkResponse = { _, _ -> Result.failure(IllegalStateException("rpc down")) },
         )
         val store = FakeStore(token = null, refresh = null)
