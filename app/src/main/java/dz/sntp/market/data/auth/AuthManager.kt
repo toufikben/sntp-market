@@ -15,6 +15,7 @@ interface AuthApi {
     fun signInAnonymously(): Result<String>
     fun refresh(refreshToken: String): Result<String>
     fun linkDevice(deviceId: String, bearer: String): Result<Unit>
+    fun deleteAccount(bearer: String): Result<Unit>
 }
 
 /** Where the session lives between launches. */
@@ -107,6 +108,20 @@ class AuthManager(
 
             Result.success(session.first)
         }
+    }
+
+    /**
+     * Deletes the account and all server-side data, then forgets the local
+     * session. The server verifies the JWT before deleting anything; if it is
+     * unreachable we still drop the local token so a later launch starts clean.
+     */
+    suspend fun deleteAccount() {
+        val jwt = cached ?: store.savedToken()
+        if (!jwt.isNullOrBlank() && anonKey.isNotBlank()) {
+            runCatching { api.deleteAccount(jwt) }
+        }
+        cached = null
+        store.saveSession(null, null)
     }
 
     private suspend fun persist(token: String, refresh: String?) {

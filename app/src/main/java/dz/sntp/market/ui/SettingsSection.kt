@@ -43,6 +43,7 @@ fun SettingsSection(
     onOpenBattery: () -> Unit,
     onPrivacy: () -> Unit,
     onUpgrade: () -> Unit,
+    onDeleteAccount: () -> Unit,
 ) {
     Text(
         text = stringResource(R.string.settings_title),
@@ -156,6 +157,14 @@ fun SettingsSection(
     }
 
     HorizontalDivider(color = SntpColors.Divider, modifier = Modifier.padding(vertical = 4.dp))
+
+    TextButton(onClick = onDeleteAccount) {
+        Text(
+            stringResource(R.string.settings_delete_account),
+            color = SntpColors.Closed,
+            fontWeight = FontWeight.Bold,
+        )
+    }
 
     Spacer(Modifier.height(20.dp))
     Text(

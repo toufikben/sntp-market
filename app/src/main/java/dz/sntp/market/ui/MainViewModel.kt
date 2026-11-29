@@ -65,6 +65,7 @@ data class UiState(
     val activeSku: String? = null,
     val unlockedShops: Set<String> = emptySet(),
     val tab: Int = 0,
+    val confirmDeleteAccount: Boolean = false,
     val versionName: String = BuildConfig.VERSION_NAME,
 )
 
@@ -239,6 +240,17 @@ class MainViewModel : ViewModel() {
     }
 
     fun selectTab(index: Int) = _ui.update { it.copy(tab = index) }
+
+    fun requestDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = true) }
+    fun cancelDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = false) }
+
+    /** Calls the server-side deletion; the local session is discarded either way. */
+    fun confirmDeleteAccount() {
+        _ui.update { it.copy(confirmDeleteAccount = false) }
+        viewModelScope.launch {
+            runCatching { app.auth.deleteAccount() }
+        }
+    }
 
     fun vote(status: String, opensAt: String?, closesAt: String?, reason: String?) {
         if (_ui.value.voting) return

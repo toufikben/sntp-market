@@ -47,6 +47,12 @@ class AuthManagerTest {
             lastBearerForLink = bearer
             return linkResponse(deviceId, bearer)
         }
+
+        var deleteCalls = 0
+        override fun deleteAccount(bearer: String): Result<Unit> {
+            deleteCalls++
+            return Result.success(Unit)
+        }
     }
 
     private class FakeStore(
@@ -189,6 +195,21 @@ class AuthManagerTest {
         assertEquals("only-jwt", store.token)
         assertNull(store.refresh)
         assertNotNull(mgr.bearer())
+    }
+
+    @Test
+    fun `deleting an account clears the local session`() = runBlocking {
+        val api = FakeApi(signInResponse = { Result.success(session("jwt", "r")) })
+        val store = FakeStore()
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+        mgr.ensureIdentity()
+
+        mgr.deleteAccount()
+
+        assertEquals(1, api.deleteCalls)
+        assertNull(store.token)
+        assertNull(store.refresh)
+        assertNull(mgr.bearer())
     }
 
     @Test

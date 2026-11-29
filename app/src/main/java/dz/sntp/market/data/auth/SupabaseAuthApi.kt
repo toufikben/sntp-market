@@ -10,4 +10,7 @@ class SupabaseAuthApi(private val client: SupabaseClient) : AuthApi {
 
     override fun linkDevice(deviceId: String, bearer: String): Result<Unit> =
         client.linkDevice(deviceId, bearer)
+
+    override fun deleteAccount(bearer: String): Result<Unit> =
+        client.postFunction("delete-account", "{}", bearer).map { }
 }

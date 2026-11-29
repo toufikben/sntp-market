@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -366,6 +367,7 @@ private fun MainContent(
                             onOpenBattery = { openBatterySettings(context) },
                             onPrivacy = { openUrl(context, PRIVACY_URL) },
                             onUpgrade = { vm.setShowUpgrade(true) },
+                            onDeleteAccount = { vm.requestDeleteAccount() },
                         )
                     }
                 }
@@ -380,6 +382,24 @@ private fun MainContent(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 96.dp, start = 20.dp, end = 20.dp),
+            )
+        }
+
+        if (ui.confirmDeleteAccount) {
+            AlertDialog(
+                onDismissRequest = vm::cancelDeleteAccount,
+                title = { Text(stringResource(R.string.settings_delete_account)) },
+                text = { Text(stringResource(R.string.settings_delete_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = vm::confirmDeleteAccount) {
+                        Text(stringResource(R.string.settings_delete_account))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = vm::cancelDeleteAccount) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
             )
         }
 
