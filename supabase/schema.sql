@@ -629,8 +629,30 @@ declare
     v_device   text;
     v_shop_id  text;
     v_old      jsonb;
+    v_system   boolean;
 begin
-    if not public.is_reviewer() then
+    -- Two doors, one of them deliberate.
+    --
+    -- The documented way to moderate is the Supabase SQL Editor, which runs as
+    -- `postgres` with no JWT at all: `is_reviewer()` is false there because there
+    -- is no `auth.uid()`, so gating only on it would have left the queue with no
+    -- usable executor while still looking implemented.
+    --
+    -- The system door therefore requires BOTH: no user identity on the request,
+    -- and a session that is actually the database owner. Neither half is enough
+    -- on its own — `session_user`, not `current_user`, because inside a security
+    -- definer function `current_user` is this function's owner and would make
+    -- every caller look like an owner. An app request always carries a JWT, so
+    -- the first half already excludes it, and PostgREST connects as
+    -- `authenticator`, which the second half excludes.
+    --
+    -- Every decision is written to `admin_actions` with the actor, so "who
+    -- approved this" is answerable for a system approval too (actor null).
+    v_system := auth.uid() is null and coalesce(
+        (select rolsuper or rolbypassrls from pg_roles where rolname = session_user),
+        false
+    );
+    if not (public.is_reviewer() or v_system) then
         raise exception 'not a reviewer' using errcode = '42501';
     end if;
     if p_decision not in ('approved','rejected') then

@@ -390,4 +390,21 @@ begin
     if (select review_note from public.shop_claims where id = v_claim3) <> 'بيانات ناقصة' then
         raise exception 'the rejection note must be kept';
     end if;
+
+    -- The SQL Editor path: no JWT, database owner. This is the documented way to
+    -- moderate, and it must work — a queue with no usable executor is a queue
+    -- that never empties.
+    insert into public.shop_claims (market_slug, user_id, name)
+    values ('mt','00000000-0000-0000-0000-0000000000a1','محل من المحرر')
+    returning id into v_claim3;
+
+    perform set_config('app.test_uid', '', true);
+    perform public.review_shop_claim(v_claim3, 'approved', 'editor');
+    if (select count(*) from public.shops where market_slug = 'mt') <> 3 then
+        raise exception 'a system approval from the SQL editor must publish';
+    end if;
+    if (select actor from public.admin_actions
+         where action = 'add_shop' and payload->>'claim_id' = v_claim3::text) is not null then
+        raise exception 'a system approval has no user actor';
+    end if;
 end $$;
