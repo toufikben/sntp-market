@@ -49,8 +49,9 @@
       إجماع التجار. وسمها «توقع تجار — غير رسمي» ولا تُعدّ تأكيداً.</li>
     <li><strong>بلاغاتك:</strong> النوع والنص الذي ترسله، تبقى مفتوحة حتى يراجعها المشرف.</li>
   </ul>
-  <p>لا نجمع: الاسم، البريد، رقم الهاتف، جهات الاتصال، الميكروفون، أو سجل التصفّح.
-     لا يوجد تتبّع إعلاني ولا بيع بيانات.</p>
+  <p>لا نجمع: الاسم، البريد، جهات الاتصال، الميكروفون، أو سجل التصفّح.
+     لا يوجد تتبّع إعلاني ولا بيع بيانات. أمّا رقم الهاتف أو صورة المحل فلا يُطلبان إلا إن
+     اخترت إرسال طلب إضافة محل أو ادعاء ملكية، ولا يُنشران قبل المراجعة.</p>
 
   <h2>2. أين تُحفظ</h2>
   <p>على جهازك (إعدادات، ذاكرة مؤقتة للحالة) وعلى خادم Supabase في الاتحاد الأوروبي
@@ -118,9 +119,19 @@
       <li><strong>Le vote :</strong> état (ouvert/fermé), heure, motif et distance calculée.</li>
       <li><strong>Achats :</strong> jeton d'achat Google Play et son état, si les abonnements
         sont activés. Aucune donnée bancaire n'est visible.</li>
+      <li><strong>Photos de magasins :</strong> si vous joignez une photo à une demande
+        d'ajout ou de revendication, elle est stockée sur Supabase Storage et relue par un
+        modérateur avant toute publication. Les données EXIF (dont la position) en sont
+        retirées côté appareil.</li>
+      <li><strong>Vos prévisions :</strong> une ligne par (marché, jour, identité), utilisée
+        pour le consensus des commerçants, signalé « prévision de commerçants — non
+        officielle ».</li>
+      <li><strong>Vos signalements :</strong> type et texte, ouverts jusqu'à modération.</li>
     </ul>
-    <p>Nous ne collectons ni nom, ni e-mail, ni téléphone, ni contacts, ni photos, ni micro,
-       ni historique de navigation. Aucun traçage publicitaire, aucune revente.</p>
+    <p>Nous ne collectons ni nom, ni e-mail, ni contacts, ni micro, ni historique de
+       navigation. Le numéro de téléphone ou la photo d'un magasin ne sont demandés que si
+       vous envoyez une demande d'ajout ou de revendication, et ne sont jamais publiés
+       avant modération. Aucun traçage publicitaire, aucune revente.</p>
 
     <h2>2. Hébergement</h2>
     <p>Sur votre appareil et sur Supabase (Union européenne, Irlande), via HTTPS, avec des
