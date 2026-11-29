@@ -200,4 +200,10 @@
     <string name="shop_bad_phone">رقم الهاتف غير صالح</string>
     <string name="shop_integrity_failed">تعذر التحقق من التطبيق</string>
     <string name="shop_submit_failed">تعذر الإرسال</string>
+    <string name="ads_empty">لا توجد عروض حاليا</string>
+    <string name="ads_book">اطلب عرضا</string>
+    <string name="ad_paid_label">إعلان مدفوع</string>
+    <string name="tab_offers">العروض</string>
+    <string name="shop_website">الموقع</string>
+    <string name="open_settings">الإعدادات</string>
 </resources>

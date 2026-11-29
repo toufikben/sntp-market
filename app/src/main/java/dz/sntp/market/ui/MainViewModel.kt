@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dz.sntp.market.BuildConfig
 import dz.sntp.market.SntpApp
 import dz.sntp.market.data.billing.BillingManager
+import dz.sntp.market.data.model.AdItem
 import dz.sntp.market.data.model.DaySchedule
 import dz.sntp.market.data.model.Freshness
 import dz.sntp.market.data.model.MarketState
@@ -35,6 +36,7 @@ data class UiState(
     val state: MarketState = MarketState.unknown(Freshness.CACHED),
     val week: List<DaySchedule> = emptyList(),
     val shops: List<Shop> = emptyList(),
+    val adItems: List<AdItem> = emptyList(),
     val sponsors: List<Sponsor> = emptyList(),
     val history: Map<String, String> = emptyMap(),
     /**
@@ -67,6 +69,7 @@ data class UiState(
     val tab: Int = 0,
     val confirmDeleteAccount: Boolean = false,
     val showAddShop: Boolean = false,
+    val showSettings: Boolean = false,
     val addShopResult: String? = null,
     val versionName: String = BuildConfig.VERSION_NAME,
 )
@@ -164,6 +167,7 @@ class MainViewModel : ViewModel() {
             val shops = async { repo.loadShops() }
             val sponsors = async { repo.loadSponsors() }
             val history = async { repo.loadHistory() }
+            val ads = async { repo.loadAdItems() }
             // Ask the server for the score it actually computed; the cached value
             // is only a fallback for the offline case.
             val rep = async { votes.syncReputation() ?: prefs.reputation() }
@@ -179,6 +183,7 @@ class MainViewModel : ViewModel() {
             val historyV = runCatching { history.await() }
                 .getOrElse { _ui.value.history to _ui.value.historyCached }
             val repV = runCatching { rep.await() }.getOrElse { _ui.value.reputation }
+            val adsV = runCatching { ads.await() }.getOrElse { emptyList<AdItem>() }
 
             // The spec asks for a notification when the state changes, not only at
             // dawn. Compared against the last status this device saw, so a change
@@ -195,6 +200,7 @@ class MainViewModel : ViewModel() {
                     week = weekV,
                     shops = shopsV,
                     sponsors = sponsorsV,
+                    adItems = adsV,
                     history = historyV.first,
                     historyCached = historyV.second,
                     pendingVotes = PendingVotes.count(app),
@@ -242,6 +248,8 @@ class MainViewModel : ViewModel() {
     }
 
     fun selectTab(index: Int) = _ui.update { it.copy(tab = index) }
+
+    fun setShowSettings(show: Boolean) = _ui.update { it.copy(showSettings = show) }
 
     fun showAddShop(show: Boolean) = _ui.update {
         it.copy(showAddShop = show, addShopResult = null)

@@ -44,7 +44,11 @@ fun SettingsSection(
     onPrivacy: () -> Unit,
     onUpgrade: () -> Unit,
     onDeleteAccount: () -> Unit,
+    onClose: () -> Unit,
 ) {
+    TextButton(onClick = onClose) {
+        Text(stringResource(R.string.back), color = SntpColors.DeepGreen)
+    }
     Text(
         text = stringResource(R.string.settings_title),
         style = MaterialTheme.typography.titleLarge,

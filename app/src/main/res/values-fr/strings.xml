@@ -167,4 +167,10 @@
     <string name="shop_bad_phone">Numéro invalide</string>
     <string name="shop_integrity_failed">Vérification de l\'application impossible</string>
     <string name="shop_submit_failed">Envoi impossible</string>
+    <string name="ads_empty">Aucune offre en cours</string>
+    <string name="ads_book">Demander une offre</string>
+    <string name="ad_paid_label">Publicité payante</string>
+    <string name="tab_offers">Offres</string>
+    <string name="shop_website">Site web</string>
+    <string name="open_settings">Paramètres</string>
 </resources>

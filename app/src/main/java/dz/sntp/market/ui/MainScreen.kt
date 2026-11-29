@@ -332,8 +332,46 @@ private fun MainContent(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.market_name),
+                    color = SntpColors.TextPrimary,
+                    fontWeight = FontWeight.Black,
+                )
+                TextButton(onClick = { vm.setShowSettings(true) }) {
+                    Text(
+                        "⚙ " + stringResource(R.string.open_settings),
+                        color = SntpColors.DeepGreen,
+                    )
+                }
+            }
+
             Box(Modifier.weight(1f)) {
-                when (ui.tab) {
+                if (ui.showSettings) {
+                    ScrollTab {
+                        SettingsSection(
+                            notifyEnabled = ui.notifyEnabled,
+                            notifyHour = ui.notifyHour,
+                            themeMode = ui.themeMode,
+                            reputation = ui.reputation,
+                            versionName = ui.versionName,
+                            tier = ui.tier,
+                            onNotifyToggle = onNotifyToggle,
+                            onThemeMode = vm::setThemeMode,
+                            onOpenBattery = { openBatterySettings(context) },
+                            onPrivacy = { openUrl(context, PRIVACY_URL) },
+                            onUpgrade = { vm.setShowUpgrade(true) },
+                            onDeleteAccount = { vm.requestDeleteAccount() },
+                            onClose = { vm.setShowSettings(false) },
+                        )
+                    }
+                } else when (ui.tab) {
                     0 -> TodayTab(ui, vm, onVote)
                     1 -> ScrollTab { WeekSection(ui.week) }
                     2 -> ScrollTab {
@@ -357,22 +395,7 @@ private fun MainContent(
                             SponsorSlot(sponsor = ui.sponsors.firstOrNull { it.slot == 2 })
                         }
                     }
-                    else -> ScrollTab {
-                        SettingsSection(
-                            notifyEnabled = ui.notifyEnabled,
-                            notifyHour = ui.notifyHour,
-                            themeMode = ui.themeMode,
-                            reputation = ui.reputation,
-                            versionName = ui.versionName,
-                            tier = ui.tier,
-                            onNotifyToggle = onNotifyToggle,
-                            onThemeMode = vm::setThemeMode,
-                            onOpenBattery = { openBatterySettings(context) },
-                            onPrivacy = { openUrl(context, PRIVACY_URL) },
-                            onUpgrade = { vm.setShowUpgrade(true) },
-                            onDeleteAccount = { vm.requestDeleteAccount() },
-                        )
-                    }
+                    4 -> ScrollTab { AdsScreen(ui.adItems) }
                 }
             }
             BottomBar(selected = ui.tab, onSelect = vm::selectTab)
@@ -524,7 +547,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
         R.string.tab_week,
         R.string.tab_shops,
         R.string.tab_history,
-        R.string.tab_settings,
+        R.string.tab_offers,
     )
     Row(
         modifier = Modifier
