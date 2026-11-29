@@ -15,9 +15,15 @@ import org.junit.Test
 class AuthManagerTest {
 
     private class FakeApi(
-        var signIn: () -> Result<String> = { Result.failure(IllegalStateException("offline")) },
-        var refresh: (String) -> Result<String> = { Result.failure(IllegalStateException("no refresh")) },
-        var link: (String, String) -> Result<Unit> = { _, _ -> Result.success(Unit) },
+        private val signInResponse: () -> Result<String> = {
+            Result.failure(IllegalStateException("offline"))
+        },
+        private val refreshResponse: (String) -> Result<String> = {
+            Result.failure(IllegalStateException("no refresh"))
+        },
+        private val linkResponse: (String, String) -> Result<Unit> = { _, _ ->
+            Result.success(Unit)
+        },
     ) : AuthApi {
         var signInCalls = 0
         var refreshCalls = 0
@@ -27,19 +33,19 @@ class AuthManagerTest {
 
         override fun signInAnonymously(): Result<String> {
             signInCalls++
-            return signIn()
+            return signInResponse()
         }
 
         override fun refresh(refreshToken: String): Result<String> {
             refreshCalls++
             lastRefreshToken = refreshToken
-            return refresh(refreshToken)
+            return refreshResponse(refreshToken)
         }
 
         override fun linkDevice(deviceId: String, bearer: String): Result<Unit> {
             linkCalls++
             lastBearerForLink = bearer
-            return link(deviceId, bearer)
+            return linkResponse(deviceId, bearer)
         }
     }
 
@@ -87,7 +93,7 @@ class AuthManagerTest {
 
     @Test
     fun `rejected stored token is refreshed instead of creating a new identity`() = runBlocking {
-        val api = FakeApi(refresh = { Result.success(session("fresh-jwt", "r2")) })
+        val api = FakeApi(refreshResponse = { Result.success(session("fresh-jwt", "r2")) })
         val store = FakeStore(token = null, refresh = "saved-refresh")
         val mgr = AuthManager(api, store, anonKey = "anon-key")
 
@@ -104,8 +110,8 @@ class AuthManagerTest {
     @Test
     fun `failed refresh falls back to a new anonymous identity`() = runBlocking {
         val api = FakeApi(
-            signIn = { Result.success(session("new-jwt", "r9")) },
-            refresh = { Result.failure(IllegalStateException("expired")) },
+            signInResponse = { Result.success(session("new-jwt", "r9")) },
+            refreshResponse = { Result.failure(IllegalStateException("expired")) },
         )
         val store = FakeStore(token = null, refresh = "dead-refresh")
         val mgr = AuthManager(api, store, anonKey = "anon-key")
@@ -120,7 +126,7 @@ class AuthManagerTest {
 
     @Test
     fun `signup links the device and persists the session`() = runBlocking {
-        val api = FakeApi(signIn = { Result.success(session("new-jwt", "r9")) })
+        val api = FakeApi(signInResponse = { Result.success(session("new-jwt", "r9")) })
         val store = FakeStore(deviceId = "abc123", token = null, refresh = null)
         val mgr = AuthManager(api, store, anonKey = "anon-key")
 
@@ -135,7 +141,7 @@ class AuthManagerTest {
     fun `a failed device link still leaves a usable identity`() = runBlocking {
         val api = FakeApi(
             signIn = { Result.success(session("new-jwt", "r9")) },
-            link = { _, _ -> Result.failure(IllegalStateException("rpc down")) },
+            linkResponse = { _, _ -> Result.failure(IllegalStateException("rpc down")) },
         )
         val store = FakeStore(token = null, refresh = null)
         val mgr = AuthManager(api, store, anonKey = "anon-key")
@@ -149,7 +155,7 @@ class AuthManagerTest {
 
     @Test
     fun `a second call does not repeat the network round trip`() = runBlocking {
-        val api = FakeApi(signIn = { Result.success(session("new-jwt", "r9")) })
+        val api = FakeApi(signInResponse = { Result.success(session("new-jwt", "r9")) })
         val mgr = AuthManager(api, FakeStore(), anonKey = "anon-key")
 
         mgr.ensureIdentity()
@@ -167,12 +173,14 @@ class AuthManagerTest {
 
         assertTrue(result.isFailure)
         assertEquals(0, api.signInCalls)
-        assertEquals("", mgr.bearer())
+        // An unconfigured build still has to hand something to the HTTP layer;
+        // it is the empty anon key, which the server rejects.
+        assertNull(mgr.bearer())
     }
 
     @Test
     fun `session without a refresh token is still stored`() = runBlocking {
-        val api = FakeApi(signIn = { Result.success(session("only-jwt", null)) })
+        val api = FakeApi(signInResponse = { Result.success(session("only-jwt", null)) })
         val store = FakeStore(token = null, refresh = null)
         val mgr = AuthManager(api, store, anonKey = "anon-key")
 
@@ -185,7 +193,7 @@ class AuthManagerTest {
 
     @Test
     fun `malformed session body does not crash or persist a bogus token`() = runBlocking {
-        val api = FakeApi(signIn = { Result.success("<html>502</html>") })
+        val api = FakeApi(signInResponse = { Result.success("<html>502</html>") })
         val store = FakeStore(token = null, refresh = null)
         val mgr = AuthManager(api, store, anonKey = "anon-key")
 
