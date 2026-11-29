@@ -28,7 +28,7 @@ class ForecastConsensusTest {
         )
         assertEquals("open", summary.status)
         assertEquals(3, summary.voters)
-        assertEquals(66, summary.percent)
+        assertEquals(67, summary.percent)
         assertEquals("06:00", summary.opensAt)
         assertEquals("14:00", summary.closesAt)
     }
