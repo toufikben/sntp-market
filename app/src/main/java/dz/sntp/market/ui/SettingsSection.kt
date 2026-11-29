@@ -133,6 +133,10 @@ fun SettingsSection(
 
     HorizontalDivider(color = SntpColors.Divider, modifier = Modifier.padding(vertical = 4.dp))
 
+    StoreLinkCard(modifier = Modifier.padding(vertical = 8.dp))
+
+    HorizontalDivider(color = SntpColors.Divider, modifier = Modifier.padding(vertical = 4.dp))
+
     Column(Modifier.padding(vertical = 12.dp)) {
         Text(
             text = stringResource(R.string.settings_reputation),

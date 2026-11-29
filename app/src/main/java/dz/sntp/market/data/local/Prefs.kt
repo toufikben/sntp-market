@@ -75,7 +75,15 @@ class Prefs(private val context: Context) {
         val AUTH_REFRESH = stringPreferencesKey("auth_refresh")
         /** Slug of the market shown now. Widget reads the same value. */
         val SELECTED_MARKET = stringPreferencesKey("selected_market")
+        /** True once the short intro has been shown; never shown again. */
+        val ONBOARDED = booleanPreferencesKey("onboarded")
     }
+
+    // ----------------------------------------------------------- onboarding
+
+    suspend fun onboarded(): Boolean = context.dataStore.data.map { it[K.ONBOARDED] ?: false }.first()
+
+    suspend fun setOnboarded() { context.dataStore.edit { it[K.ONBOARDED] = true } }
 
     // ---------------------------------------------------------------- theme
 

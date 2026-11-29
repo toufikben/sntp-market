@@ -207,4 +207,23 @@
     <string name="shop_photo_failed">Photo illisible — envoyez la demande sans photo</string>
     <string name="shop_use_location">Utiliser ma position</string>
     <string name="shop_bad_location">Position trop loin de ce marché — rapprochez-vous ou envoyez sans position</string>
+
+    <!-- Onboarding -->
+    <string name="onboard_title_1">Santépi — l'état du marché maintenant</string>
+    <string name="onboard_body_1">Les votes des commerçants sur place actualisent l'état du marché Santépi à El Hamiz en quelques minutes. Résultat annoncé, non officiel.</string>
+    <string name="onboard_title_2">Consensus des commerçants, pas une supposition</string>
+    <string name="onboard_body_2">Au moins trois commerçants distincts et 60 % d'accord, avec vérification de position. L'estimation reste « non confirmée » jusqu'au consensus.</string>
+    <string name="onboard_title_3">Plus de marchés dans l'application</string>
+    <string name="onboard_body_3">Parcourez le marché de chaussures en gros de Bab Ezzouar, ajoutez votre boutique ou revendiquez-la ; chaque demande est modérée avant publication.</string>
+    <string name="onboard_next">Suivant</string>
+    <string name="onboard_start">Commencer</string>
+    <string name="onboard_skip">Passer</string>
+
+    <!-- Store link -->
+    <string name="store_link_title">Télécharger l'application</string>
+    <string name="store_link_body">Partagez le lien ou scannez le QR code pour ouvrir la fiche sur Google Play.</string>
+    <string name="store_link_qr">QR code du lien de l'application</string>
+    <string name="store_link_copy">Copier le lien</string>
+    <string name="store_link_copied">Lien copié</string>
+    <string name="store_link_open">Ouvrir le store</string>
 </resources>

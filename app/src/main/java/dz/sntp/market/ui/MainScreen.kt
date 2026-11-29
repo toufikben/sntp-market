@@ -311,6 +311,8 @@ fun MainScreen(vm: MainViewModel = rememberMainViewModel()) {
     SntpTheme(darkTheme = dark) {
         if (ui.loading) {
             LoadingScreen()
+        } else if (!ui.onboarded) {
+            OnboardingScreen(onDone = vm::markOnboarded)
         } else {
             MainContent(ui = ui, vm = vm, onVote = ::voteWithPermission, onNotifyToggle = ::setNotificationsWithPermission)
         }

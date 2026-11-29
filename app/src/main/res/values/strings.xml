@@ -240,4 +240,23 @@
     <string name="shop_photo_failed">تعذّر تجهيز الصورة — أرسل الطلب بدون صورة</string>
     <string name="shop_use_location">استخدم موقعي الحالي</string>
     <string name="shop_bad_location">الموقع بعيد عن هذا السوق — اقترب أو أرسل بدون موقع</string>
+
+    <!-- Onboarding -->
+    <string name="onboard_title_1">سانتيبي — حالة السوق الآن</string>
+    <string name="onboard_body_1">تصويت التجار في الموقع يحدّث حالة سوق سانتيبي بالحميز خلال دقائق. النتيجة معلنة وغير رسمية.</string>
+    <string name="onboard_title_2">إجماع التجار لا تخمين</string>
+    <string name="onboard_body_2">ثلاثة تجار مختلفون على الأقل، و60٪ موافقة، مع تحقق من الموقع. التقدير يُوسم دائماً «غير مؤكد» حتى يصدر الإجماع.</string>
+    <string name="onboard_title_3">أسواق أكثر في التطبيق</string>
+    <string name="onboard_body_3">تصفّح سوق باب الزوار للأحذية بالجملة، وأضف محلك أو ادّعِ ملكيته؛ كل إضافة تُراجع قبل النشر.</string>
+    <string name="onboard_next">التالي</string>
+    <string name="onboard_start">ابدأ</string>
+    <string name="onboard_skip">تخطي</string>
+
+    <!-- Store link -->
+    <string name="store_link_title">حمّل التطبيق</string>
+    <string name="store_link_body">شارك رابط التطبيق أو امسح رمز QR لفتح صفحته على Google Play.</string>
+    <string name="store_link_qr">رمز QR لرابط التطبيق</string>
+    <string name="store_link_copy">نسخ الرابط</string>
+    <string name="store_link_copied">تم نسخ الرابط</string>
+    <string name="store_link_open">فتح المتجر</string>
 </resources>

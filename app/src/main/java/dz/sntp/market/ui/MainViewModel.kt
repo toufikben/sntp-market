@@ -90,6 +90,7 @@ data class UiState(
     val shopLat: Double? = null,
     val shopLng: Double? = null,
     val versionName: String = BuildConfig.VERSION_NAME,
+    val onboarded: Boolean = true,
 )
 
 class MainViewModel : ViewModel() {
@@ -144,6 +145,7 @@ class MainViewModel : ViewModel() {
                     isPro = stored.isPro,
                     activeSku = liveSku,
                     unlockedShops = prefs.unlockedShops(),
+                    onboarded = prefs.onboarded(),
                 )
             }
             // The server may know better (promo grant made on another install).
@@ -312,6 +314,11 @@ class MainViewModel : ViewModel() {
     }
 
     fun selectTab(index: Int) = _ui.update { it.copy(tab = index) }
+
+    fun markOnboarded() {
+        _ui.update { it.copy(onboarded = true) }
+        viewModelScope.launch { runCatching { prefs.setOnboarded() } }
+    }
 
     fun setShowSettings(show: Boolean) = _ui.update { it.copy(showSettings = show) }
 
