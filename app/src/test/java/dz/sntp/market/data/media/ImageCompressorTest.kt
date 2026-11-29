@@ -57,9 +57,9 @@ class ImageCompressorTest {
 
     @Test
     fun `an undecodable file is refused instead of throwing`() {
-        // Not an image: no header, so bounds stay unset and the caller is told to
-        // submit the claim without a photo. (Decoding is a platform call, which
-        // returns 0 in a plain JVM test, so this asserts the null path either way.)
+        // Not an image: the platform decoder throws rather than returning null in
+        // a plain JVM test, which is exactly the failure mode this guards — the
+        // caller must get null and submit the claim without a photo.
         assertEquals(null, ImageCompressor.prepare(ByteArray(0)))
         assertEquals(null, ImageCompressor.prepare("not an image".toByteArray()))
     }

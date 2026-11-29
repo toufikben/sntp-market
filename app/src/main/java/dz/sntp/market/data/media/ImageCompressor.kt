@@ -57,6 +57,15 @@ object ImageCompressor {
     fun prepare(bytes: ByteArray, maxWidth: Int = MAX_WIDTH): ByteArray? {
         if (bytes.isEmpty()) return null
 
+        // Every step is wrapped. A corrupt file makes the platform decoder throw
+        // rather than return null (OutOfMemoryError on a huge panorama, a
+        // RuntimeException from the native decoder on a truncated JPEG), and this
+        // runs while a trader is submitting a claim: an exception here crashed the
+        // app instead of letting him send the claim without a photo.
+        return runCatching { encode(bytes, maxWidth) }.getOrNull()
+    }
+
+    private fun encode(bytes: ByteArray, maxWidth: Int): ByteArray? {
         // `inJustDecodeBounds` reads the header only, so a 12 MP photo does not
         // allocate 48 MB just to learn it needs shrinking.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -86,14 +95,14 @@ object ImageCompressor {
         // WebP carries no EXIF container, so this encode is also the strip.
         // `WEBP_LOSSY` only exists from API 30; the plain `WEBP` constant is the
         // lossy one on every version this app supports, so using the new name
-        // unconditionally would have crashed every Android 7–10 phone at upload.
+        // unconditionally would have crashed every Android 7-10 phone at upload.
         val format = if (android.os.Build.VERSION.SDK_INT >= 30) {
             Bitmap.CompressFormat.WEBP_LOSSY
         } else {
             @Suppress("DEPRECATION")
             Bitmap.CompressFormat.WEBP
         }
-        val ok = scaled.compress(format, QUALITY, out)
+        val ok = runCatching { scaled.compress(format, QUALITY, out) }.getOrDefault(false)
         scaled.recycle()
         if (!ok) return null
         return out.toByteArray().takeIf { it.isNotEmpty() }
