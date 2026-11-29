@@ -22,14 +22,16 @@ class MarketProximityTest {
     )
 
     @Test
-    fun `a trader at Bab Ezzouar is far from SNTP but inside the new market`() {
-        assertEquals(Proximity.FAR, proximityTo(36.7240, 3.1750, 10f, sntp))
+    fun `a trader at Bab Ezzouar is outside SNTP radius but inside the new market`() {
+        // The two markets are ~4.2 km apart: outside SNTP's 1200 m vote radius
+        // but inside its 5000 m "far" band.
+        assertEquals(Proximity.NEAR, proximityTo(36.7240, 3.1750, 10f, sntp))
         assertEquals(Proximity.INSIDE, proximityTo(36.7240, 3.1750, 10f, babEzzouar))
     }
 
     @Test
-    fun `a trader at SNTP is far from Bab Ezzouar`() {
-        assertEquals(Proximity.FAR, proximityTo(36.724663, 3.222052, 10f, babEzzouar))
+    fun `a trader at SNTP is outside Bab Ezzouar radius`() {
+        assertEquals(Proximity.NEAR, proximityTo(36.724663, 3.222052, 10f, babEzzouar))
         assertEquals(Proximity.INSIDE, proximityTo(36.724663, 3.222052, 10f, sntp))
     }
 

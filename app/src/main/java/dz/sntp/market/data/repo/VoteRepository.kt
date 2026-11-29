@@ -133,8 +133,15 @@ class VoteRepository(
 
         val loc = currentLocation()
         val proximity = proximityTo(loc, market)
-        if (proximity == Proximity.FAR) {
-            return@withContext VoteOutcome(false, false, VoteMessage.TOO_FAR)
+        // Only a fix inside *this* market may count for it. NEAR used to pass,
+        // so a trader standing at Bab Ezzouar (4.2 km away) could still push a
+        // vote into SNTP: two markets, one shared crowd, wrong answer on both.
+        if (proximity != Proximity.INSIDE) {
+            return@withContext VoteOutcome(
+                false,
+                false,
+                if (proximity == Proximity.UNKNOWN) VoteMessage.NEED_LOCATION else VoteMessage.TOO_FAR,
+            )
         }
         if (proximity == Proximity.UNKNOWN) {
             return@withContext VoteOutcome(false, false, VoteMessage.NEED_LOCATION)
