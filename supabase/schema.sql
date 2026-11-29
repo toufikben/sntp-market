@@ -89,6 +89,14 @@ create table if not exists public.shops (
 
 create index if not exists shops_market_idx on public.shops (market_slug) where active;
 
+-- Detail-page fields. Added as alters so an existing project keeps its rows.
+alter table public.shops
+  add column if not exists description_ar text,
+  add column if not exists description_fr text,
+  add column if not exists image_path text,
+  add column if not exists tags text[] not null default '{}';
+update public.shops set image_path = null where image_path = '';
+
 -- shop_number stays null: the P6GC+… codes in the public listings are Google
 -- Plus Codes (short coordinates), not the numbering the market uses, and two of
 -- them (P6GC+R, P6GC+Q) are truncated and do not resolve at all. Showing them as

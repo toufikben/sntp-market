@@ -503,4 +503,10 @@ fun ShopDto.toDomain() = Shop(
     whatsapp = whatsapp,
     isVerified = isVerified,
     shopNumber = shopNumber,
+    lat = lat,
+    lng = lng,
+    descriptionAr = descriptionAr,
+    descriptionFr = descriptionFr,
+    imagePath = imagePath,
+    tags = tags,
 )

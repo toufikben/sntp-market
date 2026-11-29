@@ -26,6 +26,10 @@ data class ShopDto(
     @SerialName("keyboard") val keyboard: String? = null,
     @SerialName("lat") val lat: Double? = null,
     @SerialName("lng") val lng: Double? = null,
+    @SerialName("description_ar") val descriptionAr: String? = null,
+    @SerialName("description_fr") val descriptionFr: String? = null,
+    @SerialName("image_path") val imagePath: String? = null,
+    @SerialName("tags") val tags: List<String> = emptyList(),
 )
 
 data class Shop(
@@ -36,8 +40,16 @@ data class Shop(
     val whatsapp: String?,
     val isVerified: Boolean,
     val shopNumber: String?,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val descriptionAr: String? = null,
+    val descriptionFr: String? = null,
+    val imagePath: String? = null,
+    val tags: List<String> = emptyList(),
 ) {
     val hasPhone: Boolean get() = !phone.isNullOrBlank()
+    /** No pin means no directions button; a fake map is worse than none. */
+    val hasLocation: Boolean get() = lat != null && lng != null
 }
 
 /** A single community report, either fresh from the server or still queued on device. */
