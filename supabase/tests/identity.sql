@@ -8,8 +8,11 @@
 
 -- The old device_id-only vote path had `with check (true)`; it must be gone
 -- before any real identity exists.
+select tablename, policyname, cmd, with_check from pg_policies where schemaname = 'public';
 select 1/0 where exists (
-    select 1 from pg_policies where tablename = 'reports' and cmd = 'INSERT'
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'reports'
+      and cmd in ('INSERT','ALL') and (with_check is null or with_check in ('true', 'true::boolean'))
 );
 
 -- Identity tables exist.
