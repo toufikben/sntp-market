@@ -355,6 +355,18 @@ create policy read_own_claims on public.shop_claims
     for select using (user_id = auth.uid());
 grant select on public.shop_claims to authenticated;
 
+-- -----------------------------------------------------------------------------
+-- Storage for shop photos. The bucket is public for *reading* (a shop front is
+-- not private) but there is deliberately no insert policy for the anon or
+-- authenticated role: uploads go through the `submit-shop` Edge function with the
+-- service role, after the image has been re-encoded without EXIF. A client that
+-- could write straight into the bucket could publish a photo, and the moderation
+-- queue exists precisely so that nothing reaches a user unread.
+-- -----------------------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('shop-images', 'shop-images', true)
+on conflict (id) do nothing;
+
 create table if not exists public.devices (
     device_id     text primary key,
     reputation    int  not null default 100,   -- 100 = عادي، 180 = موثوق جداً، 40 = مشكوك فيه

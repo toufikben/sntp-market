@@ -23,7 +23,10 @@ import dz.sntp.market.notify.Notifier
 import dz.sntp.market.notify.Scheduler
 import dz.sntp.market.util.MarketTime
 import dz.sntp.market.widget.StatusWidgetProvider
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +82,13 @@ data class UiState(
     val showFeedback: Boolean = false,
     val feedbackResult: String? = null,
     val addShopResult: String? = null,
+    /** Shop being claimed, when the dialog is an ownership claim rather than a new shop. */
+    val claimingShop: String? = null,
+    /** Prepared WebP bytes for the claim, kept in memory only until submitted. */
+    val pendingPhoto: Boolean = false,
+    /** A fix the user accepted for the claim; null means "no pin". */
+    val shopLat: Double? = null,
+    val shopLng: Double? = null,
     val versionName: String = BuildConfig.VERSION_NAME,
 )
 
@@ -375,15 +385,87 @@ class MainViewModel : ViewModel() {
     }
 
     fun showAddShop(show: Boolean) = _ui.update {
-        it.copy(showAddShop = show, addShopResult = null)
+        it.copy(
+            showAddShop = show,
+            addShopResult = null,
+            claimingShop = null,
+            pendingPhoto = false,
+            shopLat = null,
+            shopLng = null,
+        )
+    }
+
+    /** Claim an existing shop. Same queue, same review, but the row names the shop. */
+    fun showClaimShop(shopId: String, shopName: String) = _ui.update {
+        it.copy(
+            showAddShop = true,
+            addShopResult = null,
+            claimingShop = shopId,
+            pendingPhoto = false,
+            shopLat = null,
+            shopLng = null,
+        )
+    }
+
+    /**
+     * The photo the user picked, already decoded, downscaled and re-encoded to
+     * WebP — which is also what strips the EXIF GPS fix. Only a flag is kept in
+     * the UI state; the bytes live in a field so the whole array is not copied
+     * into every recomposition.
+     */
+    private var photoBytes: ByteArray? = null
+
+    fun onPhotoPicked(bytes: ByteArray?) {
+        if (bytes == null) {
+            _ui.update { it.copy(addShopResult = "photo_failed") }
+            return
+        }
+        viewModelScope.launch {
+            val prepared = withContext(Dispatchers.IO) {
+                dz.sntp.market.data.media.ImageCompressor.prepare(bytes)
+            }
+            if (prepared == null) {
+                photoBytes = null
+                _ui.update { it.copy(pendingPhoto = false, addShopResult = "photo_failed") }
+            } else {
+                photoBytes = prepared
+                _ui.update { it.copy(pendingPhoto = true, addShopResult = "photo_ready") }
+            }
+        }
+    }
+
+    /**
+     * Uses the current fix as the shop's pin. A fix that is nowhere near the
+     * market is refused rather than stored: it would put the shop on the map in
+     * a different town and the moderator would have no way to tell.
+     */
+    fun useCurrentLocationForShop() {
+        viewModelScope.launch {
+            val market = _ui.value.currentMarket ?: repo.seedMarketInfo()
+            val loc = runCatching { votes.currentLocation() }.getOrNull()
+            if (loc == null) {
+                _ui.update { it.copy(addShopResult = "incomplete_location") }
+                return@launch
+            }
+            val proximity = dz.sntp.market.data.repo.proximityTo(
+                loc.latitude, loc.longitude, loc.accuracy, market,
+            )
+            if (proximity == dz.sntp.market.data.model.Proximity.FAR) {
+                _ui.update { it.copy(addShopResult = "bad_location") }
+                return@launch
+            }
+            _ui.update {
+                it.copy(shopLat = loc.latitude, shopLng = loc.longitude, addShopResult = null)
+            }
+        }
     }
 
     fun submitShop(
         name: String,
         category: String?,
         phone: String?,
-        lat: Double?,
-        lng: Double?,
+        lat: Double? = _ui.value.shopLat,
+        lng: Double? = _ui.value.shopLng,
     ) {
         val error = validateShopInput(name, lat, lng, phone)
         if (error != null) {
@@ -404,6 +486,11 @@ class MainViewModel : ViewModel() {
                 _ui.update { it.copy(addShopResult = "integrity_failed") }
                 return@launch
             }
+            // The claim target comes from the state at submit time, not from a
+            // captured value: the dialog can be reopened for a different shop
+            // while the previous request is still in flight.
+            val claimShop = _ui.value.claimingShop
+            val photo = photoBytes
             val body = buildString {
                 append("{\"market\":\"").append(currentSlug()).append("\"")
                 append(",\"nonce\":\"").append(nonce).append("\"")
@@ -411,15 +498,21 @@ class MainViewModel : ViewModel() {
                 append(",\"name\":\"").append(escapeJson(name)).append("\"")
                 category?.let { append(",\"category\":\"").append(escapeJson(it)).append("\"") }
                 phone?.let { append(",\"phone\":\"").append(escapeJson(it)).append("\"") }
+                claimShop?.let { append(",\"shopId\":\"").append(escapeJson(it)).append("\"") }
                 if (lat != null && lng != null) {
                     append(",\"lat\":").append(lat).append(",\"lng\":").append(lng)
+                }
+                photo?.let {
+                    append(",\"image_base64\":\"").append(Base64.encodeToString(it, Base64.NO_WRAP)).append("\"")
                 }
                 append("}")
             }
             val result = repo.postFunction("submit-shop", body, session)
+            if (result.isSuccess) photoBytes = null
             _ui.update {
                 it.copy(
                     addShopResult = if (result.isSuccess) "pending" else "failed",
+                    pendingPhoto = if (result.isSuccess) false else it.pendingPhoto,
                 )
             }
         }

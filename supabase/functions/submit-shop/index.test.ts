@@ -5,8 +5,10 @@ type Row = Record<string, unknown>;
 
 function db(user: { id: string } | null = { id: "u1" }) {
   const claims: Row[] = [];
+  const uploads: { key: string; bytes: Uint8Array; contentType: string }[] = [];
   return {
     claims,
+    uploads,
     auth: {
       getUser: (t: string) =>
         Promise.resolve({ data: { user: t === "jwt" ? user : null }, error: null }),
@@ -17,7 +19,32 @@ function db(user: { id: string } | null = { id: "u1" }) {
       }
       throw new Error(`unexpected table ${table}`);
     },
+    storage: {
+      from(bucket: string) {
+        if (bucket !== "shop-images") throw new Error(`unexpected bucket ${bucket}`);
+        return {
+          upload: (key: string, bytes: Uint8Array, opts: { contentType: string }) => {
+            uploads.push({ key, bytes, contentType: opts.contentType });
+            return Promise.resolve({ error: null });
+          },
+        };
+      },
+    },
   };
+}
+
+/** Minimal but real WebP header: RIFF + 4 size bytes + WEBP. */
+function webpBytes(payload = "x"): Uint8Array {
+  const head = new Uint8Array([82, 73, 70, 70, 4, 0, 0, 0, 87, 69, 66, 80]);
+  const body = new TextEncoder().encode(payload);
+  const out = new Uint8Array(head.length + body.length);
+  out.set(head);
+  out.set(body, head.length);
+  return out;
+}
+
+function b64(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes));
 }
 
 function req(body: Row, token = "jwt") {
@@ -80,5 +107,51 @@ Deno.test("bad JWT cannot queue anything", async () => {
     verify: () => Promise.resolve(true),
   });
   assertEquals(res.status, 401);
+  assertEquals(d.claims.length, 0);
+});
+
+Deno.test("a WebP photo is uploaded and its key stored on the claim", async () => {
+  const d = db();
+  const res = await handler(
+    req({ ...base, image_base64: b64(webpBytes()) }),
+    { db: d as never, verify: () => Promise.resolve(true) },
+  );
+  assertEquals(res.status, 200);
+  assertEquals(d.uploads.length, 1);
+  assertEquals(d.uploads[0]!.contentType, "image/webp");
+  // Keyed by market and user, so one claim's photo can never overwrite another's.
+  assertEquals(d.uploads[0]!.key.startsWith("sntp-el-hamiz/u1/"), true);
+  assertEquals(d.uploads[0]!.key.endsWith(".webp"), true);
+  assertEquals(d.claims[0]!.image_path, d.uploads[0]!.key);
+});
+
+Deno.test("a file that is not WebP is refused before anything is stored", async () => {
+  const d = db();
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]);
+  const res = await handler(
+    req({ ...base, image_base64: b64(png) }),
+    { db: d as never, verify: () => Promise.resolve(true) },
+  );
+  assertEquals(res.status, 400);
+  assertEquals(d.uploads.length, 0);
+  assertEquals(d.claims.length, 0);
+});
+
+Deno.test("a claim without a photo is still queued, with no image path", async () => {
+  const d = db();
+  const res = await handler(req(base), { db: d as never, verify: () => Promise.resolve(true) });
+  assertEquals(res.status, 200);
+  assertEquals(d.uploads.length, 0);
+  assertEquals(d.claims[0]!.image_path, null);
+});
+
+Deno.test("an oversized payload is refused without decoding it", async () => {
+  const d = db();
+  const res = await handler(
+    req({ ...base, image_base64: "A".repeat(4_200_001) }),
+    { db: d as never, verify: () => Promise.resolve(true) },
+  );
+  assertEquals(res.status, 413);
+  assertEquals(d.uploads.length, 0);
   assertEquals(d.claims.length, 0);
 });

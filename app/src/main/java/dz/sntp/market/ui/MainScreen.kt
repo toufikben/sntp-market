@@ -63,8 +63,10 @@ import dz.sntp.market.notify.Notifier
 import dz.sntp.market.notify.Scheduler
 import dz.sntp.market.ui.theme.SntpColors
 import dz.sntp.market.ui.theme.SntpTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val PRIVACY_URL = "https://toufikben.github.io/sntp-market/privacy.html"
 
@@ -139,6 +141,23 @@ fun MainScreen(vm: MainViewModel = rememberMainViewModel()) {
     // nothing ever asked for it: the switch said "on", the worker ran every
     // morning, and the notification was silently dropped. Asking here is the
     // difference between the product existing and not.
+    // The photo is read and re-encoded off the main thread inside the view model;
+    // here we only hand over the bytes. A null read (a cloud provider that hands
+    // back a URI the process cannot open) must surface as a message, not a crash.
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()
+            }
+            vm.onPhotoPicked(bytes)
+        }
+    }
+
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -441,7 +460,14 @@ private fun MainContent(
 
             detailShop?.let { shop ->
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(SntpColors.Sand)) {
-                    ShopDetailScreen(shop = shop, onBack = { detailShop = null })
+                    ShopDetailScreen(
+                        shop = shop,
+                        onBack = { detailShop = null },
+                        onClaim = {
+                            detailShop = null
+                            vm.showClaimShop(shop.id, shop.name)
+                        },
+                    )
                 }
             }
         }
@@ -474,7 +500,10 @@ private fun MainContent(
         AddShopDialog(
             visible = ui.showAddShop,
             result = ui.addShopResult,
-            onSubmit = { name, category, phone -> vm.submitShop(name, category, phone, null, null) },
+            claiming = ui.claimingShop,
+            onPickPhoto = { photoPicker.launch("image/*") },
+            onUseLocation = { vm.useCurrentLocationForShop() },
+            onSubmit = { name, category, phone -> vm.submitShop(name, category, phone) },
             onDismiss = { vm.showAddShop(false) },
         )
 

@@ -233,4 +233,11 @@
     <string name="ramadan_advisory">قد تتغير الأوقات في رمضان — تحقق من تصويت التجار</string>
     <string name="settings_oem">ضبط الإشعارات على جهازك</string>
     <string name="settings_oem_desc">على Xiaomi وOppo وRealme، فعّل التشغيل التلقائي والسماح بإشعارات الخلفية للتطبيق؛ قد يتأخر الإشعار إذا قفل النظام التطبيق.</string>
+    <string name="shop_claim">ادّعِ ملكية هذا المحل</string>
+    <string name="shop_claim_hint">إن كان المحل لك، أرسل طلباً مع اسمك ورقم هاتفك. يُراجع يدوياً قبل أي تعديل.</string>
+    <string name="shop_add_photo">أضف صورة للمحل</string>
+    <string name="shop_photo_ready">الصورة جاهزة (WebP بلا بيانات EXIF)</string>
+    <string name="shop_photo_failed">تعذّر تجهيز الصورة — أرسل الطلب بدون صورة</string>
+    <string name="shop_use_location">استخدم موقعي الحالي</string>
+    <string name="shop_bad_location">الموقع بعيد عن هذا السوق — اقترب أو أرسل بدون موقع</string>
 </resources>

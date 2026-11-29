@@ -16,6 +16,25 @@ function json(status: number, message: string) {
   return new Response(JSON.stringify({ message }), { status });
 }
 
+/** RIFF....WEBP: the only container this endpoint accepts. */
+function isWebp(bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  const ascii = (from: number, to: number) =>
+    String.fromCharCode(...bytes.subarray(from, to));
+  return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
+}
+
+function decodeBase64(value: string): Uint8Array | null {
+  try {
+    const binary = atob(value);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 /** Writes to the moderation queue only. Never publishes a shop directly. */
 export async function handler(req: Request, deps: Deps): Promise<Response> {
   const auth = req.headers.get("authorization") ?? "";
@@ -47,6 +66,28 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   }
   if ((body.lat == null) !== (body.lng == null)) return json(400, "incomplete coords");
 
+  // The photo arrives as base64 rather than as a direct Storage upload. There is
+  // no insert policy on the bucket on purpose: a client that could write into it
+  // could publish a photo, and every shop photo must be seen by a moderator
+  // first. So the bytes come through here, after the app has already re-encoded
+  // them to WebP (which drops the EXIF GPS fix), and the service role stores them.
+  let imagePath: string | null = null;
+  if (typeof body.image_base64 === "string" && body.image_base64.length > 0) {
+    // 4/3 of a 3 MB cap, with room for the base64 alphabet itself.
+    if (body.image_base64.length > 4_200_000) return json(413, "image too large");
+    const bytes = decodeBase64(body.image_base64);
+    if (!bytes) return json(400, "bad image");
+    // Sniff the real container: a claim that names a JPEG and carries something
+    // else must not become a public file under a name the browser will trust.
+    if (!isWebp(bytes)) return json(400, "bad image");
+    const key = `${body.market}/${user.id}/${Date.now()}-${crypto.randomUUID()}.webp`;
+    const { error: uploadError } = await deps.db.storage
+      .from("shop-images")
+      .upload(key, bytes, { contentType: "image/webp", upsert: false });
+    if (uploadError) return json(400, "upload failed");
+    imagePath = key;
+  }
+
   const { error: insertError } = await deps.db.from("shop_claims").insert({
     user_id: user.id,
     market_slug: body.market,
@@ -57,7 +98,7 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     whatsapp: body.whatsapp ?? null,
     shop_number: body.shopNumber ?? null,
     description: body.description ?? null,
-    image_path: body.imagePath ?? null,
+    image_path: imagePath,
     lat: body.lat ?? null,
     lng: body.lng ?? null,
   });

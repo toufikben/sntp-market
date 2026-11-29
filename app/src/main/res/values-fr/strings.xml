@@ -200,4 +200,11 @@
     <string name="ramadan_advisory">Les horaires peuvent changer pendant le Ramadan — consultez les votes des commerçants</string>
     <string name="settings_oem">Régler les notifications sur votre téléphone</string>
     <string name="settings_oem_desc">Sur Xiaomi, Oppo et Realme, activez le démarrage automatique et autorisez les notifications en arrière-plan ; la notification peut être retardée si le système bloque l\'application.</string>
+    <string name="shop_claim">Revendiquer ce magasin</string>
+    <string name="shop_claim_hint">Si ce magasin est le vôtre, envoyez une demande avec votre nom et votre téléphone. Elle est vérifiée manuellement.</string>
+    <string name="shop_add_photo">Ajouter une photo du magasin</string>
+    <string name="shop_photo_ready">Photo prête (WebP, sans données EXIF)</string>
+    <string name="shop_photo_failed">Photo illisible — envoyez la demande sans photo</string>
+    <string name="shop_use_location">Utiliser ma position</string>
+    <string name="shop_bad_location">Position trop loin de ce marché — rapprochez-vous ou envoyez sans position</string>
 </resources>

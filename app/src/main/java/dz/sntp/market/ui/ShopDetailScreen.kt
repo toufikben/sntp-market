@@ -19,13 +19,20 @@ import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
 import dz.sntp.market.data.model.Shop
 import dz.sntp.market.ui.theme.SntpColors
-import java.util.Locale
 
 /** Full shop card: description, phone and a directions button only when pinned. */
 @Composable
-fun ShopDetailScreen(shop: Shop, onBack: () -> Unit) {
+fun ShopDetailScreen(
+    shop: Shop,
+    onBack: () -> Unit,
+    /** Opens the ownership-claim dialog. Every claim is reviewed; nothing publishes. */
+    onClaim: () -> Unit = {},
+) {
     val handler = LocalUriHandler.current
-    val ar = Locale.getDefault().language == "ar"
+    // The app ships `values/` (Arabic) and `values-fr/` only, so a phone set to
+    // English shows Arabic. Reading the raw device locale picked the French
+    // description on a phone whose every other word is Arabic.
+    val language = dz.sntp.market.util.appLanguage(androidx.compose.ui.platform.LocalContext.current)
     Column(
         Modifier
             .fillMaxSize()
@@ -42,7 +49,7 @@ fun ShopDetailScreen(shop: Shop, onBack: () -> Unit) {
             color = SntpColors.TextPrimary,
             fontWeight = FontWeight.Bold,
         )
-        val description = if (ar) shop.descriptionAr else shop.descriptionFr
+        val description = if (language == "ar") shop.descriptionAr else shop.descriptionFr
         if (!description.isNullOrBlank()) {
             Spacer(Modifier.height(10.dp))
             Text(description, color = SntpColors.TextPrimary)
@@ -60,6 +67,15 @@ fun ShopDetailScreen(shop: Shop, onBack: () -> Unit) {
             TextButton(onClick = { runCatching { handler.openUri("tel:${shop.phone}") } }) {
                 Text(stringResource(R.string.shop_call), color = SntpColors.DeepGreen)
             }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.shop_claim_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = SntpColors.TextSecondary,
+        )
+        TextButton(onClick = onClaim) {
+            Text(stringResource(R.string.shop_claim), color = SntpColors.DeepGreen)
         }
         if (shop.hasLocation) {
             Spacer(Modifier.height(12.dp))
