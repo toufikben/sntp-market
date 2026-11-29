@@ -10,22 +10,24 @@
 -- an INSERT by an `authenticated` caller must be rejected. The old
 -- `with check (true)` policy made this succeed, so this is a behavioral test.
 do $$
+declare v_blocked boolean := false;
 begin
     set local role authenticated;
     begin
         insert into public.reports (market_slug, status, device_id)
         values ('sntp-el-hamiz', 'open', 'forged-device');
-        reset role;
-        raise exception 'anon INSERT into reports must be denied';
     exception when insufficient_privilege or check_violation then
-        reset role;
+        v_blocked := true;
     end;
+    reset role;
+    if not v_blocked then
+        raise exception 'anon INSERT into reports must be denied';
+    end if;
 end $$;
 
 -- Identity tables exist. to_regclass works regardless of the caller's role.
 select 1/0 where to_regclass('public.profiles') is null;
 select 1/0 where to_regclass('public.integrity_grants') is null;
-reset role;
 
 -- Two test users.
 insert into auth.users (id) values
