@@ -115,6 +115,92 @@ on conflict (id) do nothing;
 -- 4. الأجهزة والسمعة
 -- -----------------------------------------------------------------------------
 
+
+-- -----------------------------------------------------------------------------
+-- Trader forecasts: one row per (market, day, user). A single vote never
+-- confirms a week; each day is counted on its own.
+-- -----------------------------------------------------------------------------
+create table if not exists public.market_forecast (
+    id bigserial primary key,
+    market_slug text not null references public.markets(slug) on delete cascade,
+    applies_on date not null,
+    user_id uuid not null references auth.users(id) on delete cascade,
+    device_id text not null,
+    status text not null check (status in ('open','closed')),
+    opens_at text,
+    closes_at text,
+    note text,
+    client_time timestamptz,
+    server_time timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    unique (market_slug, applies_on, user_id)
+);
+
+create index if not exists forecast_market_day_idx
+    on public.market_forecast (market_slug, applies_on, updated_at desc);
+
+create table if not exists public.market_forecast_history (
+    id bigserial primary key,
+    forecast_id bigint not null references public.market_forecast(id) on delete cascade,
+    actor uuid references auth.users(id) on delete set null,
+    action text not null check (action in ('insert','update','delete')),
+    old_values jsonb,
+    new_values jsonb,
+    created_at timestamptz not null default now()
+);
+
+create or replace function public.forecast_audit()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+    if tg_op = 'DELETE' then
+        insert into public.market_forecast_history (forecast_id, actor, action, old_values)
+        values (old.id, auth.uid(), 'delete', to_jsonb(old));
+        return old;
+    elsif tg_op = 'UPDATE' then
+        insert into public.market_forecast_history (forecast_id, actor, action, old_values, new_values)
+        values (new.id, auth.uid(), 'update', to_jsonb(old), to_jsonb(new));
+        return new;
+    else
+        insert into public.market_forecast_history (forecast_id, actor, action, new_values)
+        values (new.id, auth.uid(), 'insert', to_jsonb(new));
+        return new;
+    end if;
+end; $$;
+
+drop trigger if exists forecast_audit on public.market_forecast;
+create trigger forecast_audit after insert or update or delete on public.market_forecast
+for each row execute function public.forecast_audit();
+
+create table if not exists public.market_announcement (
+    id bigserial primary key,
+    market_slug text not null references public.markets(slug) on delete cascade,
+    from_date date not null,
+    to_date date not null,
+    status text not null check (status in ('open','closed')),
+    opens_at text,
+    closes_at text,
+    reason_ar text,
+    reason_fr text,
+    active boolean not null default true,
+    created_by uuid references auth.users(id),
+    created_at timestamptz not null default now(),
+    check (to_date >= from_date)
+);
+
+alter table public.market_forecast enable row level security;
+alter table public.market_forecast_history enable row level security;
+alter table public.market_announcement enable row level security;
+drop policy if exists read_forecast on public.market_forecast;
+create policy read_forecast on public.market_forecast for select using (applies_on >= current_date);
+drop policy if exists read_own_forecast on public.market_forecast;
+create policy read_own_forecast on public.market_forecast for select using (user_id = auth.uid());
+drop policy if exists read_announcement on public.market_announcement;
+create policy read_announcement on public.market_announcement for select using (
+    active and from_date <= current_date and to_date >= current_date
+);
+grant select on public.market_forecast to authenticated;
+grant select on public.market_announcement to authenticated;
+
 -- -----------------------------------------------------------------------------
 -- Paid offers: moderator activates a campaign only after payment is confirmed.
 -- No ad SDK, nothing on the status screen or in notifications.

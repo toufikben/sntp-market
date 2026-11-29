@@ -179,3 +179,71 @@ begin
     reset role;
     if v_visible <> 0 then raise exception 'inactive campaign must be hidden'; end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Forecasts: one row per (market, day, user), audit trail, day independence.
+-- ---------------------------------------------------------------------------
+insert into public.markets (id,slug,name_ar,name_fr,lat,lng)
+values ('fc','fc','a','b',0,0) on conflict do nothing;
+insert into auth.users (id) values
+    ('00000000-0000-0000-0000-000000000001'),
+    ('00000000-0000-0000-0000-000000000002'),
+    ('00000000-0000-0000-0000-000000000003')
+on conflict do nothing;
+insert into public.market_forecast
+    (market_slug,applies_on,user_id,device_id,status)
+values
+    ('fc', current_date+1, '00000000-0000-0000-0000-000000000001','d1','open'),
+    ('fc', current_date+1, '00000000-0000-0000-0000-000000000002','d2','open'),
+    ('fc', current_date+1, '00000000-0000-0000-0000-000000000003','d3','closed'),
+    ('fc', current_date+2, '00000000-0000-0000-0000-000000000001','d1','closed');
+do $$
+declare v_blocked boolean := false;
+begin
+    begin
+        insert into public.market_forecast
+            (market_slug,applies_on,user_id,device_id,status)
+        values ('fc', current_date+1, '00000000-0000-0000-0000-000000000001','d1','closed');
+    exception when unique_violation then v_blocked := true;
+    end;
+    if not v_blocked then raise exception 'one row per user per day must be enforced'; end if;
+end $$;
+-- A second day is a separate row, not an overwrite of the first.
+select pg_temp.expect(
+    (select count(*) from public.market_forecast
+      where market_slug = 'fc' and applies_on = current_date+1) = 3,
+    'day one keeps three distinct users');
+select pg_temp.expect(
+    (select status from public.market_forecast
+      where market_slug = 'fc' and applies_on = current_date+2
+        and user_id = '00000000-0000-0000-0000-000000000001') = 'closed',
+    'day two is independent of day one');
+-- Every insert wrote an audit row.
+select pg_temp.expect(
+    (select count(*) from public.market_forecast_history) >= 4,
+    'forecast history records each change');
+-- Updating the same row is an update, never a new voter.
+update public.market_forecast set status = 'open'
+ where market_slug = 'fc' and applies_on = current_date+1
+   and user_id = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect(
+    (select count(distinct user_id) from public.market_forecast
+      where market_slug = 'fc' and applies_on = current_date+1) = 3,
+    'editing a forecast does not add a voter');
+-- Admin announcement is readable only while its window covers today.
+insert into public.market_announcement
+    (market_slug,from_date,to_date,status,reason_ar,reason_fr)
+values ('fc', current_date, current_date, 'closed', 'x', 'y');
+do $$
+declare v_visible int;
+begin
+    set local role authenticated;
+    select count(*) into v_visible from public.market_announcement where market_slug = 'fc';
+    reset role;
+    if v_visible <> 1 then raise exception 'live announcement must be readable'; end if;
+    update public.market_announcement set active = false where market_slug = 'fc';
+    set local role authenticated;
+    select count(*) into v_visible from public.market_announcement where market_slug = 'fc';
+    reset role;
+    if v_visible <> 0 then raise exception 'inactive announcement must be hidden'; end if;
+end $$;
