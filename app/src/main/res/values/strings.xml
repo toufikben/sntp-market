@@ -185,6 +185,6 @@
     <string name="loading">جارٍ التحميل…</string>
     <string name="today">اليوم</string>
     <string name="yesterday">أمس</string>
-    <string name="settings_delete_account">&#63;&#63;&#63;&#32;&#63;&#63;&#63;&#63;&#63;&#32;&#63;&#63;&#63;&#63;&#63;&#63;&#63;&#63;</string>
-    <string name="settings_delete_confirm">&#63;&#63;&#63;&#63;&#63;&#63;&#32;&#63;&#63;&#63;&#63;&#63;&#32;&#63;&#63;&#63;&#32;&#63;&#63;&#63;&#63;&#63;&#63;&#63;&#32;&#63;&#63;&#63;&#63;&#63;&#63;&#63;&#46;&#32;&#63;&#63;&#32;&#63;&#63;&#63;&#63;&#32;&#63;&#63;&#63;&#63;&#63;&#63;&#63;&#46;</string>
+    <string name="settings_delete_account">حذف حسابي وبياناتي</string>
+    <string name="settings_delete_confirm">سيُحذف حسابك وكل توقعاتك وأصواتك. لا يمكن التراجع.</string>
 </resources>
