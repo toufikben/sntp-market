@@ -57,14 +57,14 @@ class AuthManager(
     private val mutex = Mutex()
 
     /** The token to send, or the anon key when no identity could be established. */
-    fun bearer(): String? = cached ?: anonKey.takeIf { it.isNotBlank() }
+    override fun bearer(): String? = cached ?: anonKey.takeIf { it.isNotBlank() }
 
     /**
      * Establishes an identity once. Concurrent callers share the single in-flight
      * attempt instead of each creating a separate anonymous user — three parallel
      * screens asking for a token used to mean three accounts on one phone.
      */
-    suspend fun ensureIdentity(): Result<String> {
+    override suspend fun ensureIdentity(): Result<String> {
         if (anonKey.isBlank()) return Result.failure(IllegalStateException("not configured"))
         cached?.let { return Result.success(it) }
 

@@ -39,7 +39,7 @@ export async function handler(req: Request, deps: VoteDeps): Promise<Response> {
   if (error || !user) return json(401, "bad jwt");
 
   const requestHash = `vote:${body.market_slug}:${body.nonce}`;
-  const ok = await verify(body.nonce, body.integrity_token, requestHash, user.id, admin);
+  const ok = await verify(body.nonce, body.integrity_token, requestHash, user.id);
   if (!ok) return json(403, "integrity failed");
 
   const { data: profile } = await admin.from("profiles")
