@@ -22,14 +22,15 @@ begin
     end;
 end $$;
 
--- Identity tables exist.
+-- Identity tables exist. information_schema only shows tables the current
+-- role owns/has privileges on; check the catalog directly instead.
 select 1/0 where not exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public' and table_name = 'profiles'
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'profiles' and c.relkind = 'r'
 );
 select 1/0 where not exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public' and table_name = 'integrity_grants'
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'integrity_grants' and c.relkind = 'r'
 );
 
 -- Two test users.

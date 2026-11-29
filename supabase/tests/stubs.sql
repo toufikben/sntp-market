@@ -8,6 +8,21 @@ end $$;
 
 -- Auth schema/helpers. auth.uid() always null here: RLS write paths are tested
 -- through their security-definer functions, not by impersonating a user.
+-- Supabase's event triggers create this view lazily; stock postgres lacks it.
+create view if not exists pg_policies as
+select
+    n.nspname as schemaname,
+    c.relname as tablename,
+    p.polname as policyname,
+    case p.polcmd when 'r' then 'SELECT' when 'a' then 'ALL'
+                  when 'w' then 'UPDATE' when 'd' then 'DELETE'
+                  when 'i' then 'INSERT' end as cmd,
+    pg_get_expr(p.polqual, p.polrelid) as using_expression,
+    pg_get_expr(p.polwithcheck, p.polrelid) as with_check
+from pg_policy p
+join pg_class c on c.oid = p.polrelid
+join pg_namespace n on n.oid = c.relnamespace;
+
 create schema if not exists auth;
 -- Tests can impersonate a user with `set app.test_uid = '<uuid>'`; with no
 -- setting this stays null, exactly like an anonymous request.
