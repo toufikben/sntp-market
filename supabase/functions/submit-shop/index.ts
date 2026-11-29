@@ -61,6 +61,22 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
 
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (!name || name.length > 120) return json(400, "bad name");
+
+  // A claim names the shop it is about. Checking it here rather than only at
+  // review time means a typo'd or foreign id is refused while the trader is still
+  // on the dialog, instead of sitting in the queue until a moderator finds it —
+  // and it stops a claim on a shop in another market from ever being written.
+  const shopId = typeof body.shopId === "string" && body.shopId.trim().length > 0
+    ? body.shopId.trim()
+    : null;
+  if (shopId) {
+    const { data: shop } = await deps.db
+      .from("shops")
+      .select("id, market_slug")
+      .eq("id", shopId)
+      .maybeSingle();
+    if (!shop || shop.market_slug !== body.market) return json(400, "bad shop");
+  }
   if (body.lat != null && (Math.abs(body.lat) > 90 || Math.abs(body.lng) > 180)) {
     return json(400, "bad coords");
   }
@@ -91,7 +107,7 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const { error: insertError } = await deps.db.from("shop_claims").insert({
     user_id: user.id,
     market_slug: body.market,
-    shop_id: body.shopId ?? null,
+    shop_id: shopId,
     name,
     category: body.category ?? null,
     phone: body.phone ?? null,
@@ -102,7 +118,16 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     lat: body.lat ?? null,
     lng: body.lng ?? null,
   });
-  if (insertError) return json(400, insertError.message ?? "insert failed");
+  if (insertError) {
+    // The photo is already in the bucket, and nothing points at it: without this
+    // every rejected claim would leave an unreferenced public file behind, and the
+    // account-deletion sweep only removes what it can list under the user folder —
+    // which it would, but the file should never have been orphaned at all.
+    if (imagePath) {
+      await deps.db.storage.from("shop-images").remove([imagePath]);
+    }
+    return json(400, insertError.message ?? "insert failed");
+  }
   return json(200, "pending review");
 }
 

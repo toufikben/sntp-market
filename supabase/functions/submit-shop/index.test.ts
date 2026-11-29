@@ -6,16 +6,36 @@ type Row = Record<string, unknown>;
 function db(user: { id: string } | null = { id: "u1" }) {
   const claims: Row[] = [];
   const uploads: { key: string; bytes: Uint8Array; contentType: string }[] = [];
+  const removed: string[] = [];
+  let insertFails = false;
   return {
     claims,
     uploads,
+    removed,
+    failInsert: () => { insertFails = true; },
     auth: {
       getUser: (t: string) =>
         Promise.resolve({ data: { user: t === "jwt" ? user : null }, error: null }),
     },
     from(table: string) {
       if (table === "shop_claims") {
-        return { insert: (r: Row) => { claims.push(r); return Promise.resolve({ error: null }); } };
+        return { insert: (r: Row) => { claims.push(r); return Promise.resolve({ error: insertFails ? { message: "nope" } : null }); } };
+      }
+      if (table === "shops") {
+        // Only the shop the test names exists, and only in the base market.
+        return {
+          select: () => ({
+            eq: (_col: string, id: string) => ({
+              maybeSingle: () =>
+                Promise.resolve({
+                  data: id === "shop-1"
+                    ? { id: "shop-1", market_slug: "sntp-el-hamiz" }
+                    : null,
+                  error: null,
+                }),
+            }),
+          }),
+        };
       }
       throw new Error(`unexpected table ${table}`);
     },
@@ -25,6 +45,10 @@ function db(user: { id: string } | null = { id: "u1" }) {
         return {
           upload: (key: string, bytes: Uint8Array, opts: { contentType: string }) => {
             uploads.push({ key, bytes, contentType: opts.contentType });
+            return Promise.resolve({ error: null });
+          },
+          remove: (keys: string[]) => {
+            removed.push(...keys);
             return Promise.resolve({ error: null });
           },
         };
@@ -154,4 +178,48 @@ Deno.test("an oversized payload is refused without decoding it", async () => {
   assertEquals(res.status, 413);
   assertEquals(d.uploads.length, 0);
   assertEquals(d.claims.length, 0);
+});
+
+Deno.test("a claim on a shop that does not exist is refused before any upload", async () => {
+  const d = db();
+  const res = await handler(
+    req({ ...base, shopId: "no-such-shop", image_base64: b64(webpBytes()) }),
+    { db: d as never, verify: () => Promise.resolve(true) },
+  );
+  assertEquals(res.status, 400);
+  assertEquals(d.uploads.length, 0);
+  assertEquals(d.claims.length, 0);
+});
+
+Deno.test("a claim cannot attach to a shop in another market", async () => {
+  const d = db();
+  const res = await handler(
+    req({ ...base, market: "bab-ezzouar-chinese-shoes", shopId: "shop-1" }),
+    { db: d as never, verify: () => Promise.resolve(true) },
+  );
+  assertEquals(res.status, 400);
+  assertEquals(d.claims.length, 0);
+});
+
+Deno.test("a valid claim on an existing shop is queued with that shop id", async () => {
+  const d = db();
+  const res = await handler(
+    req({ ...base, shopId: "shop-1" }),
+    { db: d as never, verify: () => Promise.resolve(true) },
+  );
+  assertEquals(res.status, 200);
+  assertEquals(d.claims[0]!.shop_id, "shop-1");
+});
+
+Deno.test("a photo whose claim fails to insert is deleted again", async () => {
+  const d = db();
+  d.failInsert();
+  const res = await handler(
+    req({ ...base, image_base64: b64(webpBytes()) }),
+    { db: d as never, verify: () => Promise.resolve(true) },
+  );
+  assertEquals(res.status, 400);
+  assertEquals(d.uploads.length, 1);
+  // Otherwise every rejected claim leaves a public file nothing points at.
+  assertEquals(d.removed, [d.uploads[0]!.key]);
 });
