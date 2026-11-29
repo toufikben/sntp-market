@@ -8,14 +8,20 @@ import java.time.LocalDate
  * timetable. Friday hours still come from `market_schedule`.
  */
 object HijriCalendar {
-    private val EPOCH = LocalDate.of(1948, 1, 1).toEpochDay()
+    /**
+     * Anchored on 1 Muharram 1447 ≈ 2025-06-27. A pure tabular cycle anchored
+     * at 1948 drifted a full lunar year by 2026 and flagged November instead of
+     * February — an advisory that wrong is worse than none.
+     */
+    /** 1 Ramadan 1447 ≈ 2026-02-18 (Tabular Islamic, ±1 day). */
+    private val RAMADAN_1447 = LocalDate.of(2026, 2, 18).toEpochDay()
+    private const val LUNAR_YEAR_DAYS = 10631.0 / 30.0 // 354.3667
 
     fun isRamadan(date: LocalDate): Boolean {
-        val days = date.toEpochDay() - EPOCH
-        if (days < 0) return false
-        val year = 1367 + (days * 30 / 10631).toInt()
-        val dayOfYear = (days - (year - 1367) * 10631L / 30L).toInt() + 1
-        val month = (dayOfYear * 30) / 354 + 1
-        return month == 9
+        val days = date.toEpochDay() - RAMADAN_1447
+        // Approximate the position inside the current lunar year. A Tabular
+        // year is ~354.37 days, so Ramadan returns ~11 days earlier each Gregorian year.
+        val position = Math.floorMod(days.toInt(), 354)
+        return position in 0..29
     }
 }
