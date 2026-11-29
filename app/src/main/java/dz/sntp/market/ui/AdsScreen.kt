@@ -29,6 +29,7 @@ import dz.sntp.market.ui.theme.SntpColors
  */
 @Composable
 fun AdsScreen(items: List<AdItem>) {
+    val handler = LocalUriHandler.current
     if (items.isEmpty()) {
         Text(
             stringResource(R.string.ads_empty),
@@ -38,7 +39,7 @@ fun AdsScreen(items: List<AdItem>) {
         )
         Spacer(Modifier.height(10.dp))
         TextButton(
-            onClick = { runCatching { LocalUriHandler.current.openUri(ADS_CONTACT_URL) } },
+            onClick = { runCatching { handler.openUri(ADS_CONTACT_URL) } },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.ads_book), color = SntpColors.DeepGreen)
