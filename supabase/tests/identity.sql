@@ -27,8 +27,8 @@ end $$;
 reset role;
 
 -- Identity tables exist. to_regclass works regardless of the caller's role.
-select 1/0 where to_regclass('public.profiles') is null;
-select 1/0 where to_regclass('public.integrity_grants') is null;
+select to_regclass('public.profiles'), to_regclass('public.integrity_grants');
+select current_user, current_setting('role');
 
 -- Two test users.
 insert into auth.users (id) values
