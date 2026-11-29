@@ -6,17 +6,21 @@
 -- Re-running the schema must not create duplicate policies/triggers or fail.
 \i /tmp/sntp-schema.sql
 
--- No direct-client write policy on reports. In Supabase the old policy was
--- `create policy insert_reports ... with check (true)`; after removal there is
--- no INSERT policy at all. pg_policy is catalog (pg_policies is a Supabase view).
--- polcmd codes: i=INSERT, a=ALL, r=SELECT, w=UPDATE, d=DELETE.
-select 1/0 where exists (
-    select 1 from pg_policy p
-    join pg_class c on c.oid = p.polrelid
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relname = 'reports'
-      and p.polcmd in ('i','a')
-);
+-- No direct-client write policy on reports: with RLS enabled and no policy,
+-- an INSERT by an `authenticated` caller must be rejected. The old
+-- `with check (true)` policy made this succeed, so this is a behavioral test.
+do $$
+begin
+    set local role authenticated;
+    begin
+        insert into public.reports (market_slug, status, device_id)
+        values ('sntp-el-hamiz', 'open', 'forged-device');
+        reset role;
+        raise exception 'anon INSERT into reports must be denied';
+    exception when insufficient_privilege or check_violation then
+        reset role;
+    end;
+end $$;
 
 -- Identity tables exist.
 select 1/0 where not exists (
