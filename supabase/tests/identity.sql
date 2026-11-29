@@ -15,6 +15,9 @@ select 1/0 where exists (
       and cmd in ('INSERT','ALL') and (with_check is null or with_check in ('true', 'true::boolean'))
 );
 
+-- 8 SELECT policies only; no INSERT/ALL write policy for a direct client.
+select 1/0 where (select count(*) from pg_policies where schemaname = 'public') <> 8;
+
 -- Identity tables exist.
 select 1/0 where not exists (
     select 1 from information_schema.tables
