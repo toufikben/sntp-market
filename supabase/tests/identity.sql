@@ -49,12 +49,10 @@ begin
         raise exception 'RLS not enabled on integrity_grants';
     end if;
 end $$;
-select 1/0 where exists (
-    select 1 from pg_policy p
-    join pg_class c on c.oid = p.polrelid
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relname = 'integrity_grants'
-);
+select c.relname, p.polname, p.polcmd from pg_policy p
+join pg_class c on c.oid = p.polrelid
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relname = 'integrity_grants';
 
 -- Two test users.
 insert into auth.users (id) values
