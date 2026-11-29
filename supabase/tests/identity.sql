@@ -22,16 +22,10 @@ begin
     end;
 end $$;
 
--- Identity tables exist. information_schema only shows tables the current
--- role owns/has privileges on; check the catalog directly instead.
-select 1/0 where not exists (
-    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relname = 'profiles' and c.relkind = 'r'
-);
-select 1/0 where not exists (
-    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relname = 'integrity_grants' and c.relkind = 'r'
-);
+-- Identity tables exist. to_regclass works regardless of the caller's role.
+select 1/0 where to_regclass('public.profiles') is null;
+select 1/0 where to_regclass('public.integrity_grants') is null;
+reset role;
 
 -- Two test users.
 insert into auth.users (id) values
