@@ -128,3 +128,54 @@ do $$ begin
 end $$;
 
 \echo 'identity.sql: all checks passed'
+
+-- ---------------------------------------------------------------------------
+-- Paid offers: 10-item cap, 10-day window, live-window RLS.
+-- ---------------------------------------------------------------------------
+insert into public.markets (id,slug,name_ar,name_fr,lat,lng)
+values ('adtest','adtest','a','b',0,0) on conflict do nothing;
+insert into public.ad_campaigns
+    (market_slug,advertiser_name,starts_at,ends_at,active)
+values ('adtest','x',now()-interval '1 day',now()+interval '1 day',true);
+insert into public.ad_items (campaign_id,title)
+select currval('public.ad_campaigns_id_seq')::bigint, 't' || i from generate_series(1,10) i;
+do $$
+declare v_blocked boolean := false;
+begin
+    begin
+        insert into public.ad_items
+            (campaign_id,title) values (currval('public.ad_campaigns_id_seq')::bigint,'11');
+    exception when others then
+        if sqlstate = 'P0001' then v_blocked := true; else raise; end if;
+    end;
+    if not v_blocked then raise exception '11th ad item must be rejected'; end if;
+end $$;
+select pg_temp.expect(
+    (select count(*) from public.ad_items) = 10,
+    'exactly 10 ad items kept');
+do $$
+declare v_blocked boolean := false;
+begin
+    begin
+        insert into public.ad_campaigns
+            (market_slug,advertiser_name,starts_at,ends_at,package)
+        values ('adtest','x',now(),now()+interval '11 days','ten_shops_10d');
+    exception when others then
+        if sqlstate = 'P0001' then v_blocked := true; else raise; end if;
+    end;
+    if not v_blocked then raise exception 'ten_shops_10d over 10 days must be rejected'; end if;
+end $$;
+-- An inactive or expired campaign is invisible to authenticated readers.
+do $$
+declare v_visible int;
+begin
+    set local role authenticated;
+    select count(*) into v_visible from public.ad_campaigns where market_slug = 'adtest';
+    reset role;
+    if v_visible <> 1 then raise exception 'live campaign must be readable'; end if;
+    update public.ad_campaigns set active = false where market_slug = 'adtest';
+    set local role authenticated;
+    select count(*) into v_visible from public.ad_campaigns where market_slug = 'adtest';
+    reset role;
+    if v_visible <> 0 then raise exception 'inactive campaign must be hidden'; end if;
+end $$;

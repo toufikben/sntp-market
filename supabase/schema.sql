@@ -114,6 +114,80 @@ on conflict (id) do nothing;
 -- -----------------------------------------------------------------------------
 -- 4. الأجهزة والسمعة
 -- -----------------------------------------------------------------------------
+
+-- -----------------------------------------------------------------------------
+-- Paid offers: moderator activates a campaign only after payment is confirmed.
+-- No ad SDK, nothing on the status screen or in notifications.
+-- -----------------------------------------------------------------------------
+create table if not exists public.ad_campaigns (
+    id bigserial primary key,
+    market_slug text not null references public.markets(slug) on delete cascade,
+    advertiser_id uuid references auth.users(id) on delete set null,
+    advertiser_name text not null,
+    package text not null default 'ten_shops_10d',
+    starts_at timestamptz not null,
+    ends_at timestamptz not null,
+    active boolean not null default false,
+    payment_ref text,
+    created_at timestamptz not null default now(),
+    check (ends_at > starts_at)
+);
+
+create table if not exists public.ad_items (
+    id bigserial primary key,
+    campaign_id bigint not null references public.ad_campaigns(id) on delete cascade,
+    shop_id text references public.shops(id) on delete set null,
+    title text not null,
+    description text,
+    image_path text,
+    phone text,
+    whatsapp text,
+    url text,
+    lat double precision,
+    lng double precision,
+    sort_order int not null default 0
+);
+
+create or replace function public.ad_items_limit()
+returns trigger language plpgsql as $$
+begin
+    if (select count(*) from public.ad_items where campaign_id = new.campaign_id) >= 10 then
+        raise exception 'max 10 ad items';
+    end if;
+    return new;
+end; $$;
+
+drop trigger if exists ad_items_limit on public.ad_items;
+create trigger ad_items_limit before insert on public.ad_items
+for each row execute function public.ad_items_limit();
+
+create or replace function public.ad_package_window()
+returns trigger language plpgsql as $$
+begin
+    if new.package = 'ten_shops_10d'
+       and new.ends_at > new.starts_at + interval '10 days' then
+        raise exception 'ten_shops_10d exceeds 10 days';
+    end if;
+    return new;
+end; $$;
+
+drop trigger if exists ad_package_window on public.ad_campaigns;
+create trigger ad_package_window before insert or update on public.ad_campaigns
+for each row execute function public.ad_package_window();
+
+alter table public.ad_campaigns enable row level security;
+alter table public.ad_items enable row level security;
+drop policy if exists read_live_campaigns on public.ad_campaigns;
+create policy read_live_campaigns on public.ad_campaigns for select using (
+    active and starts_at <= now() and ends_at > now()
+);
+drop policy if exists read_live_items on public.ad_items;
+create policy read_live_items on public.ad_items for select using (
+    exists (select 1 from public.ad_campaigns c
+            where c.id = campaign_id and c.active
+              and c.starts_at <= now() and c.ends_at > now())
+);
+
 -- -----------------------------------------------------------------------------
 -- Shop submissions and ownership claims. Nothing here publishes directly:
 -- a moderator approves in Dashboard and writes to `shops`.
