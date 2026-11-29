@@ -5,7 +5,6 @@ import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.StandardIntegrityException
 import com.google.android.play.core.integrity.StandardIntegrityManager
 import com.google.android.play.core.integrity.StandardIntegrityManager.StandardIntegrityTokenRequest
-import com.google.android.play.core.integrity.model.IntegrityErrorCode
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
@@ -58,9 +57,10 @@ class PlayIntegritySigner(
             .addOnFailureListener { error ->
                 // A dead provider must not be reused: every later vote would fail
                 // with the same error until the process restarted.
-                if (error is StandardIntegrityException &&
-                    error.errorCode == IntegrityErrorCode.TOKEN_PROVIDER_INVALID
-                ) {
+                // StandardIntegrityException has no stable public constant for a
+                // dead provider across library versions. Clear on every failure:
+                // re-preparing once is cheap, reusing a dead provider is not.
+                if (error is StandardIntegrityException) {
                     prepared = null
                 }
                 onResult(null)

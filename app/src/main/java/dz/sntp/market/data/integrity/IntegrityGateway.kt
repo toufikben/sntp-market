@@ -1,6 +1,8 @@
 package dz.sntp.market.data.integrity
 
 import java.security.SecureRandom
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 
 /**
  * Play Integrity behind a one-method seam. The gateway only needs "give me a
@@ -28,7 +30,7 @@ class IntegrityGateway(
         val nonce = newNonce()
         val requestHash = "$action:$market:$nonce"
         val token = runCatching {
-            kotlin.coroutines.suspendCoroutine<String?> { cont ->
+            suspendCoroutine<String?> { cont ->
                 signer.requestToken(requestHash) { cont.resume(it) }
             }
         }.getOrNull()
