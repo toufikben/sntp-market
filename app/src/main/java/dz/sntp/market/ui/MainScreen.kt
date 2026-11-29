@@ -141,23 +141,6 @@ fun MainScreen(vm: MainViewModel = rememberMainViewModel()) {
     // nothing ever asked for it: the switch said "on", the worker ran every
     // morning, and the notification was silently dropped. Asking here is the
     // difference between the product existing and not.
-    // The photo is read and re-encoded off the main thread inside the view model;
-    // here we only hand over the bytes. A null read (a cloud provider that hands
-    // back a URI the process cannot open) must surface as a message, not a crash.
-    val photoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val bytes = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                }.getOrNull()
-            }
-            vm.onPhotoPicked(bytes)
-        }
-    }
-
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -342,9 +325,31 @@ private fun MainContent(
     onNotifyToggle: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val pickerScope = rememberCoroutineScope()
     // Which shop number the user is unlocking right now (null = no dialog).
     var adShop by remember { mutableStateOf<Shop?>(null) }
     var detailShop by remember { mutableStateOf<Shop?>(null) }
+
+    // The photo is read and re-encoded off the main thread inside the view model;
+    // here we only hand over the bytes. A null read (a cloud provider that hands
+    // back a URI the process cannot open) must surface as a message, not a crash.
+    //
+    // Declared here, not in MainScreen, because the dialog that launches it lives
+    // in this composable: the first version referenced a launcher from the parent
+    // scope and did not compile.
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        pickerScope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()
+            }
+            vm.onPhotoPicked(bytes)
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(SntpColors.Sand)) {
         Column(
