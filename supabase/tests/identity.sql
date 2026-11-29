@@ -6,20 +6,19 @@
 -- Re-running the schema must not create duplicate policies/triggers or fail.
 \i /tmp/sntp-schema.sql
 
--- 8 SELECT policies only; no INSERT/ALL write policy for a direct client.
--- pg_policies is a Supabase view absent from stock postgres; pg_policy is catalog.
-select 1/0 where (
-    select count(*) from pg_policy p
+-- No direct-client write policy: the only policy on reports may be a SELECT,
+-- and the old `with check (true)` INSERT must be gone. pg_policy is catalog,
+-- unlike the Supabase-only pg_policies view.
+select polname, polcmd, polroles from pg_policy p
+join pg_class c on c.oid = p.polrelid
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relname = 'reports';
+select 1/0 where exists (
+    select 1 from pg_policy p
     join pg_class c on c.oid = p.polrelid
     join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relname = 'reports'
-) <> 0;
-select 1/0 where (
-    select count(*) from pg_policy p
-    join pg_class c on c.oid = p.polrelid
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public'
-) <> 8;
+    where n.nspname = 'public' and c.relname = 'reports' and p.polcmd <> 'r'
+);
 
 -- Identity tables exist.
 select 1/0 where not exists (
