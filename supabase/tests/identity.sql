@@ -26,9 +26,10 @@ begin
 end $$;
 reset role;
 
--- Identity tables exist. to_regclass works regardless of the caller's role.
-select 1/0 where to_regclass('public.profiles') is null;
-select 1/0 where to_regclass('public.integrity_grants') is null;
+-- Identity tables exist and are readable by the service role (ON_ERROR_STOP
+-- turns a missing table into a failure here).
+select count(*) from public.profiles;
+select count(*) from public.integrity_grants;
 
 -- Both identity tables have RLS enabled; integrity_grants has no client policy
 -- at all (only the service role may touch it).
