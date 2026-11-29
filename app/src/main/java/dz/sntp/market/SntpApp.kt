@@ -68,7 +68,7 @@ class SntpApp : Application() {
             prefs = prefs,
         )
         voteRepository = VoteRepository(this, marketRepository, prefs, auth, integrity)
-        entitlements = EntitlementRepository(prefs, marketRepository)
+        entitlements = EntitlementRepository(prefs, marketRepository, auth)
     }
 
     companion object {

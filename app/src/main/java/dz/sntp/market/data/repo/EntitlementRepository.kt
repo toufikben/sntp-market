@@ -1,5 +1,6 @@
 package dz.sntp.market.data.repo
 
+import dz.sntp.market.data.auth.SessionProvider
 import dz.sntp.market.data.local.Prefs
 import dz.sntp.market.data.model.Entitlement
 import dz.sntp.market.data.model.Tier
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.jsonPrimitive
 class EntitlementRepository(
     private val prefs: Prefs,
     private val market: MarketRepository,
+    private val session: SessionProvider? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -74,19 +76,34 @@ class EntitlementRepository(
         }
     }
 
-    /** A Play purchase is acknowledged by the client and stored immediately. */
+    /**
+     * A Play purchase is verified by the server before any entitlement is
+     * stored. Local parsing of the SKU used to grant Pro from a screenshot or a
+     * modified build; only the backend, holding the Play service account, can
+     * confirm the token and record it in `purchases`.
+     */
     suspend fun grantFromPlay(sku: String, token: String? = null): Entitlement =
         withContext(Dispatchers.IO) {
             val previous = prefs.entitlement()
-            val e = Entitlement.fromSku(
-                sku = sku,
-                previous = previous,
-                previousToken = prefs.playToken(),
-                token = token,
-            )
-            // One edit: a new period must never be recorded under the old token.
-            prefs.setPlayEntitlement(e, token, sku)
-            e
+            if (!token.isNullOrBlank() && session != null && market.isConfigured) {
+                val bearer = session.ensureIdentity().getOrNull()
+                if (bearer != null) {
+                    val safeToken = token.filter { it.isLetterOrDigit() || it in ".-_~" }
+                    val body = """{"token":"$safeToken","sku":"${sku.filter { it.isLetterOrDigit() || it in "._-" }}"}"""
+                    if (market.postFunction("verify-purchase", body, bearer).isSuccess) {
+                        // Server accepted and recorded the purchase. Re-read what
+                        // it decided instead of trusting a local SKU-to-tier map.
+                        syncFromServer()
+                        return@withContext current()
+                    }
+                }
+            }
+            // No token (free restore of an already-known purchase) or no server:
+            // keep the locally stored state, but never invent a new entitlement.
+            if (token.isNullOrBlank()) {
+                return@withContext previous.effective()
+            }
+            previous.effective()
         }
 
     private sealed interface Answer {
