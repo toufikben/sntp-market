@@ -180,7 +180,7 @@ Deno.test("reason longer than 200 characters is cleared, not used in the decisio
 });
 
 Deno.test("a reused nonce is refused by the shared integrity check", async () => {
-  const d = deps();
+  const d = deps({ grants: [{ nonce: "abc", used_at: null }] });
   const ok1 = await verifyIntegrityTest("abc", "tok", "vote:x:abc", "user-1", d.admin as never);
   const ok2 = await verifyIntegrityTest("abc", "tok", "vote:x:abc", "user-1", d.admin as never);
   assertEquals(ok1, true);
