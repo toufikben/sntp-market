@@ -495,7 +495,7 @@ private fun MarketStateDto.toDomain(freshness: Freshness) = MarketState(
     freshness = freshness,
 )
 
-private fun ShopDto.toDomain() = Shop(
+fun ShopDto.toDomain() = Shop(
     id = id,
     name = name,
     category = category,
