@@ -190,4 +190,14 @@
     <string name="shop_directions">الاتجاهات</string>
     <string name="back">رجوع</string>
     <string name="map_attribution">خريطة OpenStreetMap — الترخيص ODbL</string>
+    <string name="shop_add">إضافة محل</string>
+    <string name="shop_name">اسم المحل</string>
+    <string name="shop_category">الفئة</string>
+    <string name="shop_phone">الهاتف</string>
+    <string name="shop_submit">إرسال للمراجعة</string>
+    <string name="shop_submitted">قيد المراجعة</string>
+    <string name="shop_invalid_name">الاسم غير صالح</string>
+    <string name="shop_bad_phone">رقم الهاتف غير صالح</string>
+    <string name="shop_integrity_failed">تعذر التحقق من التطبيق</string>
+    <string name="shop_submit_failed">تعذر الإرسال</string>
 </resources>

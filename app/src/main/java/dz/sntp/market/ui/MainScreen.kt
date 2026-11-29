@@ -343,6 +343,7 @@ private fun MainContent(
                             unlocked = ui.unlockedShops,
                             onUnlock = { adShop = it },
                             onOpenShop = { detailShop = it },
+                            onAddShop = { vm.showAddShop(true) },
                         )
                         if (!ui.isPro) {
                             Spacer(Modifier.height(18.dp))
@@ -392,6 +393,13 @@ private fun MainContent(
                     .padding(bottom = 96.dp, start = 20.dp, end = 20.dp),
             )
         }
+
+        AddShopDialog(
+            visible = ui.showAddShop,
+            result = ui.addShopResult,
+            onSubmit = { name, category, phone -> vm.submitShop(name, category, phone, null, null) },
+            onDismiss = { vm.showAddShop(false) },
+        )
 
         if (ui.confirmDeleteAccount) {
             AlertDialog(

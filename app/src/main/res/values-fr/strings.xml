@@ -157,4 +157,14 @@
     <string name="shop_directions">Itinéraire</string>
     <string name="back">Retour</string>
     <string name="map_attribution">Carte OpenStreetMap — licence ODbL</string>
+    <string name="shop_add">Ajouter un commerce</string>
+    <string name="shop_name">Nom du commerce</string>
+    <string name="shop_category">Catégorie</string>
+    <string name="shop_phone">Téléphone</string>
+    <string name="shop_submit">Envoyer pour validation</string>
+    <string name="shop_submitted">En attente de validation</string>
+    <string name="shop_invalid_name">Nom invalide</string>
+    <string name="shop_bad_phone">Numéro invalide</string>
+    <string name="shop_integrity_failed">Vérification de l'application impossible</string>
+    <string name="shop_submit_failed">Envoi impossible</string>
 </resources>

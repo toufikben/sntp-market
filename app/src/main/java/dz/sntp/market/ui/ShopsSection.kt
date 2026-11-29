@@ -51,6 +51,7 @@ fun ShopsSection(
     unlocked: Set<String>,
     onUnlock: (Shop) -> Unit,
     onOpenShop: (Shop) -> Unit,
+    onAddShop: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     // Folded on both sides. The directory is Arabic, and a trader types «شلبي»
@@ -87,6 +88,11 @@ fun ShopsSection(
         ),
         modifier = Modifier.fillMaxWidth(),
     )
+
+    Spacer(Modifier.height(8.dp))
+    TextButton(onClick = onAddShop) {
+        Text(stringResource(R.string.shop_add), color = SntpColors.DeepGreen)
+    }
 
     Spacer(Modifier.height(12.dp))
 

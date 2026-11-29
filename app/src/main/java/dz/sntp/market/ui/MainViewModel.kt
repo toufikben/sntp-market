@@ -66,6 +66,8 @@ data class UiState(
     val unlockedShops: Set<String> = emptySet(),
     val tab: Int = 0,
     val confirmDeleteAccount: Boolean = false,
+    val showAddShop: Boolean = false,
+    val addShopResult: String? = null,
     val versionName: String = BuildConfig.VERSION_NAME,
 )
 
@@ -240,6 +242,62 @@ class MainViewModel : ViewModel() {
     }
 
     fun selectTab(index: Int) = _ui.update { it.copy(tab = index) }
+
+    fun showAddShop(show: Boolean) = _ui.update {
+        it.copy(showAddShop = show, addShopResult = null)
+    }
+
+    fun submitShop(
+        name: String,
+        category: String?,
+        phone: String?,
+        lat: Double?,
+        lng: Double?,
+    ) {
+        val error = validateShopInput(name, lat, lng, phone)
+        if (error != null) {
+            _ui.update { it.copy(addShopResult = error) }
+            return
+        }
+        viewModelScope.launch {
+            val session = app.auth.ensureIdentity().getOrNull()
+            if (session == null) {
+                _ui.update { it.copy(addShopResult = "offline") }
+                return@launch
+            }
+            val (token, nonce) = app.integrity.tokenAndNonce(
+                "submit_shop",
+                repo.marketSlug,
+            )
+            if (token.isEmpty()) {
+                _ui.update { it.copy(addShopResult = "integrity_failed") }
+                return@launch
+            }
+            val body = buildString {
+                append("{\"market\":\"").append(repo.marketSlug).append("\"")
+                append(",\"nonce\":\"").append(nonce).append("\"")
+                append(",\"integrity_token\":\"").append(token).append("\"")
+                append(",\"name\":\"").append(escapeJson(name)).append("\"")
+                category?.let { append(",\"category\":\"").append(escapeJson(it)).append("\"") }
+                phone?.let { append(",\"phone\":\"").append(escapeJson(it)).append("\"") }
+                if (lat != null && lng != null) {
+                    append(",\"lat\":").append(lat).append(",\"lng\":").append(lng)
+                }
+                append("}")
+            }
+            val result = repo.postFunction("submit-shop", body, session)
+            _ui.update {
+                it.copy(
+                    addShopResult = if (result.isSuccess) "pending" else "failed",
+                )
+            }
+        }
+    }
+
+    private fun escapeJson(value: String) = value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
 
     fun requestDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = true) }
     fun cancelDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = false) }
