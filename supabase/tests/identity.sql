@@ -24,6 +24,7 @@ begin
         raise exception 'anon INSERT into reports must be denied';
     end if;
 end $$;
+reset role;
 
 -- Identity tables exist. to_regclass works regardless of the caller's role.
 select 1/0 where to_regclass('public.profiles') is null;
