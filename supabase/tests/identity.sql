@@ -6,18 +6,14 @@
 -- Re-running the schema must not create duplicate policies/triggers or fail.
 \i /tmp/sntp-schema.sql
 
--- The old device_id-only vote path had `with check (true)`; it must be gone
--- before any real identity exists.
--- A bare Postgres lacks pg_policies (Supabase event triggers create it), so the
--- check uses pg_policy catalog instead and tolerates either shape.
-select 1/0 where exists (
-    select 1 from pg_policy p
+-- 8 SELECT policies only; no INSERT/ALL write policy for a direct client.
+-- pg_policies is a Supabase view absent from stock postgres; pg_policy is catalog.
+select 1/0 where (
+    select count(*) from pg_policy p
     join pg_class c on c.oid = p.polrelid
     join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relname = 'reports'
-);
--- 8 SELECT policies only; no INSERT/ALL write policy for a direct client.
--- pg_policies is a Supabase view absent from stock postgres; pg_policy is catalog.
+) <> 0;
 select 1/0 where (
     select count(*) from pg_policy p
     join pg_class c on c.oid = p.polrelid
