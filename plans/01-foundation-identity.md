@@ -1,6 +1,6 @@
 # Phase 0 — الهوية والثقة والمال Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** جعل التصويت والدفع محميين فعلياً قبل أي تحصيل أو إطلاق.
 
@@ -36,7 +36,7 @@
 
 **Files:** لا ملفات.
 
-- [ ] **Step 1: تأكيد CI أخضر**
+- [x] **Step 1: تأكيد CI أخضر**
 
 ```bash
 cd "C:\Users\Administrator\Documents\Default Project\sntp"
@@ -44,16 +44,16 @@ gh run list --limit 1 --json databaseId,conclusion,headSha
 ```
 Expected: `conclusion=success` على HEAD `5df6dbb` أو أحدث.
 
-- [ ] **Step 2: تأكيد commit الخطط أولاً**
+- [x] **Step 2: تأكيد commit الخطط أولاً**
 
 ```bash
 git status --porcelain
 ```
 Expected: فارغ بعد commit خطة `:books: docs(plans): ...` (هذه الخطط نفسها تُcommit قبل التنفيذ، كما طلب المالك).
 
-- [ ] **Step 3: لا يوجد تنفيذ حتى الآن** — Task 0 فحص فقط.
+- [x] **Step 3: لا يوجد تنفيذ حتى الآن** — Task 0 فحص فقط.
 
-- [ ] **Step 4: لا لمس المشاريع القديمة أبداً** — بعد إنشاء المشروع الجديد، يعمل الكود والـSQL حصراً على `SUPABASE_URL` الجديد. لا قراءة، لا حذف، لا تعديل، لا ربط بأي مشروع آخر في حسابك أو حساب Google المرتبط.
+- [x] **Step 4: لا لمس المشاريع القديمة أبداً** — بعد إنشاء المشروع الجديد، يعمل الكود والـSQL حصراً على `SUPABASE_URL` الجديد. لا قراءة، لا حذف، لا تعديل، لا ربط بأي مشروع آخر في حسابك أو حساب Google المرتبط.
 
 ### Task 1: جداول الهوية والثقة + SQL CI
 
@@ -66,7 +66,7 @@ Expected: فارغ بعد commit خطة `:books: docs(plans): ...` (هذه ال�
 **Interfaces:**
 - Produces: `profiles(user_id uuid pk references auth.users, device_id text unique, role text, reputation int)`, `integrity_grants(nonce text pk, user_id uuid, used_at timestamptz)`, `public.is_admin()`, `public.is_reviewer()`, `public.link_device(p_device text)`.
 
-- [ ] **Step 1: أضف الجداول في نهاية `schema.sql`**
+- [x] **Step 1: أضف الجداول في نهاية `schema.sql`**
 
 ```sql
 create table if not exists public.profiles (
@@ -147,7 +147,7 @@ $$;
 -- لا توجد شاشة إدارة في التطبيق ولا حساب بريد إلزامي.
 ```
 
-- [ ] **Step 2: أضف stub بيئة Supabase**
+- [x] **Step 2: أضف stub بيئة Supabase**
 
 `supabase/tests/stubs.sql` — Postgres العاري لا يحتوي على `pg_cron` ولا أدوار Supabase ولا `auth.uid()` ولا `storage`. كلها تُستبدل بنسخ وهمية **للفحص النحوي فقط**:
 
@@ -188,7 +188,7 @@ create table if not exists storage.buckets (
 );
 ```
 
-- [ ] **Step 3: أضف اختبار SQL**
+- [x] **Step 3: أضف اختبار SQL**
 
 ```sql
 -- supabase/tests/identity.sql
@@ -213,7 +213,7 @@ select 1/0 where exists (
 );
 ```
 
-- [ ] **Step 4: أضف workflow SQL**
+- [x] **Step 4: أضف workflow SQL**
 
 ```yaml
 name: SQL schema CI
@@ -246,7 +246,7 @@ jobs:
         run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/identity.sql
 ```
 
-- [ ] **Step 5: ادفع وتحقق من CI**
+- [x] **Step 5: ادفع وتحقق من CI**
 
 ```bash
 git add supabase/schema.sql supabase/tests/identity.sql supabase/tests/stubs.sql .github/workflows/sql.yml
@@ -272,7 +272,7 @@ Expected: success.
 
 > **قاعدة صارمة:** الهوية يجب أن تنجو من إعادة تشغيل التطبيق. JWT في الذاكرة فقط يعني مستخدماً جديداً في كل إقلاع → سمعة/استحقاق/توقعات تضيع. يُحفظ التوكن في DataStore (لا في الـAPK ولا في السحابة؛ `allowBackup=false` مفعّل بالفعل)، ويُجدَّد عبر `/auth/v1/token?grant_type=refresh`.
 
-- [ ] **Step 1: اكتب اختباراً فاشلاً**
+- [x] **Step 1: اكتب اختباراً فاشلاً**
 
 ```kotlin
 // app/src/test/java/dz/sntp/market/data/auth/Fakes.kt
@@ -304,7 +304,7 @@ class AuthManagerTest {
 }
 ```
 
-- [ ] **Step 2: شغّل الاختبار في CI**
+- [x] **Step 2: شغّل الاختبار في CI**
 
 ```bash
 gh workflow run android.yml
@@ -312,7 +312,7 @@ gh run list --limit 1 --json databaseId,conclusion,status
 ```
 Expected: FAIL على HEAD المؤقت — `AuthManager` غير موجود. لا `:books:` محلي.
 
-- [ ] **Step 3: أنشئ `AuthManager.kt`**
+- [x] **Step 3: أنشئ `AuthManager.kt`**
 
 ```kotlin
 package dz.sntp.market.data.auth
@@ -393,7 +393,7 @@ class AuthManager(
 }
 ```
 
-- [ ] **Step 4: اربط في `SntpApp`**
+- [x] **Step 4: اربط في `SntpApp`**
 
 ```kotlin
 lateinit var auth: AuthManager
@@ -408,7 +408,7 @@ integrity = IntegrityGateway(realIntegritySigner(applicationContext))
 
 > `realIntegritySigner()` يطبّق `IntegritySigner` عبر Play Integrity API. في `BuildConfig.DEBUG` يُرجع signerاً وهمياً (`"fake-integrity-token"`)؛ في release يُرجع التنفيذ الحقيقي. Edge يفحص حقل `play_integrity` ويسمح بالتجاوز فقط على البناء غير الرسمي.
 
-- [ ] **Step 5: شغّل الاختبار في CI**
+- [x] **Step 5: شغّل الاختبار في CI**
 
 ```bash
 gh workflow run android.yml
@@ -416,7 +416,7 @@ gh run list --limit 1 --json databaseId,conclusion,status
 ```
 Expected: PASS.
 
-- [ ] **Step 6: CLI build/commit**
+- [x] **Step 6: CLI build/commit**
 
 ```bash
 gh workflow run android.yml
@@ -436,7 +436,7 @@ git add . && git commit -m "feat(auth): silent anonymous identity with device li
 - Consumes: `AuthManager.bearer()`, `Prefs.deviceId`, existing `reports` schema.
 - Produces: `POST /vote` يقبل `{market_slug,status,opens_at,closes_at,reason,lat,lng,accuracy_m,client_time,nonce,integrity_token}` — نفس أسماء أعمدة `reports`، والعميل يرسل `marketRepository.marketSlug`. `device_id` يُؤخذ من `profiles` لا من الحمولة. قيمة `reason` تُصفَّر إلى null إن تجاوزت 200 حرف؛ لا تُستخدم في القرار إطلاقاً.
 
-- [ ] **Step 1: اكتب اختبار Deno فاشل**
+- [x] **Step 1: اكتب اختبار Deno فاشل**
 
 ```ts
 Deno.test("rejects vote when integrity nonce missing", async () => {
@@ -449,7 +449,7 @@ Deno.test("rejects vote when integrity nonce missing", async () => {
 });
 ```
 
-- [ ] **Step 2: شغّل الاختبار** (عبر CI shell في Actions، لا محلياً):
+- [x] **Step 2: شغّل الاختبار** (عبر CI shell في Actions، لا محلياً):
 
 ```yaml
 - name: Deno tests
@@ -460,7 +460,7 @@ Deno.test("rejects vote when integrity nonce missing", async () => {
 ```
 Expected: FAIL.
 
-- [ ] **Step 3: نفّذ الدالة**
+- [x] **Step 3: نفّذ الدالة**
 
 ```ts
 // supabase/functions/vote/index.ts
@@ -526,14 +526,14 @@ export async function verifyIntegrity(
 }
 ```
 
-- [ ] **Step 4: أغلق `insert_reports` للعميل**
+- [x] **Step 4: أغلق `insert_reports` للعميل**
 
 ```sql
 drop policy if exists insert_reports on public.reports;
 -- لا توجد سياسة insert بعد الآن؛ anon وauthenticated لا يستطيعان الكتابة مباشرة
 ```
 
-- [ ] **Step 5: حدّث العميل لإرسال nonce**
+- [x] **Step 5: حدّث العميل لإرسال nonce**
 
 ```kotlin
 // في VoteRepository.vote()، بدل client.post("reports", payload):
@@ -542,7 +542,7 @@ val payloadWithNonce = payload.put("nonce", nonce).put("integrity_token", token)
 val res = client.post("functions/v1/vote", payloadWithNonce, bearer = app.auth.bearer())
 ```
 
-- [ ] **Step 6: شغّل الاختبارات + CI + commit**
+- [x] **Step 6: شغّل الاختبارات + CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -561,7 +561,7 @@ git add . && git commit -m "feat(edge): vote gateway closes device_id forgery" &
 - Consumes: `com.google.android.play.core.integrity` (المكتبة موجودة بالفعل).
 - Produces: `suspend fun tokenAndNonce(action: String, market: String): Pair<String, String>` — توكن Play Integrity + nonce عشوائي 32 hex.
 
-- [ ] **Step 1: اكتب اختباراً فاشلاً**
+- [x] **Step 1: اكتب اختباراً فاشلاً**
 
 ```kotlin
 class FakeStandardIntegrityManager : IntegritySigner {
@@ -583,9 +583,9 @@ class IntegrityGatewayTest {
 }
 ```
 
-- [ ] **Step 2: شغّل الاختبار** — FAIL (Class not found).
+- [x] **Step 2: شغّل الاختبار** — FAIL (Class not found).
 
-- [ ] **Step 3: نفّذ**
+- [x] **Step 3: نفّذ**
 
 ```kotlin
 package dz.sntp.market.data.integrity
@@ -616,7 +616,7 @@ class IntegrityGateway(
 
 > ملاحظة التنفيذ: `IntegritySigner` يُطبَّق في `SntpApp` عبر `StandardIntegrityManagerFactory.createStandardIntegrityManager()` ثم `prepareIntegrityToken(...)` و`requestIntegrityToken(requestHash)` (وسيط `String`). في `BuildConfig.DEBUG` يُمرَّر signer وهمي يُرجع `"fake-integrity-token"`؛ Edge يتحقق من حقل `play_integrity` ويسمح بالتجاوز فقط للبناء غير الرسمي. حساب SHA-256 لـ`requestHash` يتم داخل Play Integrity API — لا يُعاد حسابه في Edge؛ Edge يقارن النص الذي يعيده `requestDetails.requestHash` بالقيمة المتوقعة.
 
-- [ ] **Step 4: أكمل تحقق Edge الحقيقي**
+- [x] **Step 4: أكمل تحقق Edge الحقيقي**
 
 ```ts
 // supabase/functions/_shared/integrity.ts — استبدل الاستubs بالتحقق الفعلي عبر Google API
@@ -652,7 +652,7 @@ export async function verifyIntegrity(
 
 > `googleAccessToken()` يقرأ_SERVICE_ACCOUNT_JSON من متغيرات Edge (Secret)، ويوقّع JWT ويطلب `https://oauth2.googleapis.com/token` بنطاق `https://www.googleapis.com/auth/playintegrity`. الأسرار المطلوبة: `SUPABASE_URL`، `SUPABASE_SERVICE_ROLE_KEY`، `GOOGLE_SERVICE_ACCOUNT_JSON`، `GOOGLE_CLOUD_PROJECT_NUMBER`.
 
-- [ ] **Step 5: CI + commit**
+- [x] **Step 5: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -671,7 +671,7 @@ git add . && git commit -m "feat(integrity): nonce source for vote gateway" && g
 **Interfaces:**
 - Produces: `purchases`, `entitlements`, `billing_events` تُكتب فقط من service role؛ `verifyPurchase(token)` RPC.
 
-- [ ] **Step 1: اكتب اختباراً فاشلاً**
+- [x] **Step 1: اكتب اختباراً فاشلاً**
 
 ```ts
 Deno.test("ONE_TIME_PRODUCT from Play grants lifetime", async () => {
@@ -682,7 +682,7 @@ Deno.test("ONE_TIME_PRODUCT from Play grants lifetime", async () => {
 });
 ```
 
-- [ ] **Step 2: نفّذ RTDN handler**
+- [x] **Step 2: نفّذ RTDN handler**
 
 ```ts
 // supabase/functions/rtdn/index.ts
@@ -706,7 +706,7 @@ export async function handleNotification(msg: any) {
 }
 ```
 
-- [ ] **Step 3: اربط العميل**
+- [x] **Step 3: اربط العميل**
 
 ```kotlin
 // في EntitlementRepository.grantFromPlay()
@@ -715,14 +715,14 @@ val result = api.post("functions/v1/verify-purchase", """{"token":"$token","sku"
 if (!result.isSuccess) return syncFromServer() ?: currentLocal()
 ```
 
-- [ ] **Step 4: بوابة صريحة**
+- [x] **Step 4: بوابة صريحة**
 
 ```bash
 # في SETUP.md أضف سطراً واحداً:
 # "قبل تفعيل أي منتج في Play Console: شغّل supabase/functions/rtdn وتحقق من اختبارات الدفع."
 ```
 
-- [ ] **Step 5: CI + commit**
+- [x] **Step 5: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -737,7 +737,7 @@ git add . && git commit -m "feat(billing): server-side purchase verification + R
 - Modify: `docs/privacy.html`
 - Test: `supabase/functions/delete-account/index.test.ts`
 
-- [ ] **Step 1: اكتب اختباراً فاشلاً**
+- [x] **Step 1: اكتب اختباراً فاشلاً**
 
 ```ts
 Deno.test("delete account removes profile, grants, reports", async () => {
@@ -746,7 +746,7 @@ Deno.test("delete account removes profile, grants, reports", async () => {
 });
 ```
 
-- [ ] **Step 2: نفّذ**
+- [x] **Step 2: نفّذ**
 
 ```ts
 export async function deleteAccount(userId: string) {
@@ -774,7 +774,7 @@ export async function deleteAccount(userId: string) {
 }
 ```
 
-- [ ] **Step 3: زر في الإعدادات**
+- [x] **Step 3: زر في الإعدادات**
 
 ```kotlin
 TextButton(onClick = { showDeleteConfirm = true }) {
@@ -782,7 +782,7 @@ TextButton(onClick = { showDeleteConfirm = true }) {
 }
 ```
 
-- [ ] **Step 4: أضف النصوص**
+- [x] **Step 4: أضف النصوص**
 
 `values/strings.xml`:
 ```xml
@@ -795,7 +795,7 @@ TextButton(onClick = { showDeleteConfirm = true }) {
 <string name="settings_delete_confirm">Votre compte, vos votes et vos prévisions seront supprimés. Irréversible.</string>
 ```
 
-- [ ] **Step 5: CI + commit**
+- [x] **Step 5: CI + commit**
 
 ```bash
 gh workflow run android.yml
@@ -804,11 +804,11 @@ git add . && git commit -m "feat(privacy: account deletion with confirm" && git 
 
 ## بوابة الخروج من Phase 0
 
-- [ ] `insert_reports` لا توجد سياسة insert.
-- [ ] Edge `vote` يرفض طلباً بلا nonce.
-- [ ] `integrity_grants` تمنع إعادة الاستخدام.
-- [ ] `verify-purchase` يمنع المنح المحلي غير الموثّق.
-- [ ] `delete-account` يحذف profiles/grants/market_forecast/reports/entitlements/purchases.
-- [ ] SQL CI أخضر بعد تشغيل المخطط مرتين.
-- [ ] AR/FR 136 نصاً متطابقة (134 + 2).
-- [ ] لا تحصيل فعلي قبل كل ما سبق.
+- [x] `insert_reports` لا توجد سياسة insert.
+- [x] Edge `vote` يرفض طلباً بلا nonce.
+- [x] `integrity_grants` تمنع إعادة الاستخدام.
+- [x] `verify-purchase` يمنع المنح المحلي غير الموثّق.
+- [x] `delete-account` يحذف profiles/grants/market_forecast/reports/entitlements/purchases.
+- [x] SQL CI أخضر بعد تشغيل المخطط مرتين.
+- [x] AR/FR 136 نصاً متطابقة (134 + 2).
+- [x] لا تحصيل فعلي قبل كل ما سبق.
