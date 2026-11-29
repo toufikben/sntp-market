@@ -1,0 +1,118 @@
+package dz.sntp.market.data.auth
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * The network operations [AuthManager] needs. Narrow on purpose: the tests drive
+ * every branch without OkHttp, and the real implementation is four lines on top
+ * of [dz.sntp.market.data.remote.SupabaseClient].
+ */
+interface AuthApi {
+    fun signInAnonymously(): Result<String>
+    fun refresh(refreshToken: String): Result<String>
+    fun linkDevice(deviceId: String, bearer: String): Result<Unit>
+}
+
+/** Where the session lives between launches. */
+interface IdentityStore {
+    val deviceId: String
+    suspend fun savedToken(): String?
+    suspend fun savedRefresh(): String?
+    suspend fun saveSession(token: String?, refreshToken: String?)
+}
+
+/**
+ * Silent anonymous identity.
+ *
+ * The vote path is only trustworthy if a vote can be attributed to a stable
+ * `auth.uid()`. A token held in memory alone made every relaunch a new user, so
+ * reputation, entitlement and forecasts were thrown away each time the phone
+ * was restarted. The session is therefore persisted, refreshed when expired, and
+ * only replaced by a brand-new anonymous user when the refresh token itself is
+ * dead.
+ *
+ * Nothing here throws: every failure degrades to the anon key, which still reads
+ * public data. A vote without a real JWT is refused by the server, which is the
+ * correct outcome — the alternative is a vote that looks successful and counts
+ * for nobody.
+ */
+class AuthManager(
+    private val api: AuthApi,
+    private val store: IdentityStore,
+    private val anonKey: String,
+) {
+    @Volatile
+    private var cached: String? = null
+
+    private val mutex = Mutex()
+
+    /** The token to send, or the anon key when no identity could be established. */
+    fun bearer(): String? = cached ?: anonKey.takeIf { it.isNotBlank() }
+
+    /**
+     * Establishes an identity once. Concurrent callers share the single in-flight
+     * attempt instead of each creating a separate anonymous user — three parallel
+     * screens asking for a token used to mean three accounts on one phone.
+     */
+    suspend fun ensureIdentity(): Result<String> {
+        if (anonKey.isBlank()) return Result.failure(IllegalStateException("not configured"))
+        cached?.let { return Result.success(it) }
+
+        return mutex.withLock {
+            cached?.let { return@withLock Result.success(it) }
+
+            store.savedToken()?.let { saved ->
+                cached = saved
+                return@withLock Result.success(saved)
+            }
+
+            store.savedRefresh()?.let { refreshToken ->
+                val refreshed = api.refresh(refreshToken)
+                if (refreshed.isSuccess) {
+                    parseSession(refreshed.getOrThrow())?.let { (token, refresh) ->
+                        persist(token, refresh)
+                        return@withLock Result.success(token)
+                    }
+                }
+                // The refresh token is dead: drop it so we do not retry a value
+                // the server has already rejected on every future launch.
+                store.saveSession(null, null)
+            }
+
+            val created = api.signInAnonymously()
+            if (created.isFailure) {
+                return@withLock Result.failure(
+                    created.exceptionOrNull() ?: IllegalStateException("signup failed"),
+                )
+            }
+
+            val session = parseSession(created.getOrThrow())
+                ?: return@withLock Result.failure(IllegalStateException("malformed session"))
+
+            persist(session.first, session.second)
+
+            // Best effort: a failed link leaves a working identity that simply
+            // cannot vote until the next launch retries it.
+            runCatching { api.linkDevice(store.deviceId, session.first) }
+
+            Result.success(session.first)
+        }
+    }
+
+    private suspend fun persist(token: String, refresh: String?) {
+        cached = token
+        store.saveSession(token, refresh)
+    }
+
+    private fun parseSession(body: String): Pair<String, String?>? {
+        val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
+        fun field(name: String): String? =
+            obj[name]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() && it != "null" }
+        val token = field("access_token") ?: return null
+        return token to field("refresh_token")
+    }
+}

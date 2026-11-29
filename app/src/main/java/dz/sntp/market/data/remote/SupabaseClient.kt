@@ -74,18 +74,56 @@ class SupabaseClient(
     }
 
     /** Exchanges the anon key for a short-lived anonymous JWT so RLS can see auth.uid(). */
-    fun signInAnonymously(): Result<String> = runCatching {
-        val url = "${baseUrl.trimEnd('/')}/auth/v1/signup"
+    fun signInAnonymously(): Result<String> = authPost(
+        url = "${baseUrl.trimEnd('/')}/auth/v1/signup",
+        body = """{"data":{},"gotrue_meta_security":{}}""",
+    )
+
+    /**
+     * Trades a refresh token for a fresh access token. Without this the stored
+     * session dies after an hour and the next launch creates a new anonymous
+     * user, which is the same data loss as not storing it at all.
+     */
+    fun refreshToken(refreshToken: String): Result<String> = authPost(
+        url = "${baseUrl.trimEnd('/')}/auth/v1/token?grant_type=refresh_token",
+        body = """{"refresh_token":${jsonString(refreshToken)}}""",
+    )
+
+    /** Calls the `link_device` RPC so the anonymous user owns this device label. */
+    fun linkDevice(deviceId: String, bearer: String): Result<Unit> =
+        post(
+            path = "rpc/link_device",
+            bodyJson = """{"p_device":${jsonString(deviceId)}}""",
+            bearer = bearer,
+            prefer = "return=minimal",
+        ).map { }
+
+    private fun authPost(url: String, body: String): Result<String> = runCatching {
         val req = Request.Builder()
             .url(url)
-            .post("""{"data":{},"gotrue_meta_security":{}}""".toRequestBody(json))
+            .post(body.toRequestBody(json))
             .header("apikey", anonKey)
             .header("Content-Type", "application/json")
             .build()
         http.newCall(req).execute().use { resp ->
-            val body = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw ApiException(resp.code, "signup failed")
-            body
+            val text = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) throw ApiException(resp.code, "auth request failed")
+            text
         }
+    }
+
+    private fun jsonString(value: String): String = buildString {
+        append('"')
+        for (ch in value) {
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (ch < ' ') append("\\u%04x".format(ch.code)) else append(ch)
+            }
+        }
+        append('"')
     }
 }

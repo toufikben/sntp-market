@@ -70,6 +70,9 @@ class Prefs(private val context: Context) {
          * user paid attention for, and it vanished on every relaunch.
          */
         val UNLOCKED_SHOPS = androidx.datastore.preferences.core.stringSetPreferencesKey("unlocked_shops")
+        /** Access token of the anonymous Supabase session, so identity survives a relaunch. */
+        val AUTH_TOKEN = stringPreferencesKey("auth_token")
+        val AUTH_REFRESH = stringPreferencesKey("auth_refresh")
     }
 
     // ---------------------------------------------------------------- theme
@@ -137,6 +140,24 @@ class Prefs(private val context: Context) {
 
     /** Stable per-install identity. Sent with every report, never leaves the device otherwise. */
     val deviceId: String by lazy { readOrCreate("device_id.txt", 16) }
+
+    suspend fun authToken(): String? =
+        context.dataStore.data.map { it[K.AUTH_TOKEN] }.first()
+
+    suspend fun authRefresh(): String? =
+        context.dataStore.data.map { it[K.AUTH_REFRESH] }.first()
+
+    /**
+     * One edit for both fields: a token saved without its refresh value (or the
+     * reverse) is a session that cannot be renewed, and the process can die
+     * between two separate writes.
+     */
+    suspend fun saveSession(token: String?, refresh: String?) {
+        context.dataStore.edit { d ->
+            if (token == null) d.remove(K.AUTH_TOKEN) else d[K.AUTH_TOKEN] = token
+            if (refresh == null) d.remove(K.AUTH_REFRESH) else d[K.AUTH_REFRESH] = refresh
+        }
+    }
 
     private fun readOrCreate(
         name: String,

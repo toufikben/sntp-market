@@ -1,11 +1,19 @@
 package dz.sntp.market
 
 import android.app.Application
+import dz.sntp.market.data.auth.AuthManager
+import dz.sntp.market.data.auth.PrefsIdentityStore
+import dz.sntp.market.data.auth.SupabaseAuthApi
 import dz.sntp.market.data.local.Prefs
+import dz.sntp.market.data.remote.SupabaseClient
 import dz.sntp.market.data.repo.EntitlementRepository
 import dz.sntp.market.data.repo.MarketRepository
 import dz.sntp.market.data.repo.RepoConfig
 import dz.sntp.market.data.repo.VoteRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class SntpApp : Application() {
 
@@ -17,11 +25,26 @@ class SntpApp : Application() {
         private set
     lateinit var entitlements: EntitlementRepository
         private set
+    lateinit var auth: AuthManager
+        private set
+
+    /** Outlives any screen: identity must be established even if the user never navigates. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
         instance = this
         prefs = Prefs(this)
+        val client = SupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY)
+        auth = AuthManager(
+            api = SupabaseAuthApi(client),
+            store = PrefsIdentityStore(prefs),
+            anonKey = BuildConfig.SUPABASE_ANON_KEY,
+        )
+        // Fire and forget: a failure here only means the session is created on
+        // first vote instead of at launch. Blocking startup on the network would
+        // delay the market card, which is the one thing the app exists to show.
+        appScope.launch { auth.ensureIdentity() }
         marketRepository = MarketRepository(
             context = this,
             config = RepoConfig(
