@@ -1269,14 +1269,19 @@ begin
     end if;
     select user_id, reputation into v_old, v_rep
       from public.profiles where device_id = p_device and user_id <> auth.uid();
-    -- أدخل أولاً: صف المستخدم الجديد قد لا يكون موجوداً بعد، فتحديث سمعته قبل
-    -- الإدراج لا يفعل شيئاً وتبقى السمعة 100 رغم أن الجهاز كان موثوقاً (180).
+    -- Free the old identity's link BEFORE inserting: device_id is unique, so
+    -- inserting first raises a unique violation and the new identity can never
+    -- vote after a reinstall.
+    if v_old is not null then
+        update public.profiles set device_id = null where user_id = v_old;
+    end if;
+    -- The new user's row may not exist yet, so carry the old reputation over
+    -- after the upsert, not before it.
     insert into public.profiles (user_id, device_id, linked_at)
     values (auth.uid(), p_device, now())
     on conflict (user_id) do update
         set device_id = excluded.device_id, linked_at = now();
     if v_old is not null then
-        update public.profiles set device_id = null where user_id = v_old;
         update public.profiles
            set reputation = greatest(reputation, coalesce(v_rep, 100))
          where user_id = auth.uid();
