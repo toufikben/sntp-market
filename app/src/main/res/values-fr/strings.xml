@@ -152,6 +152,6 @@
     <string name="loading">Chargement…</string>
     <string name="today">Aujourd\'hui</string>
     <string name="yesterday">Hier</string>
-    <string name="settings_delete_account">Supprimer mon compte et mes donn?es</string>
-    <string name="settings_delete_confirm">Votre compte, vos votes et vos pr?visions seront supprim?s. Irr?versible.</string>
+    <string name="settings_delete_account">Supprimer mon compte et mes donn&#233;es</string>
+    <string name="settings_delete_confirm">Votre compte, vos votes et vos pr&#233;visions seront supprim&#233;s. Irr&#233;versible.</string>
 </resources>
