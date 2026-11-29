@@ -55,10 +55,15 @@ class AuthManager(
     @Volatile
     private var cached: String? = null
 
+    /** After deletion no anon fallback: it would recreate the identity just erased. */
+    @Volatile
+    private var deleted = false
+
     private val mutex = Mutex()
 
     /** The token to send, or the anon key when no identity could be established. */
-    override fun bearer(): String? = cached ?: anonKey.takeIf { it.isNotBlank() }
+    override fun bearer(): String? =
+        cached ?: if (deleted) null else anonKey.takeIf { it.isNotBlank() }
 
     /**
      * Establishes an identity once. Concurrent callers share the single in-flight
@@ -66,6 +71,7 @@ class AuthManager(
      * screens asking for a token used to mean three accounts on one phone.
      */
     override suspend fun ensureIdentity(): Result<String> {
+        if (deleted) return Result.failure(IllegalStateException("account deleted"))
         if (anonKey.isBlank()) return Result.failure(IllegalStateException("not configured"))
         cached?.let { return Result.success(it) }
 
@@ -121,6 +127,7 @@ class AuthManager(
             runCatching { api.deleteAccount(jwt) }
         }
         cached = null
+        deleted = true
         store.saveSession(null, null)
     }
 
