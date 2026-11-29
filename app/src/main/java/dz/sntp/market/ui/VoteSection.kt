@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
 import dz.sntp.market.data.model.DaySchedule
+import dz.sntp.market.data.model.ForecastSummary
 import dz.sntp.market.ui.theme.SntpColors
 import dz.sntp.market.util.MarketTime
 
@@ -124,7 +125,11 @@ private fun VoteButton(
 
 /** The usual week, clearly labelled as usual and not as today. */
 @Composable
-fun WeekSection(week: List<DaySchedule>) {
+fun WeekSection(
+    week: List<DaySchedule>,
+    forecasts: Map<String, ForecastSummary> = emptyMap(),
+    onForecast: (String) -> Unit = {},
+) {
     Text(
         text = stringResource(R.string.week_title),
         style = MaterialTheme.typography.titleLarge,
@@ -138,6 +143,7 @@ fun WeekSection(week: List<DaySchedule>) {
     )
     Spacer(Modifier.height(12.dp))
 
+    val today = MarketTime.today()
     val todayIso = MarketTime.isoDayNumber()
     week.forEach { day ->
         val isToday = day.day == todayIso
@@ -191,6 +197,43 @@ fun WeekSection(week: List<DaySchedule>) {
                     style = MaterialTheme.typography.labelSmall,
                     color = SntpColors.TextSecondary,
                 )
+            }
+            val date = forecastDateFor(day.day, today)
+            val summary = forecasts[date.toString()]
+            if (summary != null && summary.status != null) {
+                Spacer(Modifier.height(4.dp))
+                val percent = if (summary.percent > 0) " \u00b7 ${summary.percent}%" else ""
+                val hours = if (summary.opensAt != null || summary.closesAt != null) {
+                    " \u00b7 " + listOfNotNull(summary.opensAt, summary.closesAt).joinToString("\u2013")
+                } else {
+                    ""
+                }
+                Text(
+                    text = stringResource(
+                        if (summary.status == "open") R.string.forecast_open else R.string.forecast_closed,
+                        summary.voters,
+                    ) + percent + hours,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (summary.fromAdmin) SntpColors.DeepGreen else SntpColors.TextPrimary,
+                )
+                Text(
+                    text = stringResource(
+                        if (summary.fromAdmin) R.string.forecast_admin_label else R.string.forecast_label,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+            }
+            if (date.isAfter(today) || date == today) {
+                TextButton(onClick = { onForecast(date.toString()) }) {
+                    Text(
+                        stringResource(
+                            if (summary?.status != null) R.string.forecast_edit else R.string.forecast_add,
+                        ),
+                        color = SntpColors.DeepGreen,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
             }
         }
     }

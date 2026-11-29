@@ -173,4 +173,19 @@
     <string name="tab_offers">Offres</string>
     <string name="shop_website">Site web</string>
     <string name="open_settings">Paramètres</string>
+    <string name="forecast_label">Prévision des commerçants — non officielle</string>
+    <string name="forecast_admin_label">Annonce du marché — officielle</string>
+    <string name="forecast_add">Ajouter une prévision</string>
+    <string name="forecast_edit">Modifier ma prévision</string>
+    <string name="forecast_title">Prévision du %1$s</string>
+    <string name="forecast_open">Prévu ouvert — %1$d participants</string>
+    <string name="forecast_closed">Prévu fermé — %1$d participants</string>
+    <string name="forecast_open_day">Ouvert</string>
+    <string name="forecast_closed_day">Fermé</string>
+    <string name="forecast_opens">Ouvre à (HH:mm)</string>
+    <string name="forecast_closes">Ferme à (HH:mm)</string>
+    <string name="forecast_submit">Envoyer la prévision</string>
+    <string name="forecast_saved">Prévision enregistrée</string>
+    <string name="forecast_bad_time">L'heure doit être HH:mm</string>
+    <string name="forecast_failed">Envoi impossible</string>
 </resources>

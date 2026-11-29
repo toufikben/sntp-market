@@ -206,4 +206,19 @@
     <string name="tab_offers">العروض</string>
     <string name="shop_website">الموقع</string>
     <string name="open_settings">الإعدادات</string>
+    <string name="forecast_label">توقع تجار — غير رسمي</string>
+    <string name="forecast_admin_label">إعلان السوق — رسمي</string>
+    <string name="forecast_add">أضف توقعا</string>
+    <string name="forecast_edit">عدّل توقعك</string>
+    <string name="forecast_title">توقع يوم %1$s</string>
+    <string name="forecast_open">متوقع مفتوح — %1$d مشاركين</string>
+    <string name="forecast_closed">متوقع مغلق — %1$d مشاركين</string>
+    <string name="forecast_open_day">يفتح</string>
+    <string name="forecast_closed_day">مغلق</string>
+    <string name="forecast_opens">يفتح عند (HH:mm)</string>
+    <string name="forecast_closes">يغلق عند (HH:mm)</string>
+    <string name="forecast_submit">إرسال التوقع</string>
+    <string name="forecast_saved">حفط التوقع</string>
+    <string name="forecast_bad_time">الوقت يجب أن يكون HH:mm</string>
+    <string name="forecast_failed">تعذر الإرسال</string>
 </resources>

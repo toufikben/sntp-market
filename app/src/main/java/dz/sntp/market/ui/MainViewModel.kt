@@ -8,6 +8,7 @@ import dz.sntp.market.SntpApp
 import dz.sntp.market.data.billing.BillingManager
 import dz.sntp.market.data.model.AdItem
 import dz.sntp.market.data.model.DaySchedule
+import dz.sntp.market.data.model.ForecastSummary
 import dz.sntp.market.data.model.Freshness
 import dz.sntp.market.data.model.MarketState
 import dz.sntp.market.data.model.MarketStatus
@@ -37,6 +38,7 @@ data class UiState(
     val week: List<DaySchedule> = emptyList(),
     val shops: List<Shop> = emptyList(),
     val adItems: List<AdItem> = emptyList(),
+    val forecasts: Map<String, ForecastSummary> = emptyMap(),
     val sponsors: List<Sponsor> = emptyList(),
     val history: Map<String, String> = emptyMap(),
     /**
@@ -70,6 +72,8 @@ data class UiState(
     val confirmDeleteAccount: Boolean = false,
     val showAddShop: Boolean = false,
     val showSettings: Boolean = false,
+    val forecastDay: String? = null,
+    val forecastResult: String? = null,
     val addShopResult: String? = null,
     val versionName: String = BuildConfig.VERSION_NAME,
 )
@@ -168,6 +172,8 @@ class MainViewModel : ViewModel() {
             val sponsors = async { repo.loadSponsors() }
             val history = async { repo.loadHistory() }
             val ads = async { repo.loadAdItems() }
+            val forecasts = async { repo.loadForecasts() }
+            val announcements = async { repo.loadAnnouncements() }
             // Ask the server for the score it actually computed; the cached value
             // is only a fallback for the offline case.
             val rep = async { votes.syncReputation() ?: prefs.reputation() }
@@ -184,6 +190,13 @@ class MainViewModel : ViewModel() {
                 .getOrElse { _ui.value.history to _ui.value.historyCached }
             val repV = runCatching { rep.await() }.getOrElse { _ui.value.reputation }
             val adsV = runCatching { ads.await() }.getOrElse { emptyList<AdItem>() }
+            val forecastV = runCatching {
+                val days = forecasts.await()
+                val ann = announcements.await()
+                days.keys.associate { key ->
+                    key.toString() to repo.mergeDay(days, ann, key)
+                }
+            }.getOrElse { emptyMap() }
 
             // The spec asks for a notification when the state changes, not only at
             // dawn. Compared against the last status this device saw, so a change
@@ -201,6 +214,7 @@ class MainViewModel : ViewModel() {
                     shops = shopsV,
                     sponsors = sponsorsV,
                     adItems = adsV,
+                    forecasts = forecastV,
                     history = historyV.first,
                     historyCached = historyV.second,
                     pendingVotes = PendingVotes.count(app),
@@ -250,6 +264,75 @@ class MainViewModel : ViewModel() {
     fun selectTab(index: Int) = _ui.update { it.copy(tab = index) }
 
     fun setShowSettings(show: Boolean) = _ui.update { it.copy(showSettings = show) }
+
+    fun openForecast(day: String?) = _ui.update {
+        it.copy(forecastDay = day, forecastResult = null)
+    }
+
+    /**
+     * One row per day. Re-sending for the same day replaces the caller's row
+     * server-side, so editing never adds a voter to the count.
+     */
+    fun submitForecast(status: String, opensAt: String?, closesAt: String?) {
+        val day = _ui.value.forecastDay ?: return
+        if (status != "open" && status != "closed") {
+            _ui.update { it.copy(forecastResult = "bad_status") }
+            return
+        }
+        val time = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+        if (status == "open") {
+            if (opensAt != null && !time.matches(opensAt)) {
+                _ui.update { it.copy(forecastResult = "bad_time") }
+                return
+            }
+            if (closesAt != null && !time.matches(closesAt)) {
+                _ui.update { it.copy(forecastResult = "bad_time") }
+                return
+            }
+        }
+        viewModelScope.launch {
+            val session = app.auth.ensureIdentity().getOrNull()
+            if (session == null) {
+                _ui.update { it.copy(forecastResult = "offline") }
+                return@launch
+            }
+            val (token, nonce) = app.integrity.tokenAndNonce(
+                "submit_forecast",
+                repo.marketSlug,
+            )
+            if (token.isEmpty()) {
+                _ui.update { it.copy(forecastResult = "integrity_failed") }
+                return@launch
+            }
+            val q = "\""
+            fun field(name: String, value: String) =
+                q + name + q + ":" + q + value + q
+            val dayJson = buildString {
+                append("{")
+                append(field("date", day))
+                append(",")
+                append(field("status", status))
+                if (status == "open") {
+                    opensAt?.let { append(",").append(field("opens_at", it)) }
+                    closesAt?.let { append(",").append(field("closes_at", it)) }
+                }
+                append("}")
+            }
+            val body = "{" +
+                field("market", repo.marketSlug) + "," +
+                field("nonce", nonce) + "," +
+                field("integrity_token", token) + "," +
+                q + "days" + q + ":[" + dayJson + "]}"
+            val result = repo.postFunction("submit-forecast", body, session)
+            _ui.update {
+                it.copy(
+                    forecastResult = if (result.isSuccess) "saved" else "failed",
+                    forecastDay = if (result.isSuccess) null else it.forecastDay,
+                )
+            }
+            if (result.isSuccess) refresh()
+        }
+    }
 
     fun showAddShop(show: Boolean) = _ui.update {
         it.copy(showAddShop = show, addShopResult = null)

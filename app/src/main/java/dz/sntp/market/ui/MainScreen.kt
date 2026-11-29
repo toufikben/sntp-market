@@ -373,7 +373,13 @@ private fun MainContent(
                     }
                 } else when (ui.tab) {
                     0 -> TodayTab(ui, vm, onVote)
-                    1 -> ScrollTab { WeekSection(ui.week) }
+                    1 -> ScrollTab {
+                        WeekSection(
+                            week = ui.week,
+                            forecasts = ui.forecasts,
+                            onForecast = { vm.openForecast(it) },
+                        )
+                    }
                     2 -> ScrollTab {
                         ShopsSection(
                             shops = ui.shops,
@@ -416,6 +422,13 @@ private fun MainContent(
                     .padding(bottom = 96.dp, start = 20.dp, end = 20.dp),
             )
         }
+
+        ForecastDialog(
+            day = ui.forecastDay,
+            result = ui.forecastResult,
+            onSubmit = { status, opens, closes -> vm.submitForecast(status, opens, closes) },
+            onDismiss = { vm.openForecast(null) },
+        )
 
         AddShopDialog(
             visible = ui.showAddShop,
