@@ -181,12 +181,14 @@ drop policy if exists read_live_campaigns on public.ad_campaigns;
 create policy read_live_campaigns on public.ad_campaigns for select using (
     active and starts_at <= now() and ends_at > now()
 );
+grant select on public.ad_campaigns to authenticated;
 drop policy if exists read_live_items on public.ad_items;
 create policy read_live_items on public.ad_items for select using (
     exists (select 1 from public.ad_campaigns c
             where c.id = campaign_id and c.active
               and c.starts_at <= now() and c.ends_at > now())
 );
+grant select on public.ad_items to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- Shop submissions and ownership claims. Nothing here publishes directly:
