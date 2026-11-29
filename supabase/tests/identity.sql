@@ -33,16 +33,22 @@ select count(*) from public.integrity_grants;
 
 -- Both identity tables have RLS enabled; integrity_grants has no client policy
 -- at all (only the service role may touch it).
-select 1/0 where not (
-    select c.relrowsecurity from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relname = 'profiles'
-);
-select 1/0 where not (
-    select c.relrowsecurity from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relname = 'integrity_grants'
-);
+select c.relname, c.relrowsecurity from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relname in ('profiles','integrity_grants');
+do $$
+begin
+    if not (select c.relrowsecurity from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relname = 'profiles') then
+        raise exception 'RLS not enabled on profiles';
+    end if;
+    if not (select c.relrowsecurity from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relname = 'integrity_grants') then
+        raise exception 'RLS not enabled on integrity_grants';
+    end if;
+end $$;
 select 1/0 where exists (
     select 1 from pg_policy p
     join pg_class c on c.oid = p.polrelid
