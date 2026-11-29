@@ -126,7 +126,12 @@ class VoteRepository(
         if (bearer == null) {
             return@withContext VoteOutcome(false, false, VoteMessage.FAILED)
         }
-        val (integrityToken, nonce) = integrity.tokenAndNonce("vote", marketRepository.marketSlug)
+        // The integrity nonce is bound to the market it was minted for, so it has to
+        // name the same market the payload and the radius check use. It used to
+        // read the repository's current slug while the proximity check used the
+        // passed-in market — two markets, one vote, and the server hashed a market
+        // the fix was never measured against.
+        val (integrityToken, nonce) = integrity.tokenAndNonce("vote", market.slug)
         if (integrityToken.isEmpty()) {
             return@withContext VoteOutcome(false, false, VoteMessage.FAILED)
         }
@@ -143,12 +148,9 @@ class VoteRepository(
                 if (proximity == Proximity.UNKNOWN) VoteMessage.NEED_LOCATION else VoteMessage.TOO_FAR,
             )
         }
-        if (proximity == Proximity.UNKNOWN) {
-            return@withContext VoteOutcome(false, false, VoteMessage.NEED_LOCATION)
-        }
 
         val payload = buildJsonObject {
-            put("market_slug", marketRepository.marketSlug)
+            put("market_slug", market.slug)
             put("status", status)
             opensAt?.let { put("opens_at", it) }
             closesAt?.let { put("closes_at", it) }

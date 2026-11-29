@@ -217,8 +217,8 @@ class Prefs(private val context: Context) {
 
     /**
      * Scoped cache keys: one market must never read another's state, week,
-     * shops or history. The old unscoped methods below remain as wrappers for
-     * The old unscoped cache keys remain unused; all callers pass a slug.
+     * shops or history. Every cache access takes a slug, and no unscoped
+     * variant is left to be reached by accident.
      */
     private fun key(base: String, slug: String) = stringPreferencesKey("$base:$slug")
     private fun longKey(base: String, slug: String) = longPreferencesKey("$base:$slug")

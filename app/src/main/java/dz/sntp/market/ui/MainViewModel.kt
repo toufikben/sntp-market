@@ -161,8 +161,28 @@ class MainViewModel : ViewModel() {
         if (age > RESUME_REFRESH_MS) refresh()
     }
 
+    /**
+     * The slug every write must name. Read from the market on screen, not from the
+     * repository's mutable default: a refresh that switched markets while a
+     * forecast was being typed would otherwise file the trader's vote under the
+     * market he just left.
+     */
+    private fun currentSlug(): String =
+        _ui.value.currentMarket?.slug ?: repo.marketSlug
+
+    /**
+     * Increments on every refresh. A refresh is six concurrent reads and a
+     * sequence of state writes, so two of them overlap whenever the user resumes
+     * the screen while a pull is still in flight — and the slower one used to win,
+     * writing the previous market's rows back over the one just selected. Each
+     * refresh now stamps its generation and drops its own results if a newer one
+     * started while it was fetching.
+     */
+    private var refreshGeneration = 0
+
     fun refresh(initial: Boolean = false) {
         lastRefreshAt = System.currentTimeMillis()
+        val generation = ++refreshGeneration
         viewModelScope.launch {
             if (initial) _ui.update { it.copy(loading = true) }
 
@@ -175,20 +195,21 @@ class MainViewModel : ViewModel() {
                 ?: markets.firstOrNull()
                 ?: repo.seedMarketInfo()
             repo.config.marketSlug = chosen.slug
+            val slug = chosen.slug
             _ui.update { it.copy(markets = markets, currentMarket = chosen) }
 
             // Six independent calls were run one after another. Each has an 18-second
             // call timeout, and inside the market the signal is barely alive, so the
             // spinner could sit for a minute and a half while the trader stood at the
             // gate. They do not depend on each other: run them together.
-            val state = async { repo.loadState() }
-            val week = async { repo.loadWeek() }
-            val shops = async { repo.loadShops() }
+            val state = async { repo.loadState(slug) }
+            val week = async { repo.loadWeek(slug) }
+            val shops = async { repo.loadShops(slug) }
             val sponsors = async { repo.loadSponsors() }
-            val history = async { repo.loadHistory() }
-            val ads = async { repo.loadAdItems() }
-            val forecasts = async { repo.loadForecasts() }
-            val announcements = async { repo.loadAnnouncements() }
+            val history = async { repo.loadHistory(slug) }
+            val ads = async { repo.loadAdItems(slug) }
+            val forecasts = async { repo.loadForecasts(slug = slug) }
+            val announcements = async { repo.loadAnnouncements(slug) }
             // Ask the server for the score it actually computed; the cached value
             // is only a fallback for the offline case.
             val rep = async { votes.syncReputation() ?: prefs.reputation() }
@@ -217,6 +238,10 @@ class MainViewModel : ViewModel() {
             // dawn. Compared against the last status this device saw, so a change
             // the user already saw does not push again, and only for real server
             // truth: a seed guess flipping to UNKNOWN is not news.
+            // A newer refresh already owns the screen. Writing here would replace
+            // the market it just selected with this run's older rows.
+            if (generation != refreshGeneration) return@launch
+
             notifyStateChange(stateV)
 
             _ui.update {
@@ -247,8 +272,8 @@ class MainViewModel : ViewModel() {
             // lost it, taps again, and the 20-minute rule refuses him. Re-read
             // whenever something actually arrived.
             val sent = runCatching { votes.flushPending() }.getOrDefault(0)
-            if (sent > 0) {
-                runCatching { repo.loadState() }.getOrNull()?.let { fresh ->
+            if (sent > 0 && generation == refreshGeneration) {
+                runCatching { repo.loadState(slug) }.getOrNull()?.let { fresh ->
                     notifyStateChange(fresh)
                     _ui.update { it.copy(state = fresh) }
                 }
@@ -258,7 +283,7 @@ class MainViewModel : ViewModel() {
                 // never refetched: the card said "مفتوح" while the history tab, one
                 // tap away, still drew today as "لا سجل" — the app contradicting
                 // itself about the same vote.
-                runCatching { repo.loadHistory() }.getOrNull()?.let { fresh ->
+                runCatching { repo.loadHistory(slug) }.getOrNull()?.let { fresh ->
                     _ui.update { it.copy(history = fresh.first, historyCached = fresh.second) }
                 }
             }
@@ -313,7 +338,7 @@ class MainViewModel : ViewModel() {
             }
             val (token, nonce) = app.integrity.tokenAndNonce(
                 "submit_forecast",
-                repo.marketSlug,
+                currentSlug(),
             )
             if (token.isEmpty()) {
                 _ui.update { it.copy(forecastResult = "integrity_failed") }
@@ -334,7 +359,7 @@ class MainViewModel : ViewModel() {
                 append("}")
             }
             val body = "{" +
-                field("market", repo.marketSlug) + "," +
+                field("market", currentSlug()) + "," +
                 field("nonce", nonce) + "," +
                 field("integrity_token", token) + "," +
                 q + "days" + q + ":[" + dayJson + "]}"
@@ -373,14 +398,14 @@ class MainViewModel : ViewModel() {
             }
             val (token, nonce) = app.integrity.tokenAndNonce(
                 "submit_shop",
-                repo.marketSlug,
+                currentSlug(),
             )
             if (token.isEmpty()) {
                 _ui.update { it.copy(addShopResult = "integrity_failed") }
                 return@launch
             }
             val body = buildString {
-                append("{\"market\":\"").append(repo.marketSlug).append("\"")
+                append("{\"market\":\"").append(currentSlug()).append("\"")
                 append(",\"nonce\":\"").append(nonce).append("\"")
                 append(",\"integrity_token\":\"").append(token).append("\"")
                 append(",\"name\":\"").append(escapeJson(name)).append("\"")
@@ -422,7 +447,7 @@ class MainViewModel : ViewModel() {
             }
             val q = "\""
             fun f(name: String, value: String) = q + name + q + ":" + q + value + q
-            val body = "{" + f("market", repo.marketSlug) + "," +
+            val body = "{" + f("market", currentSlug()) + "," +
                 f("kind", kind) + "," + f("text", escapeJson(text)) + "}"
             val result = repo.postFunction("submit-feedback", body, session)
             _ui.update {

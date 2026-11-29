@@ -99,20 +99,25 @@ object Notifier {
      * A separate id so it stacks next to the morning notification instead of
      * replacing it.
      */
-    fun showChange(context: Context, state: MarketState): Boolean {
+    suspend fun showChange(context: Context, state: MarketState): Boolean {
         if (!canNotify(context)) return false
         ensureChannel(context)
         val title = context.getString(R.string.notif_changed_title, titleOf(context, state))
-        val slug = runCatching {
-            kotlinx.coroutines.runBlocking { (context.applicationContext as? dz.sntp.market.SntpApp)?.prefs?.selectedMarket() }
-        }.getOrNull()
-        val name = runCatching {
-            kotlinx.coroutines.runBlocking {
-                (context.applicationContext as? dz.sntp.market.SntpApp)?.marketRepository?.loadMarkets()
-            }
-        }.getOrNull()?.firstOrNull { it.slug == slug }?.let {
-            if (context.resources.configuration.locales[0].language == "fr") it.nameFr else it.nameAr
-        }
+
+        // This used to call `runBlocking` twice, from a coroutine, to read the
+        // selected market and its name. Blocking a dispatcher thread there is the
+        // one thing that can wedge the refresh that produced the change: the read
+        // it waits on is the same DataStore the caller is inside, so the frame that
+        // found the news stalled until the read finished — on the phones this app
+        // targets, that is an ANR candidate. Both reads are already suspend, so the
+        // function is now suspend too and simply awaits them.
+        val app = context.applicationContext as? dz.sntp.market.SntpApp
+        val slug = runCatching { app?.prefs?.selectedMarket() }.getOrNull()
+            ?: app?.marketRepository?.marketSlug
+        val name = runCatching { app?.marketRepository?.loadMarkets() }.getOrNull()
+            ?.firstOrNull { it.slug == slug }
+            ?.name(dz.sntp.market.util.appLanguage(context))
+
         val labelled = if (name.isNullOrBlank()) title else "$name — $title"
         return post(context, NOTIF_ID_CHANGE, labelled, bodyOf(context, state), state)
     }

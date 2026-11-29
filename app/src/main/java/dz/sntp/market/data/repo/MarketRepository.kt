@@ -104,8 +104,8 @@ class MarketRepository(
 
     // ---------------------------------------------------------------- state
 
-    suspend fun loadState(): MarketState = withContext(Dispatchers.IO) {
-        val remote = fetchState()
+    suspend fun loadState(slug: String = marketSlug): MarketState = withContext(Dispatchers.IO) {
+        val remote = fetchState(slug)
         if (remote != null) {
             val now = System.currentTimeMillis()
             // Reaching the server is not the same as the server knowing something
@@ -125,16 +125,16 @@ class MarketRepository(
             } else {
                 Freshness.STALE
             }
-            val domain = withUsualHours(remote.toDomain(freshness), cachedWeekOrSeed())
+            val domain = withUsualHours(remote.toDomain(freshness), cachedWeekOrSeed(slug))
             prefs.saveCachedState(
                 json.encodeToString(MarketStateDto.serializer(), remote),
                 now,
-                marketSlug,
+                slug,
             )
             return@withContext domain
         }
 
-        val (cachedJson, cachedAt) = prefs.cachedState(marketSlug)
+        val (cachedJson, cachedAt) = prefs.cachedState(slug)
 
         if (cachedJson != null) {
             val dto = runCatching {
@@ -176,7 +176,7 @@ class MarketRepository(
                 }
                 return@withContext withUsualHours(
                     dto.toDomain(freshness),
-                    cachedWeekOrSeed(),
+                    cachedWeekOrSeed(slug),
                 )
             }
         }
@@ -184,7 +184,7 @@ class MarketRepository(
         val freshness = if (isOnline()) Freshness.STALE else Freshness.OFFLINE
 
         // Nothing at all: fall back to the seed schedule so the screen is never empty.
-        seedState(freshness)
+        seedState(freshness, slug)
     }
 
     /**
@@ -242,8 +242,8 @@ class MarketRepository(
         return state.copy(opensAtLocal = today.open, closesAtLocal = today.close)
     }
 
-    private suspend fun cachedWeekOrSeed(): List<DaySchedule> {
-        val cached = prefs.cachedWeek(marketSlug) ?: return SntpSeed.week
+    private suspend fun cachedWeekOrSeed(slug: String): List<DaySchedule> {
+        val cached = prefs.cachedWeek(slug) ?: return SntpSeed.week
         return runCatching {
             json.decodeFromString(
                 kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), cached
@@ -251,10 +251,10 @@ class MarketRepository(
         }.getOrNull()?.takeIf { it.isNotEmpty() } ?: SntpSeed.week
     }
 
-    private suspend fun fetchState(): MarketStateDto? {
+    private suspend fun fetchState(slug: String): MarketStateDto? {
         if (!isConfigured) return null
         val body = client.get(
-            "market_state?market_slug=eq.${config.marketSlug}&select=*&limit=1"
+            "market_state?market_slug=eq.$slug&select=*&limit=1"
         ).getOrNull() ?: return null
 
         return runCatching {
@@ -265,7 +265,7 @@ class MarketRepository(
         }.getOrNull()
     }
 
-    private fun seedState(freshness: Freshness): MarketState {
+    private fun seedState(freshness: Freshness, slug: String): MarketState {
         val iso = MarketTime.isoDayNumber()
         val day = SntpSeed.week.firstOrNull { it.day == iso }
         // A guessed schedule is not a state. Reporting "closed" from the usual
@@ -287,9 +287,9 @@ class MarketRepository(
 
     // ----------------------------------------------------------------- week
 
-    suspend fun loadWeek(): List<DaySchedule> = withContext(Dispatchers.IO) {
+    suspend fun loadWeek(slug: String = marketSlug): List<DaySchedule> = withContext(Dispatchers.IO) {
         val body = runCatching {
-            client.get("market_schedule?market_slug=eq.${config.marketSlug}&select=*&order=day.asc").getOrNull()
+            client.get("market_schedule?market_slug=eq.$slug&select=*&order=day.asc").getOrNull()
         }.getOrNull()
 
         if (!body.isNullOrBlank()) {
@@ -301,12 +301,12 @@ class MarketRepository(
             if (!parsed.isNullOrEmpty()) {
                 prefs.saveCachedWeek(json.encodeToString(
                     kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), parsed
-                ), marketSlug)
+                ), slug)
                 return@withContext parsed
             }
         }
 
-        val cached = prefs.cachedWeek(marketSlug)
+        val cached = prefs.cachedWeek(slug)
         if (cached != null) {
             runCatching {
                 json.decodeFromString(
@@ -319,9 +319,9 @@ class MarketRepository(
 
     // ---------------------------------------------------------------- shops
 
-    suspend fun loadShops(): List<Shop> = withContext(Dispatchers.IO) {
+    suspend fun loadShops(slug: String = marketSlug): List<Shop> = withContext(Dispatchers.IO) {
         val body = runCatching {
-            client.get("shops?market_slug=eq.${config.marketSlug}&select=*&order=name.asc").getOrNull()
+            client.get("shops?market_slug=eq.$slug&select=*&order=name.asc").getOrNull()
         }.getOrNull()
 
         if (!body.isNullOrBlank()) {
@@ -333,12 +333,12 @@ class MarketRepository(
             if (!parsed.isNullOrEmpty()) {
                 prefs.saveCachedShops(json.encodeToString(
                     kotlinx.serialization.builtins.ListSerializer(ShopDto.serializer()), parsed
-                ), marketSlug)
+                ), slug)
                 return@withContext parsed.map { it.toDomain() }
             }
         }
 
-        val cached = prefs.cachedShops(marketSlug)
+        val cached = prefs.cachedShops(slug)
         if (cached != null) {
             runCatching {
                 json.decodeFromString(
@@ -359,7 +359,7 @@ class MarketRepository(
      * "this market has no record" from "I could not ask", and it printed
      * "لا سجل بعد" over a record that existed.
      */
-    suspend fun loadHistory(): Pair<Map<String, String>, Boolean> = withContext(Dispatchers.IO) {
+    suspend fun loadHistory(slug: String = marketSlug): Pair<Map<String, String>, Boolean> = withContext(Dispatchers.IO) {
         // From the first day of the oldest month the calendar can show, not from
         // "today minus 120 days". The grid navigates by whole months, so a cut-off
         // in the middle of one (120 days before the 27th lands on the 30th of July)
@@ -373,7 +373,7 @@ class MarketRepository(
             .toString()
         val body = runCatching {
             client.get(
-                "state_history?market_slug=eq.${config.marketSlug}&day=gte.$since&select=day,status&order=day.desc"
+                "state_history?market_slug=eq.$slug&day=gte.$since&select=day,status&order=day.desc"
             ).getOrNull()
         }.getOrNull()
 
@@ -390,11 +390,11 @@ class MarketRepository(
             prefs.saveCachedHistory(json.encodeToString(
                 kotlinx.serialization.builtins.ListSerializer(HistoryRow.serializer()),
                 parsed.map { HistoryRow(it.key, it.value) },
-            ), marketSlug)
+            ), slug)
             return@withContext parsed to false
         }
 
-        val cached = prefs.cachedHistory(marketSlug)?.let {
+        val cached = prefs.cachedHistory(slug)?.let {
             runCatching {
                 json.decodeFromString(
                     kotlinx.serialization.builtins.ListSerializer(HistoryRow.serializer()), it
@@ -433,11 +433,11 @@ class MarketRepository(
      * Live paid offers only. The client re-checks the campaign window and caps
      * the list at 10; RLS is necessary but never trusted as the only guard.
      */
-    suspend fun loadAdItems(): List<AdItem> {
+    suspend fun loadAdItems(slug: String = marketSlug): List<AdItem> {
         if (!isConfigured) return emptyList()
         val body = client.get(
             "ad_items?select=*,campaigns!inner(market_slug,starts_at,ends_at,active)" +
-            "&campaigns.market_slug=eq.$marketSlug&campaigns.active=eq.true" +
+            "&campaigns.market_slug=eq.$slug&campaigns.active=eq.true" +
             "&order=sort_order.asc,id.asc"
         ).getOrNull() ?: return emptyList()
         val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
@@ -449,12 +449,12 @@ class MarketRepository(
      * Trader consensus for the next seven local days, keyed by the day it
      * applies to. Days past their horizon are simply absent from the map.
      */
-    suspend fun loadForecasts(days: Int = 7): Map<LocalDate, ForecastSummary> {
+    suspend fun loadForecasts(days: Int = 7, slug: String = marketSlug): Map<LocalDate, ForecastSummary> {
         if (!isConfigured) return emptyMap()
         val today = MarketTime.today()
         val last = today.plusDays(days.toLong())
         val body = client.get(
-            "market_forecast?market_slug=eq.$marketSlug" +
+            "market_forecast?market_slug=eq.$slug" +
                 "&applies_on=gte.$today&applies_on=lte.$last" +
                 "&select=applies_on,user_id,status,opens_at,closes_at,updated_at" +
                 "&order=applies_on.asc"
@@ -473,11 +473,11 @@ class MarketRepository(
     }
 
     /** Admin announcements for today only; they override trader forecasts. */
-    suspend fun loadAnnouncements(): Map<LocalDate, AnnouncementRow> {
+    suspend fun loadAnnouncements(slug: String = marketSlug): Map<LocalDate, AnnouncementRow> {
         if (!isConfigured) return emptyMap()
         val today = MarketTime.today()
         val body = client.get(
-            "market_announcement?market_slug=eq.$marketSlug&active=eq.true" +
+            "market_announcement?market_slug=eq.$slug&active=eq.true" +
                 "&from_date=lte.$today&to_date=gte.$today" +
                 "&select=from_date,to_date,status,opens_at,closes_at,reason_ar,reason_fr"
         ).getOrNull() ?: return emptyMap()

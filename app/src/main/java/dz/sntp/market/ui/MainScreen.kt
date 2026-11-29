@@ -341,14 +341,17 @@ private fun MainContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // One language for the whole header. Reading the raw locale list
+                // per item crashed on a configuration with no locales and would
+                // have mixed languages inside one menu if it ever changed.
+                val language = dz.sntp.market.util.appLanguage(context)
                 if (ui.markets.size > 1) {
                     var expanded by remember { mutableStateOf(false) }
                     Box {
                         TextButton(onClick = { expanded = true }) {
                             Text(
-                                ui.currentMarket?.let {
-                                    if (context.resources.configuration.locales[0].language == "fr") it.nameFr else it.nameAr
-                                } ?: stringResource(R.string.market_name),
+                                ui.currentMarket?.name(language)
+                                    ?: stringResource(R.string.market_name),
                                 color = SntpColors.DeepGreen,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -356,11 +359,7 @@ private fun MainContent(
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             ui.markets.forEach { m ->
                                 DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (context.resources.configuration.locales[0].language == "fr") m.nameFr else m.nameAr
-                                        )
-                                    },
+                                    text = { Text(m.name(language)) },
                                     onClick = {
                                         expanded = false
                                         vm.selectMarket(m.slug)
@@ -371,9 +370,8 @@ private fun MainContent(
                     }
                 } else {
                     Text(
-                        ui.currentMarket?.let {
-                            if (context.resources.configuration.locales[0].language == "fr") it.nameFr else it.nameAr
-                        } ?: stringResource(R.string.market_name),
+                        ui.currentMarket?.name(language)
+                            ?: stringResource(R.string.market_name),
                         color = SntpColors.TextPrimary,
                         fontWeight = FontWeight.Black,
                     )

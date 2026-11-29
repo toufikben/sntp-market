@@ -41,7 +41,7 @@ class MorningWorker(
         val state = app.marketRepository.loadState()
         val marketName = app.marketRepository.loadMarkets()
             .firstOrNull { it.slug == app.marketRepository.marketSlug }
-            ?.let { if (applicationContext.resources.configuration.locales[0].language == "fr") it.nameFr else it.nameAr }
+            ?.name(dz.sntp.market.util.appLanguage(applicationContext))
 
         // Since the status no longer gates the notification, it is only kept for
         // the record; the day is the thing that makes it once-a-day.
