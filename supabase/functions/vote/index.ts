@@ -3,7 +3,12 @@ import { verifyIntegrity } from "../_shared/integrity.ts";
 /** Shape the deployed Deno function needs; kept injectable for the tests. */
 export interface VoteDeps {
   admin: any;
-  verifyIntegrity: typeof verifyIntegrity;
+  verify: (
+    nonce: string,
+    token: string,
+    requestHash: string,
+    userId: string,
+  ) => Promise<boolean>;
 }
 
 function json(status: number, message: string) {
@@ -29,7 +34,7 @@ export async function handler(req: Request, deps: VoteDeps): Promise<Response> {
     return json(400, "bad request");
   }
 
-  const { admin, verifyIntegrity: verify } = deps;
+  const { admin, verify } = deps;
   const { data: { user }, error } = await admin.auth.getUser(authHeader.slice(7));
   if (error || !user) return json(401, "bad jwt");
 
@@ -67,5 +72,9 @@ if (import.meta.main) {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
-  Deno.serve((req) => handler(req, { admin, verifyIntegrity }));
+  Deno.serve((req) => handler(req, {
+    admin,
+    verify: (nonce, token, hash, userId) =>
+      verifyIntegrity(nonce, token, hash, userId, admin),
+  }));
 }

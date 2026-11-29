@@ -9,6 +9,8 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import dz.sntp.market.data.auth.SessionProvider
+import dz.sntp.market.data.integrity.IntegrityGateway
 import dz.sntp.market.data.local.Prefs
 import dz.sntp.market.data.model.Proximity
 import dz.sntp.market.data.model.ReportDto
@@ -42,6 +44,8 @@ class VoteRepository(
     private val context: Context,
     private val marketRepository: MarketRepository,
     private val prefs: Prefs,
+    private val session: SessionProvider,
+    private val integrity: IntegrityGateway,
 ) {
     private val json = Json { encodeDefaults = true; explicitNulls = false }
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(context) }
@@ -126,6 +130,16 @@ class VoteRepository(
             return@withContext VoteOutcome(false, false, VoteMessage.FAILED)
         }
 
+        val identity = session.ensureIdentity()
+        val bearer = identity.getOrNull()
+        if (bearer == null) {
+            return@withContext VoteOutcome(false, false, VoteMessage.FAILED)
+        }
+        val (integrityToken, nonce) = integrity.tokenAndNonce("vote", marketRepository.marketSlug)
+        if (integrityToken.isEmpty()) {
+            return@withContext VoteOutcome(false, false, VoteMessage.FAILED)
+        }
+
         val loc = currentLocation()
         val proximity = proximityTo(loc)
         if (proximity == Proximity.FAR) {
@@ -141,7 +155,8 @@ class VoteRepository(
             opensAt?.let { put("opens_at", it) }
             closesAt?.let { put("closes_at", it) }
             reason?.let { put("reason", it) }
-            put("device_id", prefs.deviceId)
+            put("nonce", nonce)
+            put("integrity_token", integrityToken)
             loc?.let {
                 put("lat", it.latitude)
                 put("lng", it.longitude)
@@ -150,7 +165,7 @@ class VoteRepository(
             put("client_time", MarketTime.now().toString())
         }.toString()
 
-        val result = marketRepository.postReport(payload)
+        val result = marketRepository.postReport(payload, bearer = bearer)
         if (result.isSuccess) {
             prefs.setLastVoteAt(nowMs)
             prefs.setLastVoteDay(MarketTime.isoDay())
@@ -207,8 +222,14 @@ class VoteRepository(
             // market were typed where there is no signal, so losing them to a
             // killed process is not recoverable for the trader.
             val done = mutableListOf<String>()
+            // Queued votes carry a nonce minted at capture time. The server has
+            // never seen it, so it is still valid on reconnect; re-minting would
+            // break the binding between the token and the observation.
+            val identity = session.ensureIdentity()
+            val bearer = identity.getOrNull()
+            if (bearer == null) return@withContext 0
             for (item in items) {
-                val res = marketRepository.postReport(item)
+                val res = marketRepository.postReport(item, bearer = bearer)
                 if (res.isSuccess) {
                     sent++
                     done += item

@@ -32,11 +32,13 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PLAY_INTEGRITY_PROJECT_NUMBER: ${{ secrets.PLAY_INTEGRITY_PROJECT_NUMBER }}
         run: |
           {
             echo "SUPABASE_URL=${SUPABASE_URL}"
             echo "SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
             echo "MARKET_SLUG=sntp-el-hamiz"
+            echo "PLAY_INTEGRITY_PROJECT_NUMBER=${PLAY_INTEGRITY_PROJECT_NUMBER:-0}"
           } > secrets.properties
 
       - name: Unit tests

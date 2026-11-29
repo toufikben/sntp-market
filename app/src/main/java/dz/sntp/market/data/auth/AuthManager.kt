@@ -40,11 +40,17 @@ interface IdentityStore {
  * correct outcome — the alternative is a vote that looks successful and counts
  * for nobody.
  */
+/** What the vote path needs from identity; keeps the repo off AuthManager's API. */
+interface SessionProvider {
+    suspend fun ensureIdentity(): Result<String>
+    fun bearer(): String?
+}
+
 class AuthManager(
     private val api: AuthApi,
     private val store: IdentityStore,
     private val anonKey: String,
-) {
+) : SessionProvider {
     @Volatile
     private var cached: String? = null
 

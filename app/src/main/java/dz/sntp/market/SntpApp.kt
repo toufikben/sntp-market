@@ -4,6 +4,9 @@ import android.app.Application
 import dz.sntp.market.data.auth.AuthManager
 import dz.sntp.market.data.auth.PrefsIdentityStore
 import dz.sntp.market.data.auth.SupabaseAuthApi
+import dz.sntp.market.data.integrity.IntegrityGateway
+import dz.sntp.market.data.integrity.PlayIntegritySigner
+import dz.sntp.market.data.integrity.stubSigner
 import dz.sntp.market.data.local.Prefs
 import dz.sntp.market.data.remote.SupabaseClient
 import dz.sntp.market.data.repo.EntitlementRepository
@@ -27,6 +30,8 @@ class SntpApp : Application() {
         private set
     lateinit var auth: AuthManager
         private set
+    lateinit var integrity: IntegrityGateway
+        private set
 
     /** Outlives any screen: identity must be established even if the user never navigates. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -41,6 +46,14 @@ class SntpApp : Application() {
             store = PrefsIdentityStore(prefs),
             anonKey = BuildConfig.SUPABASE_ANON_KEY,
         )
+        val cloudProjectNumber = BuildConfig.PLAY_INTEGRITY_PROJECT_NUMBER.toLongOrNull() ?: 0L
+        integrity = IntegrityGateway(
+            if (BuildConfig.DEBUG || cloudProjectNumber == 0L) {
+                stubSigner()
+            } else {
+                PlayIntegritySigner(this, cloudProjectNumber)
+            },
+        )
         // Fire and forget: a failure here only means the session is created on
         // first vote instead of at launch. Blocking startup on the network would
         // delay the market card, which is the one thing the app exists to show.
@@ -54,7 +67,7 @@ class SntpApp : Application() {
             ),
             prefs = prefs,
         )
-        voteRepository = VoteRepository(this, marketRepository, prefs)
+        voteRepository = VoteRepository(this, marketRepository, prefs, auth, integrity)
         entitlements = EntitlementRepository(prefs, marketRepository)
     }
 

@@ -89,6 +89,23 @@ class SupabaseClient(
         body = """{"refresh_token":${jsonString(refreshToken)}}""",
     )
 
+    /** Posts to an Edge function. Functions live outside /rest/v1. */
+    fun postFunction(name: String, bodyJson: String, bearer: String? = null): Result<String> =
+        runCatching {
+            val req = Request.Builder()
+                .url("${baseUrl.trimEnd('/')}/functions/v1/$name")
+                .post(bodyJson.toRequestBody(json))
+                .header("apikey", anonKey)
+                .header("Authorization", "Bearer ${bearer ?: anonKey}")
+                .header("Content-Type", "application/json")
+                .build()
+            http.newCall(req).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) throw ApiException(resp.code, text)
+                text
+            }
+        }
+
     /** Calls the `link_device` RPC so the anonymous user owns this device label. */
     fun linkDevice(deviceId: String, bearer: String): Result<Unit> =
         post(

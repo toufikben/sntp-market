@@ -374,10 +374,28 @@ class MarketRepository(
 
     // --------------------------------------------------------------- reports
 
-    suspend fun postReport(payload: String): Result<String> = withContext(Dispatchers.IO) {
-        // reports is insert-only: no SELECT policy, so asking for the inserted row
-        // back is a read the caller may not perform.
-        client.post("reports", payload, prefer = "return=minimal")
+    suspend fun postReport(
+        payload: String,
+        bearer: String? = null,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (bearer == null) {
+            // Legacy direct path has no JWT and therefore no server-side identity.
+            // Only the gateway can supply that; refuse rather than let a vote reach
+            // reports with a device_id the client chose.
+            return@withContext Result.failure(
+                IllegalStateException("vote requires an authenticated session"),
+            )
+        }
+        client.postFunction("vote", payload, bearer)
+    }
+
+    /** Edge function call, with the caller's JWT forwarded. */
+    suspend fun postFunction(
+        name: String,
+        bodyJson: String,
+        bearer: String? = null,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        client.postFunction(name, bodyJson, bearer)
     }
 
     /** PostgREST RPC, used by the entitlement functions. */

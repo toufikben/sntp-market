@@ -35,6 +35,10 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"${secrets.getProperty("SUPABASE_URL", "")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${secrets.getProperty("SUPABASE_ANON_KEY", "")}\"")
         buildConfigField("String", "MARKET_SLUG", "\"${secrets.getProperty("MARKET_SLUG", "sntp-el-hamiz")}\"")
+        // Zero means "not configured": debug builds use the stub signer, and a
+        // release with no project number refuses to mint a real token instead of
+        // silently sending an uncredible one.
+        buildConfigField("String", "PLAY_INTEGRITY_PROJECT_NUMBER", "\"${secrets.getProperty("PLAY_INTEGRITY_PROJECT_NUMBER", "0")}\"")
     }
 
     signingConfigs {
