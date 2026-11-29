@@ -49,6 +49,7 @@ fun ShopsSection(
     isPro: Boolean,
     unlocked: Set<String>,
     onUnlock: (Shop) -> Unit,
+    onOpenShop: (Shop) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     // Folded on both sides. The directory is Arabic, and a trader types «شلبي»
@@ -112,6 +113,7 @@ fun ShopsSection(
                 isPro = isPro,
                 unlocked = unlocked.contains(shop.id),
                 onUnlock = { onUnlock(shop) },
+                onOpen = { onOpenShop(shop) },
             )
             HorizontalDivider(color = SntpColors.Divider.copy(alpha = 0.5f))
         }
@@ -119,11 +121,21 @@ fun ShopsSection(
 }
 
 @Composable
-private fun ShopRow(shop: Shop, isPro: Boolean, unlocked: Boolean, onUnlock: () -> Unit) {
+private fun ShopRow(
+    shop: Shop,
+    isPro: Boolean,
+    unlocked: Boolean,
+    onUnlock: () -> Unit,
+    onOpen: () -> Unit,
+) {
     val uri = LocalUriHandler.current
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clickable(onClick = onOpen),
+            ) {
                 Text(
                     text = shop.name,
                     style = MaterialTheme.typography.bodyLarge,

@@ -187,4 +187,7 @@
     <string name="yesterday">أمس</string>
     <string name="settings_delete_account">حذف حسابي وبياناتي</string>
     <string name="settings_delete_confirm">سيُحذف حسابك وكل توقعاتك وأصواتك. لا يمكن التراجع.</string>
+    <string name="shop_directions">الاتجاهات</string>
+    <string name="back">رجوع</string>
+    <string name="map_attribution">خريطة OpenStreetMap — الترخيص ODbL</string>
 </resources>

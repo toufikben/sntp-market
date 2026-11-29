@@ -154,4 +154,7 @@
     <string name="yesterday">Hier</string>
     <string name="settings_delete_account">Supprimer mon compte et mes données</string>
     <string name="settings_delete_confirm">Votre compte, vos votes et vos prévisions seront supprimés. Irréversible.</string>
+    <string name="shop_directions">Itinéraire</string>
+    <string name="back">Retour</string>
+    <string name="map_attribution">Carte OpenStreetMap — licence ODbL</string>
 </resources>

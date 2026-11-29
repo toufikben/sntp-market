@@ -323,6 +323,7 @@ private fun MainContent(
     val context = LocalContext.current
     // Which shop number the user is unlocking right now (null = no dialog).
     var adShop by remember { mutableStateOf<Shop?>(null) }
+    var detailShop by remember { mutableStateOf<Shop?>(null) }
 
     Box(Modifier.fillMaxSize().background(SntpColors.Sand)) {
         Column(
@@ -341,6 +342,7 @@ private fun MainContent(
                             isPro = ui.isPro,
                             unlocked = ui.unlockedShops,
                             onUnlock = { adShop = it },
+                            onOpenShop = { detailShop = it },
                         )
                         if (!ui.isPro) {
                             Spacer(Modifier.height(18.dp))
@@ -373,6 +375,12 @@ private fun MainContent(
                 }
             }
             BottomBar(selected = ui.tab, onSelect = vm::selectTab)
+
+            detailShop?.let { shop ->
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(SntpColors.Sand)) {
+                    ShopDetailScreen(shop = shop, onBack = { detailShop = null })
+                }
+            }
         }
 
         ui.toast?.let { msg ->
