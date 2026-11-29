@@ -165,6 +165,6 @@
     <string name="shop_submitted">En attente de validation</string>
     <string name="shop_invalid_name">Nom invalide</string>
     <string name="shop_bad_phone">Numéro invalide</string>
-    <string name="shop_integrity_failed">Vérification de l'application impossible</string>
+    <string name="shop_integrity_failed">Vérification de l\'application impossible</string>
     <string name="shop_submit_failed">Envoi impossible</string>
 </resources>
