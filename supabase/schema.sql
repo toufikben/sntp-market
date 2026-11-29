@@ -1057,8 +1057,10 @@ drop policy if exists read_products on public.products;
 create policy read_products on public.products        for select using (active);
 
 -- التصويت: إدخال فقط، بلا قراءة (حتى لا يستخرج أحدٌ سجلات الآخرين)
+-- الكتابة تتم حصراً عبر Edge Function يتحقق من auth.uid() وPlay Integrity
+-- ويكتب بصلاحية service role. أي `with check (true)` تسمح لمستخدم واحد بانتحال
+-- 3 أجهزة وفتح السوق وحده، لذلك لا توجد سياسة INSERT للعميل.
 drop policy if exists insert_reports on public.reports;
-create policy insert_reports on public.reports for insert with check (true);
 
 -- الاستحقاقات: لا تُقرأ كجدول. الدالة أدناه تُرجع صف الجهاز نفسه فقط،
 -- حتى لا يستطيع أحدٌ سرد اشتراكات كل الأجهزة بالـ anon key.
@@ -1195,3 +1197,97 @@ select cron.schedule('sntp-prune', '30 2 * * *', $$
     delete from public.reports
      where public.observed_at(client_time, server_time) < now() - interval '30 days';
 $$);
+
+
+-- =============================================================================
+--  الهوية والثقة — Phase 0
+-- =============================================================================
+-- Anonymous Auth makes every app install a distinct Supabase user. `device_id`
+-- is only a label on top of that identity; it must never be the authority for a
+-- vote. The previous `insert_reports ... with check (true)` let any caller forge
+-- three "devices" from one phone and open the market alone, so that policy was
+-- removed above: all writes go through Edge Functions using auth.uid() + Play
+-- Integrity with the service role.
+create table if not exists public.profiles (
+    user_id     uuid primary key references auth.users(id) on delete cascade,
+    device_id   text unique,
+    role        text not null default 'user'
+        check (role in ('user','owner','reviewer','admin')),
+    reputation  int not null default 100,
+    created_at  timestamptz not null default now(),
+    linked_at   timestamptz
+);
+
+create table if not exists public.integrity_grants (
+    nonce      text primary key,
+    user_id    uuid not null references auth.users(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    used_at    timestamptz
+);
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+    select exists (
+        select 1 from public.profiles p
+        where p.user_id = auth.uid() and p.role = 'admin'
+    );
+$$;
+
+create or replace function public.is_reviewer()
+returns boolean language sql stable security definer set search_path = public as $$
+    select exists (
+        select 1 from public.profiles p
+        where p.user_id = auth.uid() and p.role in ('reviewer','admin')
+    );
+$$;
+
+revoke all on function public.is_admin() from public;
+revoke all on function public.is_reviewer() from public;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_reviewer() to authenticated;
+
+alter table public.profiles enable row level security;
+alter table public.integrity_grants enable row level security;
+
+drop policy if exists read_own_profile on public.profiles;
+create policy read_own_profile on public.profiles
+    for select using (user_id = auth.uid() or public.is_reviewer());
+
+grant select on public.profiles to authenticated;
+
+-- جهاز واحد = هوية واحدة نشطة. عند إنشاء هوية مجهولة جديدة على نفس الجهاز
+-- (مسح بيانات التطبيق/إعادة تثبيت) يُنقل الرصيد القديم ثم يُفرَغ الارتباط القديم،
+-- وإلا فشل `link_device` بـunique violation وصار المستخدم الجديد غير قابل للتصويت.
+create or replace function public.link_device(p_device text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+    v_old uuid;
+    v_rep int;
+begin
+    if auth.uid() is null then
+        raise exception 'auth required';
+    end if;
+    select user_id, reputation into v_old, v_rep
+      from public.profiles where device_id = p_device and user_id <> auth.uid();
+    -- أدخل أولاً: صف المستخدم الجديد قد لا يكون موجوداً بعد، فتحديث سمعته قبل
+    -- الإدراج لا يفعل شيئاً وتبقى السمعة 100 رغم أن الجهاز كان موثوقاً (180).
+    insert into public.profiles (user_id, device_id, linked_at)
+    values (auth.uid(), p_device, now())
+    on conflict (user_id) do update
+        set device_id = excluded.device_id, linked_at = now();
+    if v_old is not null then
+        update public.profiles set device_id = null where user_id = v_old;
+        update public.profiles
+           set reputation = greatest(reputation, coalesce(v_rep, 100))
+         where user_id = auth.uid();
+    end if;
+end;
+$$;
+
+revoke all on function public.link_device(text) from public;
+grant execute on function public.link_device(text) to authenticated;
+
+-- منح الإدارة: بعد أول تشغيل للتطبيق، المالك يفتح auth.users في Dashboard ويجد
+-- الصف الأحدث (device_id = معرّف الجهاز في الإعدادات)، ثم:
+-- update public.profiles set role = 'admin' where user_id = '<that-uuid>';
+-- لا توجد شاشة إدارة في التطبيق ولا حساب بريد إلزامي.
