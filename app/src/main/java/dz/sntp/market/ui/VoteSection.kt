@@ -141,6 +141,7 @@ fun WeekSection(
         style = MaterialTheme.typography.labelSmall,
         color = SntpColors.TextSecondary,
     )
+    val today = MarketTime.today()
     if (dz.sntp.market.util.HijriCalendar.isRamadan(today)) {
         Spacer(Modifier.height(8.dp))
         Text(
@@ -151,7 +152,6 @@ fun WeekSection(
     }
     Spacer(Modifier.height(12.dp))
 
-    val today = MarketTime.today()
     val todayIso = MarketTime.isoDayNumber()
     week.forEach { day ->
         val isToday = day.day == todayIso

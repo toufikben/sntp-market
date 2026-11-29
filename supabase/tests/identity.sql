@@ -258,6 +258,7 @@ select pg_temp.expect(
 do $$
 declare v_visible int;
 begin
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-000000000001', true);
     set local role authenticated;
     select count(*) into v_visible from public.feedback;
     reset role;

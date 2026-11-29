@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
+import dz.sntp.market.ui.theme.SntpColors
 
 @Composable
 fun FeedbackDialog(
