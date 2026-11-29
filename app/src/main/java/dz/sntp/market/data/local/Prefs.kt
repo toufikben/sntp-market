@@ -73,6 +73,8 @@ class Prefs(private val context: Context) {
         /** Access token of the anonymous Supabase session, so identity survives a relaunch. */
         val AUTH_TOKEN = stringPreferencesKey("auth_token")
         val AUTH_REFRESH = stringPreferencesKey("auth_refresh")
+        /** Slug of the market shown now. Widget reads the same value. */
+        val SELECTED_MARKET = stringPreferencesKey("selected_market")
     }
 
     // ---------------------------------------------------------------- theme
@@ -206,38 +208,52 @@ class Prefs(private val context: Context) {
 
     // --------------------------------------------------------------- cache
 
-    suspend fun cachedState(): Pair<String?, Long> {
-        val d = context.dataStore.data.first()
-        return d[K.CACHED_STATE] to (d[K.CACHED_STATE_AT] ?: 0L)
+    suspend fun selectedMarket(): String? =
+        context.dataStore.data.map { it[K.SELECTED_MARKET] }.first()
+
+    suspend fun setSelectedMarket(slug: String) {
+        context.dataStore.edit { it[K.SELECTED_MARKET] = slug }
     }
 
-    suspend fun saveCachedState(json: String, at: Long) {
+    /**
+     * Scoped cache keys: one market must never read another's state, week,
+     * shops or history. The old unscoped methods below remain as wrappers for
+     * The old unscoped cache keys remain unused; all callers pass a slug.
+     */
+    private fun key(base: String, slug: String) = stringPreferencesKey("$base:$slug")
+    private fun longKey(base: String, slug: String) = longPreferencesKey("$base:$slug")
+
+    suspend fun cachedState(slug: String): Pair<String?, Long> {
+        val d = context.dataStore.data.first()
+        return d[key("cached_state_json", slug)] to (d[longKey("cached_state_at", slug)] ?: 0L)
+    }
+
+    suspend fun saveCachedState(json: String, at: Long, slug: String) {
         context.dataStore.edit {
-            it[K.CACHED_STATE] = json
-            it[K.CACHED_STATE_AT] = at
+            it[key("cached_state_json", slug)] = json
+            it[longKey("cached_state_at", slug)] = at
         }
     }
 
-    suspend fun cachedWeek(): String? =
-        context.dataStore.data.map { it[K.CACHED_WEEK] }.first()
+    suspend fun cachedWeek(slug: String): String? =
+        context.dataStore.data.map { it[key("cached_week_json", slug)] }.first()
 
-    suspend fun saveCachedWeek(json: String) {
-        context.dataStore.edit { it[K.CACHED_WEEK] = json }
+    suspend fun saveCachedWeek(json: String, slug: String) {
+        context.dataStore.edit { it[key("cached_week_json", slug)] = json }
     }
 
-    suspend fun cachedShops(): String? =
-        context.dataStore.data.map { it[K.CACHED_SHOPS] }.first()
+    suspend fun cachedShops(slug: String): String? =
+        context.dataStore.data.map { it[key("cached_shops_json", slug)] }.first()
 
-    suspend fun saveCachedShops(json: String) {
-        context.dataStore.edit { it[K.CACHED_SHOPS] = json }
+    suspend fun saveCachedShops(json: String, slug: String) {
+        context.dataStore.edit { it[key("cached_shops_json", slug)] = json }
     }
 
-    /** The last month grid the app managed to read, so the calendar survives a dead network. */
-    suspend fun cachedHistory(): String? =
-        context.dataStore.data.map { it[K.CACHED_HISTORY] }.first()
+    suspend fun cachedHistory(slug: String): String? =
+        context.dataStore.data.map { it[key("cached_history_json", slug)] }.first()
 
-    suspend fun saveCachedHistory(json: String) {
-        context.dataStore.edit { it[K.CACHED_HISTORY] = json }
+    suspend fun saveCachedHistory(json: String, slug: String) {
+        context.dataStore.edit { it[key("cached_history_json", slug)] = json }
     }
 
     // --------------------------------------------------------------- shops

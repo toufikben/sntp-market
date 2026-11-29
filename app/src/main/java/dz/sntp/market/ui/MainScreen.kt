@@ -27,6 +27,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults.menuAnchor
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -339,11 +344,51 @@ private fun MainContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(R.string.market_name),
-                    color = SntpColors.TextPrimary,
-                    fontWeight = FontWeight.Black,
-                )
+                if (ui.markets.size > 1) {
+                    var expanded by remember { mutableStateOf(false) }
+                    androidx.compose.material3.ExposedDropdownMenuBox(
+                        expanded = expanded,
+                        onExpandedChange = { expanded = it },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = ui.currentMarket?.name(
+                                if (context.resources.configuration.locales[0].language == "fr") "fr" else "ar"
+                            ) ?: stringResource(R.string.market_name),
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            label = { Text(stringResource(R.string.market_name)) },
+                        )
+                        androidx.compose.material3.ExposedDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                        ) {
+                            ui.markets.forEach { m ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (context.resources.configuration.locales[0].language == "fr") m.nameFr else m.nameAr
+                                        )
+                                    },
+                                    onClick = {
+                                        expanded = false
+                                        vm.selectMarket(m.slug)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        ui.currentMarket?.let {
+                            if (context.resources.configuration.locales[0].language == "fr") it.nameFr else it.nameAr
+                        } ?: stringResource(R.string.market_name),
+                        color = SntpColors.TextPrimary,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
                 TextButton(onClick = { vm.setShowSettings(true) }) {
                     Text(
                         "⚙ " + stringResource(R.string.open_settings),

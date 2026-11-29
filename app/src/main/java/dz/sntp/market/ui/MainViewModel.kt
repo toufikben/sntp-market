@@ -69,6 +69,8 @@ data class UiState(
     val activeSku: String? = null,
     val unlockedShops: Set<String> = emptySet(),
     val tab: Int = 0,
+    val markets: List<dz.sntp.market.data.model.MarketInfo> = emptyList(),
+    val currentMarket: dz.sntp.market.data.model.MarketInfo? = null,
     val confirmDeleteAccount: Boolean = false,
     val showAddShop: Boolean = false,
     val showSettings: Boolean = false,
@@ -161,6 +163,17 @@ class MainViewModel : ViewModel() {
         lastRefreshAt = System.currentTimeMillis()
         viewModelScope.launch {
             if (initial) _ui.update { it.copy(loading = true) }
+
+            // Pick up the market the user chose (widget and worker read the same key).
+            val selected = prefs.selectedMarket()
+            val markets = runCatching { repo.loadMarkets() }
+                .getOrDefault(listOf(repo.seedMarketInfo()))
+            val chosen = markets.firstOrNull { it.slug == selected }
+                ?: markets.firstOrNull { it.slug == repo.marketSlug }
+                ?: markets.firstOrNull()
+                ?: repo.seedMarketInfo()
+            repo.config.marketSlug = chosen.slug
+            _ui.update { it.copy(markets = markets, currentMarket = chosen) }
 
             // Six independent calls were run one after another. Each has an 18-second
             // call timeout, and inside the market the signal is barely alive, so the
@@ -401,14 +414,25 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    /** Persist the choice, then refetch everything for that market. */
+    fun selectMarket(slug: String) {
+        if (_ui.value.currentMarket?.slug == slug) return
+        viewModelScope.launch {
+            prefs.setSelectedMarket(slug)
+            refresh()
+            StatusWidgetProvider.updateAll(app)
+        }
+    }
+
     fun vote(status: String, opensAt: String?, closesAt: String?, reason: String?) {
         if (_ui.value.voting) return
+        val market = _ui.value.currentMarket ?: repo.seedMarketInfo()
         viewModelScope.launch {
             _ui.update { it.copy(voting = true) }
             // A throw here (a location SecurityException, an unexpected I/O fault)
             // used to leave voting = true for the rest of the session, which
             // disables both buttons with no way back short of restarting the app.
-            val outcome = runCatching { votes.vote(status, opensAt, closesAt, reason) }
+            val outcome = runCatching { votes.vote(status, opensAt, closesAt, reason, market) }
                 .getOrElse { VoteOutcome(false, false, VoteMessage.FAILED) }
             _ui.update {
                 it.copy(

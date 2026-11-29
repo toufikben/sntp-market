@@ -79,10 +79,16 @@ object Notifier {
      * caller does not spend the day's only slot on a notification the system
      * dropped (permission revoked, channel blocked).
      */
-    fun showMorning(context: Context, state: MarketState): Boolean {
+    fun showMorning(
+        context: Context,
+        state: MarketState,
+        marketName: String? = null,
+    ): Boolean {
         if (!canNotify(context)) return false
         ensureChannel(context)
-        return post(context, NOTIF_ID, titleOf(context, state), bodyOf(context, state), state)
+        val title = titleOf(context, state)
+        val labelled = if (marketName.isNullOrBlank()) title else "$marketName — $title"
+        return post(context, NOTIF_ID, labelled, bodyOf(context, state), state)
     }
 
     /**
@@ -97,7 +103,18 @@ object Notifier {
         if (!canNotify(context)) return false
         ensureChannel(context)
         val title = context.getString(R.string.notif_changed_title, titleOf(context, state))
-        return post(context, NOTIF_ID_CHANGE, title, bodyOf(context, state), state)
+        val slug = runCatching {
+            kotlinx.coroutines.runBlocking { (context.applicationContext as? dz.sntp.market.SntpApp)?.prefs?.selectedMarket() }
+        }.getOrNull()
+        val name = runCatching {
+            kotlinx.coroutines.runBlocking {
+                (context.applicationContext as? dz.sntp.market.SntpApp)?.marketRepository?.loadMarkets()
+            }
+        }.getOrNull()?.firstOrNull { it.slug == slug }?.let {
+            if (context.resources.configuration.locales[0].language == "fr") it.nameFr else it.nameAr
+        }
+        val labelled = if (name.isNullOrBlank()) title else "$name — $title"
+        return post(context, NOTIF_ID_CHANGE, labelled, bodyOf(context, state), state)
     }
 
     private fun titleOf(context: Context, state: MarketState): String = when (state.status) {

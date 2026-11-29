@@ -12,6 +12,7 @@ import dz.sntp.market.data.model.DaySchedule
 import dz.sntp.market.data.model.filterLiveAds
 import dz.sntp.market.data.model.Freshness
 import dz.sntp.market.data.model.MarketState
+import dz.sntp.market.data.model.MarketInfo
 import dz.sntp.market.data.model.MarketStateDto
 import dz.sntp.market.data.model.MarketStatus
 import dz.sntp.market.data.model.Shop
@@ -30,7 +31,7 @@ import java.time.LocalDate
 data class RepoConfig(
     val supabaseUrl: String,
     val anonKey: String,
-    val marketSlug: String,
+    var marketSlug: String,
 )
 
 /**
@@ -41,7 +42,7 @@ data class RepoConfig(
  */
 class MarketRepository(
     private val context: Context,
-    private val config: RepoConfig,
+    val config: RepoConfig,
     private val prefs: Prefs,
 ) {
     private val json = Json {
@@ -78,6 +79,29 @@ class MarketRepository(
      */
     val marketSlug: String get() = config.marketSlug
 
+    /** Active market directory. Offline builds still show the seeded market. */
+    suspend fun loadMarkets(): List<MarketInfo> = withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext listOf(seedMarketInfo(marketSlug))
+        val body = client.get(
+            "markets?select=slug,name_ar,name_fr,area_ar,area_fr,lat,lng,vote_radius_m,far_radius_m" +
+                "&active=eq.true&order=slug.asc"
+        ).getOrNull() ?: return@withContext listOf(seedMarketInfo(marketSlug))
+        runCatching { json.decodeFromString<List<MarketInfo>>(body) }
+            .getOrDefault(listOf(seedMarketInfo(marketSlug)))
+            .ifEmpty { listOf(seedMarketInfo(marketSlug)) }
+    }
+
+    /** Same seed coordinates the status card and vote radius use. */
+    fun seedMarketInfo(slug: String = marketSlug) = MarketInfo(
+        slug = slug,
+        nameAr = SntpSeed.MARKET_NAME_AR,
+        nameFr = SntpSeed.MARKET_NAME_FR,
+        lat = SntpSeed.LAT,
+        lng = SntpSeed.LNG,
+        voteRadiusM = SntpSeed.VOTE_RADIUS_M,
+        farRadiusM = SntpSeed.FAR_RADIUS_M,
+    )
+
     // ---------------------------------------------------------------- state
 
     suspend fun loadState(): MarketState = withContext(Dispatchers.IO) {
@@ -105,11 +129,12 @@ class MarketRepository(
             prefs.saveCachedState(
                 json.encodeToString(MarketStateDto.serializer(), remote),
                 now,
+                marketSlug,
             )
             return@withContext domain
         }
 
-        val (cachedJson, cachedAt) = prefs.cachedState()
+        val (cachedJson, cachedAt) = prefs.cachedState(marketSlug)
 
         if (cachedJson != null) {
             val dto = runCatching {
@@ -178,8 +203,8 @@ class MarketRepository(
      * Returns null when nothing has ever been cached, which is different from
      * "cached and unknown".
      */
-    suspend fun cachedStateOnly(): MarketState? = withContext(Dispatchers.IO) {
-        val (cachedJson, cachedAt) = prefs.cachedState()
+    suspend fun cachedStateOnly(slug: String = marketSlug): MarketState? = withContext(Dispatchers.IO) {
+        val (cachedJson, cachedAt) = prefs.cachedState(slug)
         val dto = cachedJson?.let {
             runCatching { json.decodeFromString(MarketStateDto.serializer(), it) }.getOrNull()
         } ?: return@withContext null
@@ -189,7 +214,14 @@ class MarketRepository(
             ?.let { now - it }
             ?: (now - cachedAt)
         val freshness = if (evidenceAge <= freshWindowMs) Freshness.CACHED else Freshness.STALE
-        withUsualHours(dto.toDomain(freshness), cachedWeekOrSeed())
+        val week = prefs.cachedWeek(slug)?.let {
+            runCatching {
+                json.decodeFromString(
+                    kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), it
+                )
+            }.getOrNull()?.takeIf { it.isNotEmpty() }
+        } ?: SntpSeed.week
+        withUsualHours(dto.toDomain(freshness), week)
     }
 
     /**
@@ -211,7 +243,7 @@ class MarketRepository(
     }
 
     private suspend fun cachedWeekOrSeed(): List<DaySchedule> {
-        val cached = prefs.cachedWeek() ?: return SntpSeed.week
+        val cached = prefs.cachedWeek(marketSlug) ?: return SntpSeed.week
         return runCatching {
             json.decodeFromString(
                 kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), cached
@@ -269,12 +301,12 @@ class MarketRepository(
             if (!parsed.isNullOrEmpty()) {
                 prefs.saveCachedWeek(json.encodeToString(
                     kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), parsed
-                ))
+                ), marketSlug)
                 return@withContext parsed
             }
         }
 
-        val cached = prefs.cachedWeek()
+        val cached = prefs.cachedWeek(marketSlug)
         if (cached != null) {
             runCatching {
                 json.decodeFromString(
@@ -301,12 +333,12 @@ class MarketRepository(
             if (!parsed.isNullOrEmpty()) {
                 prefs.saveCachedShops(json.encodeToString(
                     kotlinx.serialization.builtins.ListSerializer(ShopDto.serializer()), parsed
-                ))
+                ), marketSlug)
                 return@withContext parsed.map { it.toDomain() }
             }
         }
 
-        val cached = prefs.cachedShops()
+        val cached = prefs.cachedShops(marketSlug)
         if (cached != null) {
             runCatching {
                 json.decodeFromString(
@@ -358,11 +390,11 @@ class MarketRepository(
             prefs.saveCachedHistory(json.encodeToString(
                 kotlinx.serialization.builtins.ListSerializer(HistoryRow.serializer()),
                 parsed.map { HistoryRow(it.key, it.value) },
-            ))
+            ), marketSlug)
             return@withContext parsed to false
         }
 
-        val cached = prefs.cachedHistory()?.let {
+        val cached = prefs.cachedHistory(marketSlug)?.let {
             runCatching {
                 json.decodeFromString(
                     kotlinx.serialization.builtins.ListSerializer(HistoryRow.serializer()), it

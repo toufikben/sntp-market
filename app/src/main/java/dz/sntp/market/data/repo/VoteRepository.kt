@@ -17,7 +17,7 @@ import dz.sntp.market.data.model.ReportDto
 import dz.sntp.market.data.model.VoteMessage
 import dz.sntp.market.data.model.VoteOutcome
 import dz.sntp.market.data.remote.ApiException
-import dz.sntp.market.data.seed.SntpSeed
+import dz.sntp.market.data.model.MarketInfo
 import dz.sntp.market.util.Geo
 import dz.sntp.market.util.MarketTime
 import kotlinx.coroutines.Dispatchers
@@ -83,28 +83,19 @@ class VoteRepository(
         return@withContext timeout
     }
 
-    fun proximityTo(location: Location?): Proximity {
-        val loc = location ?: return Proximity.UNKNOWN
-        // Distance plus the fix's own uncertainty, which is the same figure the
-        // server weights the vote with. Without it the two disagreed: a cell-tower
-        // fix 200 m away but accurate to 3 km passed the client's check, was
-        // posted, and the server then gave it weight 0 and dropped it as
-        // uncounted — the trader was told his vote was accepted and nothing was
-        // ever recorded. Refusing here says the same thing the server would.
-        val d = Geo.distanceMeters(loc.latitude, loc.longitude, SntpSeed.LAT, SntpSeed.LNG) +
-            loc.accuracy.toDouble()
-        return when {
-            d <= SntpSeed.VOTE_RADIUS_M -> Proximity.INSIDE
-            d <= SntpSeed.FAR_RADIUS_M -> Proximity.NEAR
-            else -> Proximity.FAR
-        }
-    }
+    fun proximityTo(location: Location?, market: MarketInfo): Proximity = proximityTo(
+        location?.latitude,
+        location?.longitude,
+        location?.accuracy ?: 0f,
+        market,
+    )
 
     suspend fun vote(
         status: String,
         opensAt: String? = null,
         closesAt: String? = null,
         reason: String? = null,
+        market: MarketInfo = marketRepository.seedMarketInfo(),
     ): VoteOutcome = withContext(Dispatchers.IO) {
         val nowMs = System.currentTimeMillis()
         val sinceLast = nowMs - prefs.lastVoteAt()
@@ -141,7 +132,7 @@ class VoteRepository(
         }
 
         val loc = currentLocation()
-        val proximity = proximityTo(loc)
+        val proximity = proximityTo(loc, market)
         if (proximity == Proximity.FAR) {
             return@withContext VoteOutcome(false, false, VoteMessage.TOO_FAR)
         }

@@ -48,8 +48,10 @@ class StatusWidgetProvider : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                val app = context.applicationContext as SntpApp
+                val slug = runCatching { app.prefs.selectedMarket() }.getOrNull()
                 val state = runCatching {
-                    (context.applicationContext as SntpApp).marketRepository.cachedStateOnly()
+                    app.marketRepository.cachedStateOnly(slug ?: app.marketRepository.marketSlug)
                 }.getOrNull()
                 val views = build(context, state)
                 appWidgetIds.forEach { id ->
@@ -87,7 +89,10 @@ class StatusWidgetProvider : AppWidgetProvider() {
 
             val app = context.applicationContext as? SntpApp ?: return
             withContext(Dispatchers.IO) {
-                val state = runCatching { app.marketRepository.cachedStateOnly() }.getOrNull()
+                val slug = runCatching { app.prefs.selectedMarket() }.getOrNull()
+                val state = runCatching {
+                    app.marketRepository.cachedStateOnly(slug ?: app.marketRepository.marketSlug)
+                }.getOrNull()
                 val views = build(context, state)
                 ids.forEach { id ->
                     runCatching { mgr.updateAppWidget(id, views) }

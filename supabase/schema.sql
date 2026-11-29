@@ -42,6 +42,24 @@ values (
 )
 on conflict (id) do nothing;
 
+-- Bab Ezzouar / Chinoua: one market, mostly Chinese shoes. Coordinates come
+-- from three published shops in the same block; exact market hours need a
+-- field visit and are deliberately left null in market_schedule below.
+insert into public.markets (id, slug, name_ar, name_fr, area_ar, area_fr, lat, lng, vote_radius_m, far_radius_m)
+values (
+    'bab-ezzouar-chinese-shoes',
+    'bab-ezzouar-chinese-shoes',
+    'سوق الأحذية بالجملة باب الزوار (الشينوة)',
+    'Marché de chaussures en gros de Bab Ezzouar (Chinoua)',
+    'باب الزوار — حي Boukashi',
+    'Bab Ezzouar — quartier Boukashi',
+    36.7244,
+    3.1751,
+    900,
+    4000
+)
+on conflict (id) do nothing;
+
 -- -----------------------------------------------------------------------------
 -- 2. الجدول الأسبوعي المعتاد
 -- -----------------------------------------------------------------------------
@@ -63,6 +81,18 @@ insert into public.market_schedule (market_slug, day, open, close, note_ar, note
     ('sntp-el-hamiz', 5, null,  null,  'إغلاق شبه كامل', 'Fermeture quasi totale'),
     ('sntp-el-hamiz', 6, '06:00', '13:00', null, null),
     ('sntp-el-hamiz', 7, '06:00', '13:00', null, null)
+on conflict (market_slug, day) do nothing;
+
+-- No published timetable for Bab Ezzouar/Chinoua. Null hours mean "unknown",
+-- never a guess: the shops found in the block are not the market's opening times.
+insert into public.market_schedule (market_slug, day, open, close, note_ar, note_fr) values
+    ('bab-ezzouar-chinese-shoes', 1, null, null, 'لا أوقات موثقة بعد', 'Horaires non documentés'),
+    ('bab-ezzouar-chinese-shoes', 2, null, null, 'لا أوقات موثقة بعد', 'Horaires non documentés'),
+    ('bab-ezzouar-chinese-shoes', 3, null, null, 'لا أوقات موثقة بعد', 'Horaires non documentés'),
+    ('bab-ezzouar-chinese-shoes', 4, null, null, 'لا أوقات موثقة بعد', 'Horaires non documentés'),
+    ('bab-ezzouar-chinese-shoes', 5, null, null, 'لا أوقات موثقة بعد', 'Horaires non documentés'),
+    ('bab-ezzouar-chinese-shoes', 6, null, null, 'لا أوقات موثقة بعد', 'Horaires non documentés'),
+    ('bab-ezzouar-chinese-shoes', 7, null, null, 'لا أوقات موثقة بعد', 'Horaires non documentés')
 on conflict (market_slug, day) do nothing;
 
 -- -----------------------------------------------------------------------------

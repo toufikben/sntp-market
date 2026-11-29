@@ -33,7 +33,15 @@ class MorningWorker(
         val (lastDay, _) = prefs.lastNotified()
         if (lastDay == today) return Result.success()   // already told them today
 
+        // The worker must read the market the user is following, not the build
+        // default: reading SNTP and notifying while the screen shows Chinoua is
+        // a claim about the wrong market.
+        val slug = prefs.selectedMarket()
+        if (!slug.isNullOrBlank()) app.marketRepository.config.marketSlug = slug
         val state = app.marketRepository.loadState()
+        val marketName = app.marketRepository.loadMarkets()
+            .firstOrNull { it.slug == app.marketRepository.marketSlug }
+            ?.let { if (applicationContext.resources.configuration.locales[0].language == "fr") it.nameFr else it.nameAr }
 
         // Since the status no longer gates the notification, it is only kept for
         // the record; the day is the thing that makes it once-a-day.
@@ -42,7 +50,7 @@ class MorningWorker(
         // market that stayed open two days running produced no notification at
         // all: the trader went to sleep knowing yesterday, woke up knowing
         // nothing, and the app's only job did not happen.
-        val shown = Notifier.showMorning(applicationContext, state)
+        val shown = Notifier.showMorning(applicationContext, state, marketName)
         // Only a notification that really appeared spends the day. Marking it
         // after a silent drop would leave the user with nothing until tomorrow
         // even though they granted the permission in the meantime.
