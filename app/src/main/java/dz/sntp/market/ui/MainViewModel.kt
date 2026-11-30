@@ -91,6 +91,8 @@ data class UiState(
     val shopLng: Double? = null,
     val versionName: String = BuildConfig.VERSION_NAME,
     val onboarded: Boolean = true,
+    /** False until local preferences have been read; avoids a one-frame flash of the main UI. */
+    val booted: Boolean = false,
 )
 
 class MainViewModel : ViewModel() {
@@ -105,11 +107,26 @@ class MainViewModel : ViewModel() {
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     init {
-        billing.onPurchased = { sku, token ->
+        billing.onPurchased = { sku, token, onVerified ->
             viewModelScope.launch {
                 val e = app.entitlements.grantFromPlay(sku, token)
-                _ui.update {
-                    it.copy(tier = e.tier, isPro = e.isPro, showUpgrade = false, activeSku = sku)
+                val verified = e.tier != Tier.FREE && e.source == "play"
+                onVerified(verified)
+                _ui.update { state ->
+                    if (!verified) {
+                        // Server verification or the entitlement write failed. Keep
+                        // the sheet open so the user can retry; closing it while
+                        // marking the SKU active locked them out of buying again.
+                        state.copy(buyError = true)
+                    } else {
+                        state.copy(
+                            tier = e.tier,
+                            isPro = e.isPro,
+                            showUpgrade = false,
+                            activeSku = sku,
+                            buyError = false,
+                        )
+                    }
                 }
             }
         }
@@ -146,6 +163,7 @@ class MainViewModel : ViewModel() {
                     activeSku = liveSku,
                     unlockedShops = prefs.unlockedShops(),
                     onboarded = prefs.onboarded(),
+                    booted = true,
                 )
             }
             // The server may know better (promo grant made on another install).

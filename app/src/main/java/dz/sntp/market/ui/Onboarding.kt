@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,7 +57,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(SntpColors.Sand)
-            .padding(horizontal = 28.dp, vertical = 36.dp),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 28.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         TextButton(
@@ -64,7 +72,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -91,7 +100,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = "Page ${page + 1}/${PAGES.size}" },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -120,6 +131,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 ) {
                     Text(stringResource(R.string.back), color = SntpColors.TextSecondary)
                 }
+            } else {
+                Spacer(Modifier.weight(1f))
             }
             TextButton(
                 onClick = {

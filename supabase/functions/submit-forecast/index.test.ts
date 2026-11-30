@@ -50,8 +50,15 @@ function req(body: Row, token = "jwt") {
 }
 
 function isoDay(offset: number): string {
-  const now = new Date();
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  // Match the server: the app sends Africa/Algiers dates, not UTC dates.
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Algiers",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const d = new Date(`${part("year")}-${part("month")}-${part("day")}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + offset);
   return d.toISOString().slice(0, 10);
 }

@@ -2,6 +2,7 @@ package dz.sntp.market.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -22,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +52,13 @@ const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=dz.snt
 fun StoreLinkCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2000)
+            copied = false
+        }
+    }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -85,7 +95,10 @@ fun StoreLinkCard(modifier: Modifier = Modifier) {
                     onClick = {
                         copyToClipboard(context, PLAY_STORE_URL)
                         copied = true
-                        Toast.makeText(context, R.string.store_link_copied, Toast.LENGTH_SHORT).show()
+                        // API 33+ already shows its own clipboard confirmation.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                            Toast.makeText(context, R.string.store_link_copied, Toast.LENGTH_SHORT).show()
+                        }
                     },
                     modifier = Modifier.weight(1f),
                 ) {
@@ -99,6 +112,13 @@ fun StoreLinkCard(modifier: Modifier = Modifier) {
                     onClick = {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL)))
+                        }.onFailure {
+                            // A device with no Play Store and no browser used to
+                            // give no feedback at all. Copying the URL is useful
+                            // even when the link cannot be opened here.
+                            copyToClipboard(context, PLAY_STORE_URL)
+                            copied = true
+                            Toast.makeText(context, R.string.store_link_copied, Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.weight(1f),

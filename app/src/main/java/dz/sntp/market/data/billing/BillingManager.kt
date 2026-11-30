@@ -61,7 +61,10 @@ class BillingManager(private val context: Context) {
      * period, a new expiry) from a replay of a purchase we already have (the same
      * period again, which must not extend anything).
      */
-    var onPurchased: ((String, String) -> Unit)? = null
+    /** The callback must report whether the server verified the purchase. Play
+     * acknowledgement is deliberately delayed until then: acknowledging first
+     * removes the three-day refund safety net for a purchase we never granted. */
+    var onPurchased: ((String, String, (Boolean) -> Unit) -> Unit)? = null
 
     private val listener = PurchasesUpdatedListener { result, purchases ->
         if (result.responseCode == BillingClient.BillingResponseCode.OK) {
@@ -195,14 +198,14 @@ class BillingManager(private val context: Context) {
     private fun handle(purchase: Purchase) {
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
 
-        if (!purchase.isAcknowledged) {
-            val ack = AcknowledgePurchaseParams.newBuilder()
-                .setPurchaseToken(purchase.purchaseToken)
-                .build()
-            client?.acknowledgePurchase(ack) { /* ignored: Play retries the callback */ }
-        }
-        purchase.products.firstOrNull()?.let { sku ->
-            onPurchased?.invoke(sku, purchase.purchaseToken)
+        val sku = purchase.products.firstOrNull() ?: return
+        onPurchased?.invoke(sku, purchase.purchaseToken) { verified ->
+            if (verified && !purchase.isAcknowledged) {
+                val ack = AcknowledgePurchaseParams.newBuilder()
+                    .setPurchaseToken(purchase.purchaseToken)
+                    .build()
+                client?.acknowledgePurchase(ack) { /* Play retries if it fails */ }
+            }
         }
     }
 

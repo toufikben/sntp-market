@@ -1,4 +1,5 @@
 import { verifyPurchase, type PurchaseState } from "../_shared/billing.ts";
+import { grantPlayPurchase } from "../_shared/entitlements.ts";
 
 export interface Deps {
   db: any;
@@ -28,7 +29,12 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const sku = typeof body.sku === "string" ? body.sku : "";
   if (!token || !sku) return json(400, { message: "missing token or sku" });
 
-  const cleanToken = token.replace(/[^A-Za-z0-9\-_]/g, "");
+  // Play purchase tokens are URL-safe base64 and may contain `.` and `~`.
+  // Stripping those characters produced a 404 at Google for a valid token.
+  const cleanToken = token.trim();
+  if (!/^[A-Za-z0-9._~-]{10,4096}$/.test(cleanToken)) {
+    return json(400, { message: "bad token" });
+  }
   const cleanSku = sku.replace(/[^A-Za-z0-9._-]/g, "");
   const verdict = await deps.verify(
     Deno.env.get("ANDROID_PACKAGE_NAME") ?? "dz.sntp.market",
@@ -43,24 +49,52 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     .select("device_id").eq("user_id", user.id).single();
   if (!profile?.device_id) return json(403, { message: "device not linked" });
 
-  await deps.db.from("purchases").upsert({
+  // A token belongs to the device that first verified it. Letting a second
+  // account overwrite device_id would let a leaked token claim someone else's
+  // purchase.
+  const { data: existing } = await deps.db.from("purchases")
+    .select("device_id").eq("purchase_token", cleanToken).maybeSingle();
+  if (existing?.device_id && existing.device_id !== profile.device_id) {
+    await deps.db.from("billing_events").insert({
+      purchase_token: cleanToken,
+      type: "verify_conflict",
+      payload: { sku: cleanSku },
+    });
+    return json(409, { message: "token belongs to another device" });
+  }
+
+  const { error: purchaseError } = await deps.db.from("purchases").upsert({
     purchase_token: cleanToken,
     device_id: profile.device_id,
     sku: cleanSku,
-    state: verdict.state.toUpperCase(),
+    state: "ACTIVE",
     expires_at: verdict.expiresAtMs
       ? new Date(verdict.expiresAtMs).toISOString()
       : null,
     updated_at: new Date().toISOString(),
   }, { onConflict: "purchase_token" });
+  if (purchaseError) return json(500, { message: "purchase write failed" });
 
-  await deps.db.from("billing_events").insert({
+  const grant = await grantPlayPurchase(
+    deps.db,
+    profile.device_id,
+    cleanSku,
+    verdict.expiresAtMs,
+  );
+  if (!grant.granted) return json(500, { message: grant.reason ?? "grant failed" });
+
+  const { error: eventError } = await deps.db.from("billing_events").insert({
     purchase_token: cleanToken,
     type: "verify",
-    payload: { sku: cleanSku, state: verdict.state },
+    payload: { sku: cleanSku, state: verdict.state, tier: grant.tier },
   });
+  if (eventError) return json(500, { message: "billing event write failed" });
 
-  return json(200, { granted: true, expires_at: verdict.expiresAtMs });
+  return json(200, {
+    granted: true,
+    tier: grant.tier,
+    expires_at: verdict.expiresAtMs,
+  });
 }
 
 if (import.meta.main) {

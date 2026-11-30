@@ -523,8 +523,12 @@ class MarketRepository(
     }
 
     /** PostgREST RPC, used by the entitlement functions. */
-    suspend fun rpc(name: String, bodyJson: String): Result<String> = withContext(Dispatchers.IO) {
-        client.post("rpc/$name", bodyJson)
+    suspend fun rpc(
+        name: String,
+        bodyJson: String,
+        bearer: String? = null,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        client.post("rpc/$name", bodyJson, bearer)
     }
 
     // -------------------------------------------------------------- sponsors

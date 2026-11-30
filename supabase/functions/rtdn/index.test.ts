@@ -5,21 +5,75 @@ import type { PurchaseState } from "../_shared/billing.ts";
 function db() {
   const events: Record<string, unknown>[] = [];
   const purchases: Record<string, unknown>[] = [];
+  const entitlements: Record<string, unknown>[] = [];
+  const products = [{ sku: "pro_monthly", tier: "pro", active: true }];
+
+  const purchaseQuery = () => ({
+    eq: (_col: string, token: string) => ({
+      maybeSingle: () => Promise.resolve({
+        data: purchases.find((p) => p.purchase_token === token) ?? null,
+        error: null,
+      }),
+      // Used by revokePlayPurchase to check for other live purchases.
+      neq: (_col: string, otherToken: string) => ({
+        then: (resolve: (v: unknown) => unknown) =>
+          Promise.resolve({ data: purchases.filter((p) => p.purchase_token !== otherToken) }).then(resolve),
+      }),
+    }),
+    upsert: (r: Record<string, unknown>) => {
+      const i = purchases.findIndex((p) => p.purchase_token === r.purchase_token);
+      if (i >= 0) purchases[i] = { ...purchases[i], ...r };
+      else purchases.push(r);
+      return Promise.resolve({ error: null });
+    },
+  });
+
   return {
     events,
     purchases,
+    entitlements,
     from(table: string) {
       if (table === "billing_events") {
         return { insert: (r: Record<string, unknown>) => { events.push(r); return Promise.resolve({ error: null }); } };
       }
-      if (table === "purchases") {
+      if (table === "purchases") return purchaseQuery();
+      if (table === "products") {
         return {
           select: () => ({
-            eq: () => ({
-              single: () => Promise.resolve({ data: { device_id: "existing-device" }, error: null }),
+            eq: (_c: string, sku: string) => ({
+              eq: (_c2: string, active: boolean) => ({
+                maybeSingle: () => Promise.resolve({
+                  data: products.find((p) => p.sku === sku && p.active === active) ?? null,
+                  error: null,
+                }),
+              }),
             }),
           }),
-          upsert: (r: Record<string, unknown>) => { purchases.push(r); return Promise.resolve({ error: null }); },
+        };
+      }
+      if (table === "entitlements") {
+        return {
+          select: () => ({
+            eq: (_c: string, device: string) => ({
+              maybeSingle: () => Promise.resolve({
+                data: entitlements.find((e) => e.device_id === device) ?? null,
+                error: null,
+              }),
+            }),
+          }),
+          upsert: (r: Record<string, unknown>) => {
+            entitlements.push(r);
+            return Promise.resolve({ error: null });
+          },
+          update: (r: Record<string, unknown>) => ({
+            eq: (_c: string, device: string) => ({
+              eq: (_c2: string, source: string) => {
+                const row = entitlements.find((e) => e.device_id === device && e.source === source);
+                if (row) Object.assign(row, r);
+                return Promise.resolve({ error: null });
+              },
+            }),
+          }),
         };
       }
       throw new Error(`unexpected table ${table}`);
@@ -33,22 +87,37 @@ const deps = (d: ReturnType<typeof db>, state: PurchaseState) => ({
   verify: () => Promise.resolve(state),
 });
 
-Deno.test("ONE_TIME_PRODUCT grants after Google confirms it is active", async () => {
+Deno.test("an active purchase grants a Play entitlement", async () => {
   const d = db();
+  d.purchases.push({
+    purchase_token: "tok123",
+    device_id: "existing-device",
+    state: "ACTIVE",
+    sku: "pro_monthly",
+  });
   const result = await handleNotification({
-    oneTimeProductNotification: { notificationType: 1, purchaseToken: "tok123", productId: "pro_lifetime" },
+    oneTimeProductNotification: { notificationType: 1, purchaseToken: "tok123", productId: "pro_monthly" },
   }, deps(d, { active: true, expiresAtMs: null, state: "product" }));
   assertEquals(result.granted, true);
-  assertEquals(d.purchases[0]!.device_id, "existing-device");
+  assertEquals(d.entitlements.length, 1);
+  assertEquals(d.entitlements[0]!.tier, "pro");
+  assertEquals(d.entitlements[0]!.source, "play");
 });
 
-Deno.test("a refunded / inactive purchase is not granted", async () => {
+Deno.test("a refunded / inactive purchase revokes the Play entitlement", async () => {
   const d = db();
+  d.purchases.push({
+    purchase_token: "tok1",
+    device_id: "existing-device",
+    state: "ACTIVE",
+    sku: "pro_monthly",
+  });
+  d.entitlements.push({ device_id: "existing-device", tier: "pro", source: "play" });
   const result = await handleNotification({
     subscriptionNotification: { notificationType: 13, purchaseToken: "tok1", productId: "pro_monthly" },
   }, deps(d, { active: false, expiresAtMs: null, state: "subscription" }));
   assertEquals(result.granted, false);
-  assertEquals(d.purchases.length, 0);
+  assertEquals(d.entitlements[0]!.tier, "free");
 });
 
 Deno.test("a notification with no token never grants anything", async () => {

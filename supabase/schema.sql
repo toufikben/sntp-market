@@ -1463,12 +1463,14 @@ language sql
 security definer
 set search_path = public
 as $$
-    -- A device has one row (device_id is the primary key), so the ordering here
-    -- is defensive only. The real protection against a promo overwriting a paid
-    -- subscription lives in claim_promo.
+    -- The argument is ignored on purpose. It used to let any holder of the anon
+    -- key enumerate another device's subscription. The device is taken from the
+    -- authenticated profile, the same identity the vote path relies on.
     select e.tier, e.source, e.expires_at
     from public.entitlements e
-    where e.device_id = p_device_id
+    where e.device_id = (
+              select pr.device_id from public.profiles pr where pr.user_id = auth.uid()
+          )
       and (e.expires_at is null or e.expires_at > now())
     order by
         case e.source when 'play' then 0 when 'admin' then 1 else 2 end,
@@ -1489,11 +1491,25 @@ declare
     v_granted int;
     v_source  text;
     v_expires timestamptz;
+    v_device  text;
 begin
+    -- The client still sends its device label for compatibility, but the seat
+    -- belongs to the signed-in anonymous identity, never to a string the caller
+    -- invented. Without this, one person could mint hundreds of device ids and
+    -- drain all 500 lifetime seats.
+    if auth.uid() is null then
+        raise exception 'auth required' using errcode = '42501';
+    end if;
+    select pr.device_id into v_device
+      from public.profiles pr where pr.user_id = auth.uid();
+    if v_device is null or v_device <> p_device_id then
+        raise exception 'device does not belong to this identity' using errcode = '42501';
+    end if;
+
     perform pg_advisory_xact_lock(500500);
 
     select e.source, e.expires_at into v_source, v_expires
-      from public.entitlements e where e.device_id = p_device_id;
+      from public.entitlements e where e.device_id = v_device;
 
     -- A device that already pays through Play keeps paying. Overwriting it with a
     -- lifetime promo would silently end the subscription relationship: no
@@ -1503,7 +1519,7 @@ begin
         return query
             select e.tier, e.source, e.expires_at
             from public.entitlements e
-            where e.device_id = p_device_id
+            where e.device_id = v_device
             limit 1;
         return;
     end if;
@@ -1512,11 +1528,11 @@ begin
 
     if v_granted < 500 then
         insert into public.promo_grants (device_id, tier, reason)
-        values (p_device_id, 'pro', 'first-500')
+        values (v_device, 'pro', 'first-500')
         on conflict (device_id) do nothing;
 
         insert into public.entitlements (device_id, tier, source, expires_at)
-        values (p_device_id, 'pro', 'promo', null)
+        values (v_device, 'pro', 'promo', null)
         on conflict (device_id) do update set
             tier = excluded.tier,
             source = excluded.source,
@@ -1529,7 +1545,7 @@ begin
     return query
         select e.tier, e.source, e.expires_at
         from public.entitlements e
-        where e.device_id = p_device_id
+        where e.device_id = v_device
           and (e.expires_at is null or e.expires_at > now())
         limit 1;
 end;
@@ -1537,8 +1553,8 @@ $$;
 
 revoke all on function public.my_entitlement(text) from public;
 revoke all on function public.claim_promo(text) from public;
-grant execute on function public.my_entitlement(text) to anon, authenticated;
-grant execute on function public.claim_promo(text) to anon, authenticated;
+grant execute on function public.my_entitlement(text) to authenticated;
+grant execute on function public.claim_promo(text) to authenticated;
 
 -- The score the settings screen shows. It is computed server-side from votes that
 -- matched the consensus, so the client must read it rather than keep its own
@@ -1653,12 +1669,11 @@ create or replace function public.link_device(p_device text)
 returns void language plpgsql security definer set search_path = public as $$
 declare
     v_old uuid;
-    v_rep int;
 begin
     if auth.uid() is null then
         raise exception 'auth required';
     end if;
-    select user_id, reputation into v_old, v_rep
+    select user_id into v_old
       from public.profiles where device_id = p_device and user_id <> auth.uid();
     -- Free the old identity's link BEFORE inserting: device_id is unique, so
     -- inserting first raises a unique violation and the new identity can never
@@ -1666,17 +1681,13 @@ begin
     if v_old is not null then
         update public.profiles set device_id = null where user_id = v_old;
     end if;
-    -- The new user's row may not exist yet, so carry the old reputation over
-    -- after the upsert, not before it.
+    -- The new identity starts at the default reputation. Copying the old score
+    -- across identities let an attacker move a trusted label to a fresh account,
+    -- and made a stolen device label worth more than the vote itself.
     insert into public.profiles (user_id, device_id, linked_at)
     values (auth.uid(), p_device, now())
     on conflict (user_id) do update
         set device_id = excluded.device_id, linked_at = now();
-    if v_old is not null then
-        update public.profiles
-           set reputation = greatest(reputation, coalesce(v_rep, 100))
-         where user_id = auth.uid();
-    end if;
 end;
 $$;
 

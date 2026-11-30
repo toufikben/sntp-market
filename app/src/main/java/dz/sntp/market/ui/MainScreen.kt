@@ -239,7 +239,10 @@ fun MainScreen(vm: MainViewModel = rememberMainViewModel()) {
     // after first composition, so a Unit-keyed effect ran once with the default
     // true and re-scheduled the worker for a user who had switched notifications
     // off. The switch then came up off while the daily job ran anyway.
-    LaunchedEffect(ui.notifyEnabled) {
+    LaunchedEffect(ui.notifyEnabled, ui.onboarded, ui.booted) {
+        // The intro is shown before the first network load. Asking for POST_NOTIFICATIONS
+        // here used to put the system dialog on top of the intro on first launch.
+        if (!ui.booted || !ui.onboarded) return@LaunchedEffect
         Notifier.ensureChannel(context)
         if (!ui.notifyEnabled) {
             Scheduler.cancel(context)
@@ -309,10 +312,14 @@ fun MainScreen(vm: MainViewModel = rememberMainViewModel()) {
     }
 
     SntpTheme(darkTheme = dark) {
-        if (ui.loading) {
+        if (!ui.booted) {
             LoadingScreen()
         } else if (!ui.onboarded) {
+            // Intro needs no network: show it as soon as local prefs are read,
+            // instead of making a first-time user wait for six server calls.
             OnboardingScreen(onDone = vm::markOnboarded)
+        } else if (ui.loading) {
+            LoadingScreen()
         } else {
             MainContent(ui = ui, vm = vm, onVote = ::voteWithPermission, onNotifyToggle = ::setNotificationsWithPermission)
         }

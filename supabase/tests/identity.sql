@@ -78,8 +78,9 @@ exception when others then
     if sqlerrm not like 'auth required%' then raise; end if;
 end $$;
 
--- Reinstall on the same device: the new anonymous identity inherits the old
--- reputation and the old row loses its device_id, so unique(device_id) is free.
+-- Reinstall on the same device: the old row loses its device_id so
+-- unique(device_id) is free. The new identity does NOT inherit reputation —
+-- carrying it over let one person move a trusted label to a fresh account.
 set app.test_uid = '11111111-1111-4111-8111-111111111111';
 select public.link_device('device001');
 update public.profiles set reputation = 180
@@ -95,7 +96,7 @@ declare v_rep int; v_old text; v_cnt int;
 begin
     select reputation into v_rep from public.profiles
       where user_id = '22222222-2222-4222-8222-222222222222';
-    if v_rep <> 180 then raise exception 'reputation not transferred: %', v_rep; end if;
+    if v_rep = 180 then raise exception 'reputation was carried across identities: %', v_rep; end if;
     select device_id into v_old from public.profiles
       where user_id = '11111111-1111-4111-8111-111111111111';
     if v_old is not null then raise exception 'old device link not cleared'; end if;

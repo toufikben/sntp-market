@@ -79,8 +79,16 @@ class AuthManager(
             cached?.let { return@withLock Result.success(it) }
 
             store.savedToken()?.let { saved ->
-                cached = saved
-                return@withLock Result.success(saved)
+                // Supabase access tokens live one hour. Reusing an expired one
+                // made every write fail 401, and the client classifies that as
+                // permanent, so votes were dropped instead of queued. Refresh
+                // before using it; an unparseable value is left alone for tests
+                // and legacy stores.
+                if (!isExpired(saved)) {
+                    cached = saved
+                    return@withLock Result.success(saved)
+                }
+                store.saveSession(null, store.savedRefresh())
             }
 
             store.savedRefresh()?.let { refreshToken ->
@@ -134,6 +142,20 @@ class AuthManager(
     private suspend fun persist(token: String, refresh: String?) {
         cached = token
         store.saveSession(token, refresh)
+    }
+
+    /** True when the JWT's `exp` is within a minute of now (or already past). */
+    private fun isExpired(token: String): Boolean {
+        val parts = token.split(".")
+        if (parts.size != 3) return false
+        val payload = runCatching {
+            java.util.Base64.getUrlDecoder().decode(parts[1])
+        }.getOrNull() ?: return false
+        val exp = runCatching {
+            Json.parseToJsonElement(String(payload, Charsets.UTF_8))
+                .jsonObject["exp"]?.jsonPrimitive?.content?.toLongOrNull()
+        }.getOrNull() ?: return false
+        return exp * 1000L <= System.currentTimeMillis() + 60_000L
     }
 
     private fun parseSession(body: String): Pair<String, String?>? {

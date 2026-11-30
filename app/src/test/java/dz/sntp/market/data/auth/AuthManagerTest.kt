@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Base64
 
 /**
  * The identity has to survive a relaunch, a failed refresh, and a dead network.
@@ -95,6 +96,26 @@ class AuthManagerTest {
         assertEquals("saved-jwt", mgr.bearer())
         assertEquals(0, api.signInCalls)
         assertEquals(0, api.refreshCalls)
+    }
+
+    private fun jwtExpiringIn(seconds: Long): String {
+        val payload = """{"exp":${System.currentTimeMillis() / 1000 + seconds}}"""
+        val body = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(payload.toByteArray(Charsets.UTF_8))
+        return "header.$body.signature"
+    }
+
+    @Test
+    fun `expired stored token is refreshed before it can fail every write`() = runBlocking {
+        val api = FakeApi(refreshResponse = { Result.success(session("fresh-jwt", "r2")) })
+        val store = FakeStore(token = jwtExpiringIn(-60), refresh = "saved-refresh")
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        val result = mgr.ensureIdentity()
+
+        assertEquals("fresh-jwt", result.getOrNull())
+        assertEquals(1, api.refreshCalls)
+        assertEquals(0, api.signInCalls)
     }
 
     @Test

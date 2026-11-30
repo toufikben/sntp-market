@@ -115,8 +115,11 @@ class EntitlementRepository(
     }
 
     private suspend fun ask(fn: String, device: String): Answer {
+        // Both functions now derive the device from auth.uid(). Sending the anon
+        // key here would be refused (and rightly so), so establish identity first.
+        val bearer = session?.ensureIdentity()?.getOrNull() ?: return Answer.Unreachable
         val body = """{"p_device_id":"${device.filter { it.isLetterOrDigit() }}"}"""
-        val result = market.rpc(fn, body)
+        val result = market.rpc(fn, body, bearer)
 
         val raw = result.getOrElse { return Answer.Unreachable }
         // A body we cannot parse is not an answer. It used to fall through to

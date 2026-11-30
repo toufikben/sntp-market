@@ -31,14 +31,24 @@ function json(status: number, message: string) {
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function utcDay(d: Date): string {
-  return d.toISOString().slice(0, 10);
+function marketDay(d: Date, timeZone = "Africa/Algiers"): string {
+  // The client sends dates in market-local time. Comparing them with a UTC day
+  // rejected "today" during 23:00–00:00 Algiers (UTC+1) and admitted tomorrow's
+  // cell an hour early.
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(d);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 function addDays(day: string, offset: number): string {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + offset);
-  return utcDay(d);
+  return d.toISOString().slice(0, 10);
 }
 
 /**
@@ -60,7 +70,7 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   if (days.length === 0 || days.length > 7) return json(400, "1..7 days");
 
   const now = deps.now ? deps.now() : new Date();
-  const today = utcDay(now);
+  const today = marketDay(now);
   const lastDay = addDays(today, 7);
 
   for (const d of days) {

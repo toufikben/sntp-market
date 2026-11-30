@@ -20,6 +20,7 @@ export async function verifyPurchase(
   token: string,
   serviceAccountJson: string | undefined,
   fetchFn: typeof fetch = fetch,
+  nowMs: number = Date.now(),
 ): Promise<PurchaseState> {
   const empty: PurchaseState = { active: false, expiresAtMs: null, state: "UNKNOWN" };
   if (!sku || !token || !serviceAccountJson) return empty;
@@ -42,7 +43,19 @@ export async function verifyPurchase(
     if (!resp.ok) continue;
     const data = await resp.json();
     const ms = Number(data.expiryTimeMillis ?? data.expirationTimeMillis ?? 0);
-    const active = data.purchaseState === 1 || c.kind === "product";
+    // Play Billing v3: purchaseState 0 = purchased, 1 = canceled, 2 = pending.
+    // The previous check treated 1 as active, so a canceled purchase verified as
+    // paid while a real one did not. Never infer activity from the endpoint kind:
+    // a one-time product is not active merely because its row exists.
+    const purchaseState = Number(data.purchaseState ?? -1);
+    const paymentState = data.paymentState === undefined || data.paymentState === null
+      ? null
+      : Number(data.paymentState);
+    // Subscriptions: 0 pending, 1 received, 2 free trial, 3 deferred. Pending and
+    // deferred must not grant anything yet.
+    const paymentOk = paymentState === null || paymentState === 1 || paymentState === 2;
+    const notExpired = !(ms > 0) || ms > nowMs;
+    const active = purchaseState === 0 && paymentOk && notExpired;
     return {
       active,
       expiresAtMs: ms > 0 ? ms : null,

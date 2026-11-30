@@ -16,6 +16,22 @@ function json(status: number, message: string) {
   return new Response(JSON.stringify({ message }), { status });
 }
 
+/** Great-circle distance between a claim's GPS fix and the market centre. */
+function distanceMeters(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
+  const r = 6371000;
+  const p = (v: number) => (v * Math.PI) / 180;
+  const dLat = p(lat2 - lat1);
+  const dLng = p(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(p(lat1)) * Math.cos(p(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 /** RIFF....WEBP: the only container this endpoint accepts. */
 function isWebp(bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;
@@ -77,10 +93,25 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
       .maybeSingle();
     if (!shop || shop.market_slug !== body.market) return json(400, "bad shop");
   }
-  if (body.lat != null && (Math.abs(body.lat) > 90 || Math.abs(body.lng) > 180)) {
-    return json(400, "bad coords");
-  }
   if ((body.lat == null) !== (body.lng == null)) return json(400, "incomplete coords");
+  if (body.lat != null) {
+    // A string "3.17" made Math.abs(NaN) > 180 false, so a typo reached the
+    // insert and failed there with no useful message to the trader.
+    if (typeof body.lat !== "number" || typeof body.lng !== "number" ||
+        !Number.isFinite(body.lat) || !Number.isFinite(body.lng) ||
+        Math.abs(body.lat) > 90 || Math.abs(body.lng) > 180) {
+      return json(400, "bad coords");
+    }
+    const { data: market } = await deps.db.from("markets")
+      .select("lat,lng,far_radius_m")
+      .eq("slug", body.market)
+      .maybeSingle();
+    if (!market) return json(400, "bad market");
+    if (distanceMeters(body.lat, body.lng, market.lat, market.lng) >
+        Number(market.far_radius_m ?? 5000)) {
+      return json(400, "bad location");
+    }
+  }
 
   // The photo arrives as base64 rather than as a direct Storage upload. There is
   // no insert policy on the bucket on purpose: a client that could write into it
