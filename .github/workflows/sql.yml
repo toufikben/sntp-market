@@ -26,7 +26,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-contrib
-      - name: Run schema twice with Supabase stubs
+      - name: Run identity SQL tests
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/identity.sql
+      - name: Run simulation SQL tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/simulation.sql
