@@ -202,7 +202,7 @@ select sim.expect('S7 outside radius', 'status', 'unknown', status) from sim.sta
 select sim.expect('S7 outside radius', 'reporters', '2', reporters::text) from sim.state('sim-lab');
 select sim.expect('S7 outside radius', 'stored row', '1',
     (select count(*)::text from public.reports where market_slug='sim-lab' and device_id='sim-way-out'));
-select sim.expect('S7 outside radius', 'not counted', 'f',
+select sim.expect('S7 outside radius', 'not counted', 'false',
     (select counted::text from public.reports where market_slug='sim-lab' and device_id='sim-way-out'));
 
 -- S8: freshness decay - 2h old vote has 0.4 age factor.
@@ -351,22 +351,26 @@ begin
     end;
 end $$;
 
--- S19: ownership claim updates existing shop in place.
+-- S19: ownership claim updates existing shop in place. Existing non-null
+-- fields are preserved (coalesce keeps shop value); missing fields can be filled.
 do $$
 declare v_uid uuid := gen_random_uuid(); v_claim bigint; v_shop text;
 begin
     insert into auth.users (id, created_at) values (v_uid, now()) on conflict do nothing;
     select id into v_shop from public.shops where market_slug='sim-lab' limit 1;
-    insert into public.shop_claims (user_id, market_slug, shop_id, name, phone)
-    values (v_uid, 'sim-lab', v_shop, 'محل تجريبي', '+213555999888')
+    -- Shop already has phone from S18; ownership claim should not overwrite it.
+    insert into public.shop_claims (user_id, market_slug, shop_id, name, phone, whatsapp)
+    values (v_uid, 'sim-lab', v_shop, 'محل تجريبي', '+213555999888', '+213555999888')
     returning id into v_claim;
     perform public.review_shop_claim(v_claim, 'approved', null);
     perform sim.expect('S19 ownership', 'still one shop', '1',
         (select count(*)::text from public.shops where market_slug='sim-lab'));
     perform sim.expect('S19 ownership', 'verified_owner', 'true',
         (select verified_owner::text from public.shops where id=v_shop));
-    perform sim.expect('S19 ownership', 'phone adopted', '+213555999888',
+    perform sim.expect('S19 ownership', 'existing phone preserved', '+213555000111',
         (select phone from public.shops where id=v_shop));
+    perform sim.expect('S19 ownership', 'missing whatsapp filled', '+213555999888',
+        (select whatsapp from public.shops where id=v_shop));
 end $$;
 
 -- S20: cross-market shop claim refused.
