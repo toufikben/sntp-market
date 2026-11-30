@@ -47,6 +47,36 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --stacktrace
 
+      # Play App Signing needs a stable upload key. The AAB is built only in CI;
+      # the key never leaves GitHub Secrets and never enters the repository.
+      - name: Write release signing config
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > release.jks
+          cat > keystore.properties <<EOF
+          storeFile=release.jks
+          storePassword=$UPLOAD_KEYSTORE_PASSWORD
+          keyAlias=$UPLOAD_KEY_ALIAS
+          keyPassword=$UPLOAD_KEY_PASSWORD
+          EOF
+
+      - name: Assemble signed release AAB
+        if: ${{ github.event_name != 'pull_request' }}
+        run: ./gradlew bundleRelease --stacktrace
+
+      - name: Upload signed AAB
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sntp-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+          retention-days: 30
+
       # The APK that ships is the release one, and until now it had never been
       # compiled here: only `debug` was built. R8 runs only in release, so a
       # stripped kotlinx.serialization serializer or a shrunk-away resource would
