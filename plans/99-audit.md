@@ -299,8 +299,9 @@
 
 - [x] 3 جولات تدقيق نظيفة على الشجرة النهائية للكود `6d45ca3`، و4 CIs خضراء على `ac77ff8`.
 - [x] 189/189 نص AR/FR.
-- [ ] Supabase جديد + أسرار GitHub (محجوز: Free PlanLimit 2 projects).
-- [ ] Google Cloud / Play Integrity / RTDN / منتجات الفوترة.
+- [x] Supabase جديد `achhfcaxesujgglcjqdk` + أسرار GitHub + مخطط مطبّق + 7 Edge Functions منشورة + ترحيل `0002` مطبّق.
+- [x] Google Cloud + Play Integrity مفعّل + حساب خدمة + 3 اشتراكات نشطة + إصدار داخلي 3 (0.1.0).
+- [ ] RTDN: موضوع Pub/Sub واشتراك الدفع ما زالا بوابة صلاحية IAM.
 - [ ] 12 مختبِر × 14 يوماً.
 - [ ] لقطات 1080×1920.
 - [ ] مراجعة Play + إطلاق متدرج 10% ثم 100%.
@@ -311,20 +312,20 @@
 
 | # | العيب | الإصلاح | الدليل |
 |---|---|---|---|
-| 45 | `billing.ts` كان يقبل `purchaseState === 1` (ملغي) ويرفض 0 (مدفوع)، ويتجاهل `expiryTimeMillis` | QCD: `0` فقط + `paymentState` مقبول + انتهاء صلاحية في المستقبل | Edge CI 46357707468 |
-| 46 | `verify-purchase` كتب `purchases` فقط؛ `my_entitlement()` تقرأ `entitlements` فبقي المشتري Free | `_shared/entitlements.ts` يمنح entitlement من `products.sku→tier` في نفس الطلب، مع فشل 5xx عند تعذّر الكتابة | Edge CI 46357707468 |
-| 47 | `rtdn` لم يلغِ entitlement عند الاسترداد، وافترض سرفاً حرفياً `__unset__` | إلغاء Play-only عند عدم وجود اشتراك آخر + رفض مفتاح قصير + مقارنة ثابتة الزمن | Edge CI 46357707468 |
-| 48 | `AuthManager` أعاد access token منتهياً (1 ساعة) دون تحديث ⇒ 401 دائمة تُسقط الأصوات | فك `exp` وتحديث قبل الاستخدام، مع اختبار وحدة | Android CI 46357707487 |
-| 49 | `MainViewModel` أغلق نافذة الشراء وثبّت SKU حتى عند فشل التحقق | `activeSku` فقط عند entitlement فعلي من Play؛ إبقاء النافذة مع `buyError` | Android CI 46357707487 |
-| 50 | `BillingManager` acknowledg قبل تحقق الخادم، فيُفقد حماية الاسترداد 3 أيام | acknowledg بعد رد `onPurchased` بنجاح فقط | Android CI 46357707487 |
-| 51 | `claim_promo`/`my_entitlement` قابلان للاستدعاء بـ anon وdevice مُختلَق | استخراج الجهاز من `auth.uid()`، منح `authenticated` فقط، عميل يرسل JWT | SQL CI 46357707416 |
-| 52 | `link_device` نقل سمعة هوية قديمة إلى هوية جديدة | لا نقل؛ اختبار SQL محدَّث | SQL CI 46357707416 |
-| 53 | إذن الإشعارات ظهر فوق صفحات البداية عند أول تشغيل | `LaunchedEffect` ينتظر `booted && onboarded` | Android CI 46357707487 |
-| 54 | صفحات البداية تنتظر 6 طلبات شبكة، وتومض الشاشة الرئيسية قبلها | `booted` ثلاثي الحالة؛ البداية تُعرض فور قراءة التفضيلات | Android CI 46357707487 |
-| 55 | صفحات البداية بلا insets/scroll عند نص 200% | `statusBarsPadding` + `navigationBarsPadding` + `verticalScroll` + وصف sematics للصفحة | Android CI 46357707487 |
-| 56 | زر «فتح المتجر» صامت إن لم يوجد متصفح/Play، ورسالة نسخ مزدوجة على API 33+ | نسخ احتياطي عند الفشل، Toast واحد، إعادة تعيين حالة النسخ | Android CI 46357707487 |
-| 57 | `submit-shop` يقبل `lng` نصياً (NaN) ولا يتحقق من القرب خادماً | تحقق نوعي + Haversine مقابل `far_radius_m` | Edge CI 46357707468 |
-| 58 | `submit-forecast` يحسب الأفق بيوم UTC بينما التطبيق يرسل `Africa/Algiers` | `Intl` بمعرفة المنطقة الزمنية + اختبار محدَّث | Edge CI 46357707468 |
-| 59 | `verify-purchase` يجرّد النقاط من token صالح (`.`, `~`) ويسمح باختطاف token بين الأجهزة | حرفية مسموح بها صريحة + رفض تعارض الجهاز 409 | Edge CI 46357707468 |
+| 45 | `billing.ts` كان يقبل `purchaseState === 1` (ملغي) ويرفض 0 (مدفوع)، ويتجاهل `expiryTimeMillis` | QCD: `0` فقط + `paymentState` مقبول + انتهاء صلاحية في المستقبل | Edge CI 46364163537 |
+| 46 | `verify-purchase` كتب `purchases` فقط؛ `my_entitlement()` تقرأ `entitlements` فبقي المشتري Free | `_shared/entitlements.ts` يمنح entitlement من `products.sku→tier` في نفس الطلب، مع فشل 5xx عند تعذّر الكتابة | Edge CI 46364163537 |
+| 47 | `rtdn` لم يلغِ entitlement عند الاسترداد، وافترض سرفاً حرفياً `__unset__` | إلغاء Play-only عند عدم وجود اشتراك آخر + رفض مفتاح قصير + مقارنة ثابتة الزمن | Edge CI 46364163537 |
+| 48 | `AuthManager` أعاد access token منتهياً (1 ساعة) دون تحديث ⇒ 401 دائمة تُسقط الأصوات | فك `exp` وتحديث قبل الاستخدام، مع اختبار وحدة | Android CI 46364163535 |
+| 49 | `MainViewModel` أغلق نافذة الشراء وثبّت SKU حتى عند فشل التحقق | `activeSku` فقط عند entitlement فعلي من Play؛ إبقاء النافذة مع `buyError` | Android CI 46364163535 |
+| 50 | `BillingManager` acknowledg قبل تحقق الخادم، فيُفقد حماية الاسترداد 3 أيام | acknowledg بعد رد `onPurchased` بنجاح فقط | Android CI 46364163535 |
+| 51 | `claim_promo`/`my_entitlement` قابلان للاستدعاء بـ anon وdevice مُختلَق | استخراج الجهاز من `auth.uid()`، منح `authenticated` فقط، عميل يرسل JWT | SQL CI 46364163454 |
+| 52 | `link_device` نقل سمعة هوية قديمة إلى هوية جديدة | لا نقل؛ اختبار SQL محدَّث | SQL CI 46364163454 |
+| 53 | إذن الإشعارات ظهر فوق صفحات البداية عند أول تشغيل | `LaunchedEffect` ينتظر `booted && onboarded` | Android CI 46364163535 |
+| 54 | صفحات البداية تنتظر 6 طلبات شبكة، وتومض الشاشة الرئيسية قبلها | `booted` ثلاثي الحالة؛ البداية تُعرض فور قراءة التفضيلات | Android CI 46364163535 |
+| 55 | صفحات البداية بلا insets/scroll عند نص 200% | `statusBarsPadding` + `navigationBarsPadding` + `verticalScroll` + وصف sematics للصفحة | Android CI 46364163535 |
+| 56 | زر «فتح المتجر» صامت إن لم يوجد متصفح/Play، ورسالة نسخ مزدوجة على API 33+ | نسخ احتياطي عند الفشل، Toast واحد، إعادة تعيين حالة النسخ | Android CI 46364163535 |
+| 57 | `submit-shop` يقبل `lng` نصياً (NaN) ولا يتحقق من القرب خادماً | تحقق نوعي + Haversine مقابل `far_radius_m` | Edge CI 46364163537 |
+| 58 | `submit-forecast` يحسب الأفق بيوم UTC بينما التطبيق يرسل `Africa/Algiers` | `Intl` بمعرفة المنطقة الزمنية + اختبار محدَّث | Edge CI 46364163537 |
+| 59 | `verify-purchase` يجرّد النقاط من token صالح (`.`, `~`) ويسمح باختطاف token بين الأجهزة | حرفية مسموح بها صريحة + رفض تعارض الجهاز 409 | Edge CI 46364163537 |
 
-**الحكم المؤقت:** الإصلاحات مطبّقة؛ بوابة الإطلاق تبقى مغلقة حتى أي CIs خضراء + فحص جهاز كامل.
+**الحكم المؤقت:** الإصلاحات مطبّقة و4 CIs خضراء على `010b102` (Android `46364163535`, Edge `46364163537`, SQL `46364163454`, pages `46364162894`). بوابة الإطلاق تبقى مغلقة حتى فحص جهاز كامل + RTDN + اختبار داخلي.
