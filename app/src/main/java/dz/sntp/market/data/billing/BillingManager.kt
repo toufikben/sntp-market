@@ -177,9 +177,11 @@ class BillingManager(private val context: Context) {
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(products)
             .build()
-        c.queryProductDetailsAsync(params) { result, details ->
+        c.queryProductDetailsAsync(params) { result, queryResult ->
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                val bySku = details.associateBy { it.productId }
+                // PBL 8 returns a result object with fetched and unfetched products;
+                // the old two-argument callback shape no longer compiles.
+                val bySku = queryResult.productDetailsList.associateBy { it.productId }
                 _products.value = bySku
                 _prices.value = bySku.mapValues { (_, d) ->
                     d.subscriptionOfferDetails?.firstOrNull()
