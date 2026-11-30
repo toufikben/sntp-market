@@ -21,6 +21,18 @@ function db(user: { id: string } | null = { id: "u1" }) {
       if (table === "shop_claims") {
         return { insert: (r: Row) => { claims.push(r); return Promise.resolve({ error: insertFails ? { message: "nope" } : null }); } };
       }
+      if (table === "markets") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: () => Promise.resolve({
+                data: { lat: 36.7238342, lng: 3.1758442, far_radius_m: 5000 },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
       if (table === "shops") {
         // Only the shop the test names exists, and only in the base market.
         return {

@@ -9,6 +9,7 @@ function db() {
   const products = [{ sku: "pro_monthly", tier: "pro", active: true }];
 
   const purchaseQuery = () => ({
+    select: () => purchaseQuery(),
     eq: (_col: string, token: string) => ({
       maybeSingle: () => Promise.resolve({
         data: purchases.find((p) => p.purchase_token === token) ?? null,

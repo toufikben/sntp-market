@@ -1459,13 +1459,17 @@ drop policy if exists read_own_entitlement on public.entitlements;
 
 create or replace function public.my_entitlement(p_device_id text)
 returns table (tier text, source text, expires_at timestamptz)
-language sql
+language plpgsql
 security definer
 set search_path = public
 as $$
+begin
     -- The argument is ignored on purpose. It used to let any holder of the anon
     -- key enumerate another device's subscription. The device is taken from the
     -- authenticated profile, the same identity the vote path relies on.
+    -- plpgsql parses the body at call time: profiles is created later in this
+    -- script, so a `language sql` function failed to install on a fresh project.
+    return query
     select e.tier, e.source, e.expires_at
     from public.entitlements e
     where e.device_id = (
@@ -1476,6 +1480,7 @@ as $$
         case e.source when 'play' then 0 when 'admin' then 1 else 2 end,
         case e.tier when 'boutique' then 0 when 'pro' then 1 else 2 end
     limit 1;
+end;
 $$;
 
 -- ---------------------------------------------------------------- promo
