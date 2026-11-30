@@ -20,3 +20,6 @@ secrets.properties
 # Device-install scratch: the APK pulled from CI and its screenshots.
 /dist_new/
 
+
+supabase/.temp/
+
