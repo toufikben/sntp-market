@@ -1703,3 +1703,13 @@ grant execute on function public.link_device(text) to authenticated;
 -- الصف الأحدث (device_id = معرّف الجهاز في الإعدادات)، ثم:
 -- update public.profiles set role = 'admin' where user_id = '<that-uuid>';
 -- لا توجد شاشة إدارة في التطبيق ولا حساب بريد إلزامي.
+
+
+-- Edge Functions use the service_role key. Without explicit grants (the new
+-- project was created from a Management API session, not the SQL editor's
+-- default-privilege path) writes to purchases/billing_events failed silently
+-- and RTDN left no evidence at all.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant usage on schema public to anon, authenticated;
