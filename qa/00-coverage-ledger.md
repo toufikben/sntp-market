@@ -139,3 +139,30 @@ Hardware back: closes topmost overlay then exits — NOT VERIFIED for each overl
 - G0: inventory complete — code traced, hypotheses pending agent audit.
 - G1: `qa/02-test-plan.md` to be written before device run.
 - Device currently occupied by another inspector (`com.kidguard.app`); do not start until closed.
+
+
+## Phase 3 status update (2026-11-30)
+
+| ID | Status | Evidence |
+|---|---|---|
+| S-01 | PASS | `artifacts/run-20261130-1210/case-SC-01/` |
+| S-02 | PASS | same run (pre-onboarding loading not captured separately) |
+| S-03 | PASS | `case-C-01-04/ui.xml` |
+| S-09 | PASS | `case-C-09-07/`, `case-C-09-08/`, `case-R-05-store-dark/` |
+| C-01-01 | PASS | `case-C-01-04/` (Start; Skip not separately tapped) |
+| C-01-02 | PASS | `case-C-01-02/` |
+| C-01-04 | PASS | `case-C-01-04/` |
+| C-09-07 | PASS | `case-C-09-07/` |
+| C-09-08 | PASS | static QR decode + `case-C-09-08/ui.xml` |
+| C-09-06 | PASS | `case-C-09-06/logcat.txt` (ClipboardOverlay) |
+| R-05 | PASS | `case-R-05-night/`, `case-R-05-store-dark/` |
+| R-06 | PASS | `case-R-06/ui.xml` |
+| R-07 | PASS | `case-R-07-fr/`, `case-R-07-fr-store/` |
+| R-08 | PASS | `case-R-08/` |
+| SC-01 | PASS | `case-SC-01/` |
+| SC-02 | PASS | `case-R-08/` |
+| SC-04 | PASS | `case-R-07-fr/` |
+| F-11 | PASS | `case-R-08/` |
+| F-12 | PASS | `case-C-09-08/`, `case-C-09-06/` |
+| F-13 | PASS | static 204/204 parity + `case-R-07-fr/` |
+| C-03-01/02, C-11-*, C-12-*, C-10-01, C-14-01, C-15-01, C-16-01, R-01, R-02, R-03, R-04, R-09, R-10, R-11, SC-03, SC-05, SC-06, SC-07, SC-09, SC-10, SC-11 | NOT VERIFIED | See `05-qa-report.md` reasons (signed Play build / tester purchase / two-market state / device released) |
