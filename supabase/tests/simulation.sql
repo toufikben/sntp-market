@@ -11,8 +11,13 @@
 -- manipulated observation times. No device, no network, no Play build.
 -- ============================================================================
 create schema if not exists sim;
+grant usage on schema sim to anon, authenticated, service_role;
+grant all on all tables in schema sim to anon, authenticated, service_role;
+grant all on all sequences in schema sim to anon, authenticated, service_role;
+alter default privileges in schema sim grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema sim grant all on sequences to anon, authenticated, service_role;
 
-drop table if exists sim.results;
+drop table if exists sim.results cascade;
 create table sim.results (
     n          serial primary key,
     scenario   text not null,
@@ -21,6 +26,8 @@ create table sim.results (
     actual     text not null,
     pass       boolean not null
 );
+grant all on sim.results to anon, authenticated, service_role;
+grant all on sim.results_n_seq to anon, authenticated, service_role;
 
 create or replace function sim.expect(
     p_scenario text, p_name text, p_expected text, p_actual text
@@ -79,6 +86,11 @@ language sql stable as $$
            ms.opens_at, ms.closes_at
       from public.market_state ms where ms.market_slug = p_slug;
 $$;
+
+grant usage on schema sim to anon, authenticated, service_role;
+grant execute on all functions in schema sim to anon, authenticated, service_role;
+grant all on sim.results to anon, authenticated, service_role;
+grant all on sim.results_n_seq to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Simulation market: isolated from real markets, deleted at end.
@@ -368,7 +380,10 @@ end $$;
 
 -- S21: non-reviewer authenticated caller cannot review.
 do $$
-declare v_uid uuid := gen_random_uuid(); v_claim bigint;
+declare
+    v_uid uuid := gen_random_uuid();
+    v_claim bigint;
+    v_result text := 'accepted';
 begin
     insert into auth.users (id, created_at) values (v_uid, now()) on conflict do nothing;
     insert into public.shop_claims (user_id, market_slug, name)
@@ -379,12 +394,13 @@ begin
     set local role authenticated;
     begin
         perform public.review_shop_claim(v_claim, 'rejected', null);
-        perform sim.expect('S21 review gate', 'non-reviewer refused', '42501', 'accepted');
+        v_result := 'accepted';
     exception when others then
-        perform sim.expect('S21 review gate', 'non-reviewer refused', '42501', sqlstate);
+        v_result := sqlstate;
     end;
     reset role;
     perform set_config('app.test_uid', '', true);
+    perform sim.expect('S21 review gate', 'non-reviewer refused', '42501', v_result);
 end $$;
 
 -- S22: forecasts - one row per person per day, edit replaces, other day untouched.
