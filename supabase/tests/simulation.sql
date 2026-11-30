@@ -43,7 +43,15 @@ begin
     delete from public.reports         where market_slug = p_slug;
     delete from public.state_history   where market_slug = p_slug;
     delete from public.market_override where market_slug = p_slug;
+    -- forecast_audit trigger writes history on DELETE; history.forecast_id FK
+    -- references forecast(id), so deleting forecast after audit insert fails.
+    -- Disable trigger for deterministic test cleanup.
+    alter table public.market_forecast disable trigger forecast_audit;
+    delete from public.market_forecast_history h
+     using public.market_forecast f
+     where h.forecast_id = f.id and f.market_slug = p_slug;
     delete from public.market_forecast where market_slug = p_slug;
+    alter table public.market_forecast enable trigger forecast_audit;
     delete from public.shops           where market_slug = p_slug;
     delete from public.shop_claims     where market_slug = p_slug;
     delete from public.devices         where device_id like 'sim-%';
