@@ -1713,3 +1713,19 @@ grant usage on schema public to service_role;
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant usage on schema public to anon, authenticated;
+
+-- Public/client read grants. RLS policies gate row visibility; without these
+-- GRANTs PostgREST returns 401/403 before RLS is evaluated. Added 2026-12-01
+-- after live QA found app falling back to seed because anon/authenticated had
+-- no SELECT on read tables.
+grant select on public.markets to anon, authenticated;
+grant select on public.market_state to anon, authenticated;
+grant select on public.state_history to anon, authenticated;
+grant select on public.market_schedule to anon, authenticated;
+grant select on public.shops to anon, authenticated;
+grant select on public.sponsors to anon, authenticated;
+grant select on public.products to anon, authenticated;
+grant select on public.ad_campaigns to anon, authenticated;
+grant select on public.ad_items to anon, authenticated;
+grant select on public.market_announcement to anon, authenticated;
+grant select on public.market_forecast to anon, authenticated;
