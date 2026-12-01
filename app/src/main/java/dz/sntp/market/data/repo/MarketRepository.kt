@@ -436,7 +436,12 @@ class MarketRepository(
     suspend fun loadAdItems(slug: String = marketSlug): List<AdItem> {
         if (!isConfigured) return emptyList()
         val body = client.get(
-            "ad_items?select=*,campaigns!inner(market_slug,starts_at,ends_at,active)" +
+            // PostgREST resolves the embed by the *target table* name. The FK is
+            // ad_items.campaign_id -> ad_campaigns, so `campaigns!inner(...)`
+            // matched no relationship and the request came back 400; the null was
+            // swallowed by getOrNull() and the Ads tab was silently always empty.
+            // The alias keeps the JSON key the DTO expects (`campaigns`).
+            "ad_items?select=*,campaigns:ad_campaigns!inner(market_slug,starts_at,ends_at,active)" +
             "&campaigns.market_slug=eq.$slug&campaigns.active=eq.true" +
             "&order=sort_order.asc,id.asc"
         ).getOrNull() ?: return emptyList()

@@ -25,6 +25,29 @@ class AdRepoTest {
         assertEquals(10, filterLiveAds(items, now).size)
     }
 
+    /**
+     * PostgREST emits timestamptz as `...+00:00`, while the client used to pass a
+     * `...Z` string and compare the two lexicographically. `+` sorts below `Z`,
+     * so a campaign already over compared as still live. Instants fix it.
+     */
+    @Test
+    fun `offset formatted timestamps are compared as instants not strings`() {
+        val now = "2026-11-29T10:00:00.000000+00:00"
+        val items = listOf(
+            ad(1, "live", true, "2026-11-29T00:00:00.123456+00:00", "2026-11-30T00:00:00+00:00"),
+            ad(2, "ended", true, "2026-11-01T00:00:00+00:00", "2026-11-28T09:00:00+00:00"),
+            ad(3, "future", true, "2026-11-29T10:00:01+00:00", "2026-11-30T00:00:00+00:00"),
+        )
+        assertEquals(listOf(1L), filterLiveAds(items, now).map { it.id })
+    }
+
+    @Test
+    fun `unparseable window is dropped rather than shown`() {
+        val now = "2026-11-29T10:00:00Z"
+        val items = listOf(ad(1, "bad", true, "", "2026-11-30T00:00:00Z"))
+        assertEquals(emptyList<Long>(), filterLiveAds(items, now).map { it.id })
+    }
+
     private fun ad(
         id: Long,
         title: String,
