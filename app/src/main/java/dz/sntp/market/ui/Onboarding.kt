@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dz.sntp.market.R
@@ -81,8 +82,11 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 color = SntpColors.TextPrimary,
                 fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
             SntpButton(
                 text = stringResource(R.string.onboard_skip),
                 onClick = onDone,
