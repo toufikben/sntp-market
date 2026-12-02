@@ -52,7 +52,7 @@ fun FeedbackDialog(
     )
     var kind by remember { mutableStateOf(kinds[0].first) }
     var text by remember { mutableStateOf("") }
-    val success = result == "sent"
+    val sent = result == "sent"
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -83,57 +83,94 @@ fun FeedbackDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                kinds.chunked(2).forEach { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        pair.forEach { (value, label) ->
-                            ChoiceChip(
-                                text = stringResource(label),
-                                selected = kind == value,
-                                onClick = { kind = value },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                Spacer(Modifier.height(4.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.feedback_text)) },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (result != null) {
-                    Spacer(Modifier.height(12.dp))
+                if (sent) {
                     SntpInfoBanner(
-                        text = stringResource(
-                            if (success) R.string.feedback_sent else R.string.feedback_failed,
-                        ),
-                        icon = if (success) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-                        foreground = if (success) SntpColors.Open else SntpColors.Closed,
-                        background = if (success) SntpColors.OpenBg else SntpColors.ClosedBg,
+                        text = stringResource(R.string.feedback_sent),
+                        icon = Icons.Filled.CheckCircle,
+                        foreground = SntpColors.Open,
+                        background = SntpColors.OpenBg,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.feedback_sent_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SntpColors.TextSecondary,
+                    )
+                } else {
+                    // Above the chips, not below the text box: the keyboard covers
+                    // the bottom of the dialog, so a message placed last was
+                    // invisible exactly when it mattered.
+                    when (result) {
+                        "empty" -> {
+                            SntpInfoBanner(
+                                text = stringResource(R.string.feedback_empty),
+                                icon = Icons.Filled.Info,
+                                foreground = SntpColors.AmberDark,
+                                background = SntpColors.Amber.copy(alpha = 0.18f),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        "failed" -> {
+                            SntpInfoBanner(
+                                text = stringResource(R.string.feedback_failed),
+                                icon = Icons.Filled.Warning,
+                                foreground = SntpColors.Closed,
+                                background = SntpColors.ClosedBg,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
+                    }
+                    kinds.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            pair.forEach { (value, label) ->
+                                ChoiceChip(
+                                    text = stringResource(label),
+                                    selected = kind == value,
+                                    onClick = { kind = value },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text(stringResource(R.string.feedback_text)) },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         },
         confirmButton = {
-            SntpButton(
-                text = stringResource(if (sending) R.string.sending else R.string.feedback_submit),
-                onClick = { onSubmit(kind, text) },
-                enabled = !sending,
-            )
+            if (sent) {
+                SntpButton(
+                    text = stringResource(R.string.done),
+                    onClick = onDismiss,
+                    icon = Icons.Filled.CheckCircle,
+                )
+            } else {
+                SntpButton(
+                    text = stringResource(if (sending) R.string.sending else R.string.feedback_submit),
+                    onClick = { onSubmit(kind, text) },
+                    enabled = !sending,
+                )
+            }
         },
         dismissButton = {
-            SntpButton(
-                text = stringResource(R.string.cancel),
-                onClick = onDismiss,
-                style = SntpButtonStyle.Ghost,
-            )
+            if (!sent) {
+                SntpButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = onDismiss,
+                    style = SntpButtonStyle.Ghost,
+                )
+            }
         },
     )
 }

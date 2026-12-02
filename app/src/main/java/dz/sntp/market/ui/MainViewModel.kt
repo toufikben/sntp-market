@@ -349,6 +349,33 @@ class MainViewModel : ViewModel() {
     }
 
     /**
+     * Traders type the hour the way their keyboard hands it over: «٠٧:٠٠» on an
+     * Arabic layout, «7:00», or «0700» with no colon. The server only takes strict
+     * HH:mm, so the app normalises here instead of rejecting what the trader
+     * actually typed. Returns null when the value cannot be an hour at all.
+     */
+    private fun normalizeHour(raw: String): String? {
+        val ascii = buildString {
+            for (ch in raw.trim()) {
+                append(
+                    when (ch) {
+                        in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+                        in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+                        else -> ch
+                    }
+                )
+            }
+        }
+        val m = Regex("^(\\d{1,2}):?(\\d{2})$").find(ascii) ?: return null
+        val hour = m.groupValues[1].toIntOrNull() ?: return null
+        val minute = m.groupValues[2].toIntOrNull() ?: return null
+        if (hour !in 0..23 || minute !in 0..59) return null
+        val hh = if (hour < 10) "0$hour" else "$hour"
+        val mm = if (minute < 10) "0$minute" else "$minute"
+        return "$hh:$mm"
+    }
+
+    /**
      * One row per day. Re-sending for the same day replaces the caller's row
      * server-side, so editing never adds a voter to the count.
      */
@@ -359,13 +386,14 @@ class MainViewModel : ViewModel() {
             _ui.update { it.copy(forecastResult = "bad_status") }
             return
         }
-        val time = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+        val openHour = opensAt?.takeIf { it.isNotBlank() }?.let(::normalizeHour)
+        val closeHour = closesAt?.takeIf { it.isNotBlank() }?.let(::normalizeHour)
         if (status == "open") {
-            if (opensAt != null && !time.matches(opensAt)) {
+            if (!opensAt.isNullOrBlank() && openHour == null) {
                 _ui.update { it.copy(forecastResult = "bad_time") }
                 return
             }
-            if (closesAt != null && !time.matches(closesAt)) {
+            if (!closesAt.isNullOrBlank() && closeHour == null) {
                 _ui.update { it.copy(forecastResult = "bad_time") }
                 return
             }
@@ -397,8 +425,8 @@ class MainViewModel : ViewModel() {
                     append(",")
                     append(field("status", status))
                     if (status == "open") {
-                        opensAt?.let { append(",").append(field("opens_at", it)) }
-                        closesAt?.let { append(",").append(field("closes_at", it)) }
+                        openHour?.let { append(",").append(field("opens_at", it)) }
+                        closeHour?.let { append(",").append(field("closes_at", it)) }
                     }
                     append("}")
                 }
@@ -408,11 +436,11 @@ class MainViewModel : ViewModel() {
                     field("integrity_token", token) + "," +
                     q + "days" + q + ":[" + dayJson + "]}"
                 val result = repo.postFunction("submit-forecast", body, session)
+                // The dialog stays open on success and turns into a confirmation:
+                // closing it silently left the trader with no proof the forecast
+                // had been recorded at all.
                 _ui.update {
-                    it.copy(
-                        forecastResult = if (result.isSuccess) "saved" else "failed",
-                        forecastDay = if (result.isSuccess) null else it.forecastDay,
-                    )
+                    it.copy(forecastResult = if (result.isSuccess) "saved" else "failed")
                 }
                 if (result.isSuccess) refresh()
             } finally {
@@ -573,7 +601,9 @@ class MainViewModel : ViewModel() {
     fun submitFeedback(kind: String, text: String) {
         if (_ui.value.feedbackSending) return
         if (text.isBlank()) {
-            _ui.update { it.copy(feedbackResult = "failed") }
+            // Not a failure: nothing was sent, and «تعذر الإرسال» would blame the
+            // network for a field the trader simply left empty.
+            _ui.update { it.copy(feedbackResult = "empty") }
             return
         }
         _ui.update { it.copy(feedbackSending = true) }
