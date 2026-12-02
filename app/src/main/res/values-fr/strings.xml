@@ -83,6 +83,7 @@
     <string name="shop_whatsapp">WhatsApp</string>
     <string name="shop_verified">Vérifié</string>
     <string name="shop_watch_ad">Afficher le numéro</string>
+    <string name="shop_watch_ad_body">Le numéro de ce commerce apparaît après la carte du sponsor. Il reste visible sur ce téléphone.</string>
     <string name="shops_empty">Aucun commerce enregistré</string>
     <string name="shops_no_match">Aucun commerce ne correspond à « %1$s »</string>
 

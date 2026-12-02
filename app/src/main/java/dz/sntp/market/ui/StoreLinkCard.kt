@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -110,10 +111,11 @@ fun StoreLinkCard(modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.height(SntpDimens.md))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        // Stacked at large text: «نسخ الرابط» and «فتح المتجر» side by side are
+        // wider than the card at 200%, and both labels were truncated to the
+        // point of being unreadable.
+        val largeText = LocalDensity.current.fontScale >= 1.3f
+        val copyButton: @Composable (Modifier) -> Unit = { m ->
             SntpButton(
                 text = stringResource(
                     if (copied) R.string.store_link_copied else R.string.store_link_copy,
@@ -126,9 +128,11 @@ fun StoreLinkCard(modifier: Modifier = Modifier) {
                         Toast.makeText(context, R.string.store_link_copied, Toast.LENGTH_SHORT).show()
                     }
                 },
-                modifier = Modifier.weight(1f),
+                modifier = m,
                 style = SntpButtonStyle.Secondary,
             )
+        }
+        val openButton: @Composable (Modifier) -> Unit = { m ->
             SntpButton(
                 text = stringResource(R.string.store_link_open),
                 onClick = {
@@ -143,8 +147,25 @@ fun StoreLinkCard(modifier: Modifier = Modifier) {
                         Toast.makeText(context, R.string.store_link_copied, Toast.LENGTH_SHORT).show()
                     }
                 },
-                modifier = Modifier.weight(1f),
+                modifier = m,
             )
+        }
+        if (largeText) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                copyButton(Modifier.fillMaxWidth())
+                openButton(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                copyButton(Modifier.weight(1f))
+                openButton(Modifier.weight(1f))
+            }
         }
     }
 }

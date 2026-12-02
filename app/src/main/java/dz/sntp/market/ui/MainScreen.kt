@@ -516,6 +516,10 @@ private fun MainContent(
                 ShopDetailScreen(
                     shop = shop,
                     onBack = { detailShop = null },
+                    unlocked = ui.isPro || ui.unlockedShops.contains(shop.id),
+                    // The rewarded sheet is the only path to a free number, so
+                    // the detail page opens the same one instead of printing it.
+                    onUnlock = { adShop = shop },
                     onClaim = {
                         detailShop = null
                         vm.showClaimShop(shop.id, shop.name)

@@ -112,6 +112,7 @@
     <string name="shop_whatsapp">واتساب</string>
     <string name="shop_verified">موثّق</string>
     <string name="shop_watch_ad">أظهر الرقم</string>
+    <string name="shop_watch_ad_body">رقم هذا المحل يظهر بعد مشاهدة بطاقة الراعي. يبقى ظاهراً على هذا الهاتف.</string>
     <string name="shops_empty">لا توجد محلات محفوظة بعد</string>
     <string name="shops_no_match">لا محل يطابق «%1$s»</string>
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +49,13 @@ import dz.sntp.market.ui.theme.SntpColors
 fun ShopDetailScreen(
     shop: Shop,
     onBack: () -> Unit,
+    /**
+     * The number is the paid slot on the list, so the detail page honours the
+     * same rule. It used to print the phone and the WhatsApp link unconditionally,
+     * which made the rewarded unlock a tap away from being free.
+     */
+    unlocked: Boolean = true,
+    onUnlock: () -> Unit = {},
     /** Opens the ownership-claim dialog. Every claim is reviewed; nothing publishes. */
     onClaim: () -> Unit = {},
 ) {
@@ -149,24 +157,41 @@ fun ShopDetailScreen(
             SntpCard {
                 SectionHeader(title = stringResource(R.string.shop_call))
                 Spacer(Modifier.height(12.dp))
-                shop.phone?.takeIf { it.isNotBlank() }?.let { phone ->
-                    SntpButton(
-                        text = phone,
-                        onClick = { runCatching { handler.openUri("tel:$phone") } },
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Filled.Phone,
+                if (unlocked) {
+                    shop.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                        SntpButton(
+                            text = phone,
+                            onClick = { runCatching { handler.openUri("tel:$phone") } },
+                            modifier = Modifier.fillMaxWidth(),
+                            icon = Icons.Filled.Phone,
+                        )
+                    }
+                    shop.whatsapp?.takeIf { it.isNotBlank() }?.let { wa ->
+                        Spacer(Modifier.height(8.dp))
+                        SntpButton(
+                            text = stringResource(R.string.shop_whatsapp),
+                            onClick = {
+                                val digits = wa.replace("+", "").replace(" ", "")
+                                runCatching { handler.openUri("https://wa.me/$digits") }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            style = SntpButtonStyle.Secondary,
+                        )
+                    }
+                } else {
+                    // Same locked affordance as the list row, so the number is
+                    // never reachable by simply opening the card.
+                    Text(
+                        text = stringResource(R.string.shop_watch_ad_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SntpColors.TextSecondary,
                     )
-                }
-                shop.whatsapp?.takeIf { it.isNotBlank() }?.let { wa ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     SntpButton(
-                        text = stringResource(R.string.shop_whatsapp),
-                        onClick = {
-                            val digits = wa.replace("+", "").replace(" ", "")
-                            runCatching { handler.openUri("https://wa.me/$digits") }
-                        },
+                        text = stringResource(R.string.shop_watch_ad),
+                        onClick = onUnlock,
                         modifier = Modifier.fillMaxWidth(),
-                        style = SntpButtonStyle.Secondary,
+                        icon = Icons.Filled.Lock,
                     )
                 }
             }

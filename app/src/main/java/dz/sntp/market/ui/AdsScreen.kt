@@ -115,7 +115,13 @@ private fun AdCard(ad: AdItem) {
                 ad.whatsapp?.takeIf { it.isNotBlank() }?.let { wa ->
                     SntpMiniAction(
                         text = stringResource(R.string.shop_whatsapp),
-                        onClick = { runCatching { handler.openUri("https://wa.me/$wa") } },
+                        onClick = {
+                            // Same normalisation as the shops list: a stored number
+                            // with «+» or spaces produced a wa.me link that opened
+                            // WhatsApp's error page instead of the chat.
+                            val digits = wa.replace("+", "").replace(" ", "")
+                            runCatching { handler.openUri("https://wa.me/$digits") }
+                        },
                     )
                 }
             }
