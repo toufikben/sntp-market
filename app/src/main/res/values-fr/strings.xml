@@ -114,6 +114,7 @@
     <string name="settings_battery_desc">Certains téléphones coupent les notifications. Choisissez SNTP dans la liste et excluez-le de l\'optimisation de la batterie</string>
     <string name="settings_open">Ouvrir</string>
     <string name="settings_reputation">Votre fiabilité</string>
+    <string name="settings_reputation_desc">Poids de votre vote dans le consensus — monte quand votre vote suit le résultat annoncé</string>
     <string name="settings_reputation_value">Votre fiabilité : %1$s</string>
     <string name="settings_theme">Apparence</string>
     <string name="settings_theme_desc">Le mode sombre repose les yeux avant l\'aube</string>

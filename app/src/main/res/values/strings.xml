@@ -146,6 +146,7 @@
     <string name="settings_battery_desc">بعض الهواتف توقف الإشعارات. اختر SNTP من القائمة واستثنه من توفير الطاقة</string>
     <string name="settings_open">فتح</string>
     <string name="settings_reputation">موثوقيتك</string>
+    <string name="settings_reputation_desc">وزن صوتك في الإجماع — يرتفع عندما يتفق تصويتك مع النتيجة المعلنة</string>
     <string name="settings_reputation_value">موثوقيتك: %1$s</string>
     <string name="settings_theme">المظهر</string>
     <string name="settings_theme_desc">الوضع الداكن مريح للعين قبل الفجر</string>

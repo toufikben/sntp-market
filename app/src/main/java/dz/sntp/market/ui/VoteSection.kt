@@ -3,9 +3,11 @@ package dz.sntp.market.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -88,7 +90,12 @@ fun VoteSection(
         Spacer(Modifier.height(16.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                // Both targets take the height of the taller label: at 200% text
+                // the French «Je suis au marché — ouvert» needs three lines, and
+                // a fixed two-line cap cut the one word that carries the vote.
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             VoteButton(
@@ -96,7 +103,9 @@ fun VoteSection(
                 icon = Icons.Filled.CheckCircle,
                 background = SntpColors.Open,
                 enabled = !voting,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
                 onClick = { onVote("open") },
             )
             VoteButton(
@@ -104,7 +113,9 @@ fun VoteSection(
                 icon = Icons.Filled.Close,
                 background = SntpColors.Closed,
                 enabled = !voting,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
                 onClick = { onVote("closed") },
             )
         }
@@ -170,7 +181,6 @@ private fun VoteButton(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
             )
         }
     }

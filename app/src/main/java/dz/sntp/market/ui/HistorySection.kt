@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -258,9 +260,16 @@ private fun DayCell(date: LocalDate, status: String?, isToday: Boolean) {
     )
 
     val shape = RoundedCornerShape(10.dp)
+    // A square cell at 200% text is about 41dp tall while the number needs 38dp
+    // of line box plus padding, so on a narrow phone the digit was clipped by
+    // the shape. Past 130% the cell keeps its width but takes a minimum height
+    // instead of a fixed ratio.
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     val base = Modifier
         .fillMaxWidth()
-        .aspectRatio(1f)
+        .then(
+            if (largeText) Modifier.heightIn(min = 48.dp) else Modifier.aspectRatio(1f)
+        )
         .clip(shape)
         .background(bg)
     val framed = if (isToday) base.border(2.dp, SntpColors.DeepGreen, shape) else base

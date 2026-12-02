@@ -348,6 +348,14 @@ private fun ReputationRow(reputation: Int) {
                 trackColor = SntpColors.Divider,
                 strokeCap = StrokeCap.Round,
             )
+            Spacer(Modifier.height(6.dp))
+            // «100 / 180» alone is a score with no meaning: 180 is the ceiling
+            // where a vote carries 1.8 weight, and nothing on screen said so.
+            Text(
+                text = stringResource(R.string.settings_reputation_desc),
+                style = MaterialTheme.typography.labelSmall,
+                color = SntpColors.TextSecondary,
+            )
         }
     }
 }
