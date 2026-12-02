@@ -1,6 +1,7 @@
 ﻿package dz.sntp.market.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,10 +11,18 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dz.sntp.market.R
 import dz.sntp.market.data.repo.MarketRepository
+import dz.sntp.market.ui.components.SectionHeader
+import dz.sntp.market.ui.components.SntpCard
+import dz.sntp.market.ui.components.SntpDivider
+import dz.sntp.market.ui.components.SntpInfoBanner
 import dz.sntp.market.ui.theme.SntpColors
 import dz.sntp.market.util.MarketTime
 import java.time.LocalDate
@@ -63,148 +77,152 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured:
     val olderLabel = stringResource(R.string.history_prev_month)
     val newerLabel = stringResource(R.string.history_next_month)
 
-    Text(
-        text = stringResource(R.string.history_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = SntpColors.TextPrimary,
-        fontWeight = FontWeight.Bold,
-    )
-    Spacer(Modifier.height(4.dp))
-    Text(
-        text = stringResource(R.string.history_legend),
-        style = MaterialTheme.typography.labelSmall,
-        color = SntpColors.TextSecondary,
-    )
-    Spacer(Modifier.height(16.dp))
+    SntpCard {
+        SectionHeader(title = stringResource(R.string.history_title))
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            LegendDot(SntpColors.Open, stringResource(R.string.status_open))
+            LegendDot(SntpColors.Closed, stringResource(R.string.status_closed))
+            LegendDot(SntpColors.Unknown, stringResource(R.string.status_unknown))
+        }
+        Spacer(Modifier.height(12.dp))
+        SntpDivider()
+        Spacer(Modifier.height(6.dp))
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = MarketTime.monthLabel(month, displayLocale()),
-            style = MaterialTheme.typography.titleLarge,
-            color = SntpColors.DeepGreen,
-            fontWeight = FontWeight.Black,
-            modifier = Modifier.weight(1f),
-        )
-        // Only drawn when there is somewhere to go, so a market with one month of
-        // history does not show two dead arrows.
-        //
-        // The glyph is chosen by layout direction, not hardcoded: in an RTL layout
-        // "older" is to the right, and a fixed "‹" pointed the Arabic user at the
-        // wrong month. The description carries the meaning for a screen reader,
-        // because a bare chevron has none.
-        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        if (canGoOlder) {
-            TextButton(onClick = { shownMonth++ }) {
-                Text(
-                    text = if (rtl) "\u203a" else "\u2039",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = SntpColors.DeepGreen,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics {
-                        contentDescription = olderLabel
-                    },
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The glyph is chosen by layout direction, not hardcoded: in an RTL
+            // layout "older" is to the right, and a fixed "‹" pointed the Arabic
+            // user at the wrong month. The description carries the meaning for a
+            // screen reader, because a bare chevron has none.
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            IconButton(onClick = { shownMonth++ }, enabled = canGoOlder) {
+                Icon(
+                    imageVector = if (rtl) Icons.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowLeft,
+                    contentDescription = olderLabel,
+                    tint = if (canGoOlder) SntpColors.DeepGreen else SntpColors.Divider,
+                )
+            }
+            Text(
+                text = MarketTime.monthLabel(month, displayLocale()),
+                style = MaterialTheme.typography.titleLarge,
+                color = SntpColors.DeepGreen,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { shownMonth-- }, enabled = canGoNewer) {
+                Icon(
+                    imageVector = if (rtl) Icons.Filled.KeyboardArrowLeft else Icons.Filled.KeyboardArrowRight,
+                    contentDescription = newerLabel,
+                    tint = if (canGoNewer) SntpColors.DeepGreen else SntpColors.Divider,
                 )
             }
         }
-        if (canGoNewer) {
-            TextButton(onClick = { shownMonth-- }) {
-                Text(
-                    text = if (rtl) "\u2039" else "\u203a",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = SntpColors.DeepGreen,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics {
-                        contentDescription = newerLabel
-                    },
-                )
-            }
-        }
-    }
-    Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
-    val firstDay = month.atDay(1)
-    val leading = firstDay.dayOfWeek.value - 1        // Monday-first grid
-    val days = month.lengthOfMonth()
-    val cells = leading + days
-    val rows = (cells + 6) / 7
+        val firstDay = month.atDay(1)
+        val leading = firstDay.dayOfWeek.value - 1        // Monday-first grid
+        val days = month.lengthOfMonth()
+        val cells = leading + days
+        val rows = (cells + 6) / 7
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(rows) { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                repeat(7) { col ->
-                    val index = row * 7 + col
-                    val dayNum = index - leading + 1
-                    Box(Modifier.weight(1f)) {
-                        if (dayNum in 1..days) {
-                            DayCell(
-                                date = month.atDay(dayNum),
-                                status = history[month.atDay(dayNum).toString()],
-                                isToday = month.atDay(dayNum) == today,
-                            )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(rows) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    repeat(7) { col ->
+                        val index = row * 7 + col
+                        val dayNum = index - leading + 1
+                        Box(Modifier.weight(1f)) {
+                            if (dayNum in 1..days) {
+                                DayCell(
+                                    date = month.atDay(dayNum),
+                                    status = history[month.atDay(dayNum).toString()],
+                                    isToday = month.atDay(dayNum) == today,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-    }
 
-    Spacer(Modifier.height(16.dp))
-    // The grid draws one month, so the message must answer for that month. It used
-    // to test the whole 120-day map: with rows from last month and none this month,
-    // the grid was blank and *neither* message appeared — a month of empty squares
-    // with nothing saying why.
-    val monthKey = month.toString()          // "2026-11"
-    val monthHasRows = history.keys.any { it.startsWith(monthKey) }
-    // Offline, the only thing this screen knows is what the last copy held. Saying
-    // «تعذّر تحميل السجل» over a month the copy simply has no rows for claimed a
-    // failed request that did not fail — the read succeeded and the archive is
-    // what is thin. The caveat line is the same one drawn under a populated grid,
-    // because it is the only claim that is true either way.
-    if (!configured) {
-        // A build without a server is not offline. It used to print «لا يوجد اتصال»
-        // over a working 4G connection, blaming the network for a missing URL and
-        // telling the trader to wait for something that would never change.
-        Text(
-            text = stringResource(R.string.history_not_configured),
-            style = MaterialTheme.typography.bodyMedium,
-            color = SntpColors.TextSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+        Spacer(Modifier.height(14.dp))
+        // The grid draws one month, so the message must answer for that month. It used
+        // to test the whole 120-day map: with rows from last month and none this month,
+        // the grid was blank and *neither* message appeared — a month of empty squares
+        // with nothing saying why.
+        val monthKey = month.toString()          // "2026-11"
+        val monthHasRows = history.keys.any { it.startsWith(monthKey) }
+        // Offline, the only thing this screen knows is what the last copy held. Saying
+        // «تعذّر تحميل السجل» over a month the copy simply has no rows for claimed a
+        // failed request that did not fail — the read succeeded and the archive is
+        // what is thin. The caveat line is the same one drawn under a populated grid,
+        // because it is the only claim that is true either way.
+        when {
+            !configured -> {
+                // A build without a server is not offline. It used to print «لا يوجد اتصال»
+                // over a working 4G connection, blaming the network for a missing URL and
+                // telling the trader to wait for something that would never change.
+                SntpInfoBanner(
+                    text = stringResource(R.string.history_not_configured),
+                    icon = Icons.Filled.Info,
+                    foreground = SntpColors.Closed,
+                    background = SntpColors.ClosedBg,
+                )
+            }
+
+            fromCache -> {
+                SntpInfoBanner(
+                    text = stringResource(
+                        if (history.isEmpty()) R.string.history_offline else R.string.history_cached
+                    ),
+                    icon = Icons.Filled.Info,
+                    foreground = SntpColors.Unknown,
+                    background = SntpColors.UnknownBg,
+                )
+            }
+
+            !monthHasRows -> {
+                Text(
+                    // "No record yet" is a claim about the *market*, and it is only true for
+                    // the month we are still in: the archive starts now. Any earlier month
+                    // came back empty because nothing was recorded then, which is a
+                    // different sentence.
+                    text = stringResource(
+                        if (month == currentMonth) R.string.history_empty
+                        else R.string.history_month_empty
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SntpColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color),
         )
-    } else if (fromCache) {
+        Spacer(Modifier.width(6.dp))
         Text(
-            text = stringResource(
-                if (history.isEmpty()) R.string.history_offline else R.string.history_cached
-            ),
-            style = if (history.isEmpty()) {
-                MaterialTheme.typography.bodyMedium
-            } else {
-                MaterialTheme.typography.labelSmall
-            },
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
             color = SntpColors.TextSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    } else if (!monthHasRows) {
-        Text(
-            // "No record yet" is a claim about the *market*, and it is only true for
-            // the month we are still in: the archive starts now. Any earlier month
-            // came back empty because nothing was recorded then, which is a
-            // different sentence.
-            text = stringResource(
-                if (month == currentMonth) R.string.history_empty
-                else R.string.history_month_empty
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = SntpColors.TextSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+            maxLines = 1,
         )
     }
 }
@@ -240,13 +258,16 @@ private fun DayCell(date: LocalDate, status: String?, isToday: Boolean) {
         stateLabel,
     )
 
+    val shape = RoundedCornerShape(10.dp)
+    val base = Modifier
+        .fillMaxWidth()
+        .aspectRatio(1f)
+        .clip(shape)
+        .background(bg)
+    val framed = if (isToday) base.border(2.dp, SntpColors.DeepGreen, shape) else base
+
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
-            .semantics(mergeDescendants = true) { contentDescription = label },
+        modifier = framed.semantics(mergeDescendants = true) { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -257,5 +278,3 @@ private fun DayCell(date: LocalDate, status: String?, isToday: Boolean) {
         )
     }
 }
-
-

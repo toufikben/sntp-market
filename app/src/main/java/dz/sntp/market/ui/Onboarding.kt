@@ -7,18 +7,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,13 +29,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dz.sntp.market.R
+import dz.sntp.market.ui.components.BrandMark
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
 import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.ui.theme.SntpDimens
+import dz.sntp.market.ui.theme.SntpShape
 
 private data class Page(val title: Int, val body: Int)
 
@@ -45,13 +54,15 @@ private val PAGES = listOf(
 
 /**
  * Three short screens shown only on first launch. Kept dependency-free (no
- * pager library) and readable at large text sizes: the page is a plain column
- * and the three dots are decoration, never the only way to know where you are.
+ * pager library) and readable at large text sizes: the page is a plain column,
+ * the step label states where you are in words, and the three dots are
+ * decoration rather than the only indicator.
  */
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
     var page by remember { mutableIntStateOf(0) }
     val current = PAGES[page]
+    val stepLabel = stringResource(R.string.onboard_step, page + 1, PAGES.size)
 
     Column(
         modifier = Modifier
@@ -59,14 +70,24 @@ fun OnboardingScreen(onDone: () -> Unit) {
             .background(SntpColors.Sand)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 28.dp, vertical = 24.dp),
+            .padding(horizontal = SntpDimens.lg, vertical = SntpDimens.sm),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        TextButton(
-            onClick = onDone,
-            modifier = Modifier.align(Alignment.End),
-        ) {
-            Text(stringResource(R.string.onboard_skip), color = SntpColors.TextSecondary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BrandMark(size = 38.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleMedium,
+                color = SntpColors.TextPrimary,
+                fontWeight = FontWeight.Black,
+            )
+            Spacer(Modifier.weight(1f))
+            SntpButton(
+                text = stringResource(R.string.onboard_skip),
+                onClick = onDone,
+                style = SntpButtonStyle.Ghost,
+            )
         }
 
         Column(
@@ -75,76 +96,97 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                color = SntpColors.DeepGreen,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(28.dp))
-            Text(
-                text = stringResource(current.title),
-                style = MaterialTheme.typography.titleLarge,
-                color = SntpColors.TextPrimary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(current.body),
-                style = MaterialTheme.typography.bodyLarge,
-                color = SntpColors.TextSecondary,
-                textAlign = TextAlign.Center,
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = "Page ${page + 1}/${PAGES.size}" },
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(PAGES.size) { index ->
-                Box(
-                    Modifier
-                        .padding(horizontal = 4.dp)
-                        .size(if (index == page) 10.dp else 7.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (index == page) SntpColors.DeepGreen else SntpColors.Divider,
-                        ),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(SntpShape.hero))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(SntpColors.DeepGreenDark, SntpColors.BrandBar),
+                        )
+                    ),
+            ) {
+                // The step number is a watermark, not content: the step is spelled
+                // out in the pill, so a screen reader never has to guess what "1"
+                // floating in the corner means.
+                Text(
+                    text = "${page + 1}",
+                    fontSize = 132.sp,
+                    fontWeight = FontWeight.Black,
+                    color = SntpColors.TextOnDark.copy(alpha = 0.07f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 12.dp, y = (-30).dp),
                 )
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 28.dp)) {
+                    Text(
+                        text = stepLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.Amber,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(SntpDimens.sm))
+                    Text(
+                        text = stringResource(current.title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = SntpColors.TextOnDark,
+                        fontWeight = FontWeight.Black,
+                    )
+                    Spacer(Modifier.height(SntpDimens.sm))
+                    Text(
+                        text = stringResource(current.body),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = SntpColors.TextOnDark.copy(alpha = 0.84f),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(SntpDimens.xl))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = stepLabel },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(PAGES.size) { index ->
+                    Box(
+                        Modifier
+                            .padding(horizontal = 3.dp)
+                            .height(8.dp)
+                            .width(if (index == page) 24.dp else 8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (index == page) SntpColors.DeepGreen else SntpColors.Divider,
+                            ),
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(18.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(SntpDimens.sm),
         ) {
             if (page > 0) {
-                TextButton(
+                SntpButton(
+                    text = stringResource(R.string.back),
                     onClick = { page -= 1 },
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.back), color = SntpColors.TextSecondary)
-                }
-            } else {
-                Spacer(Modifier.weight(1f))
+                    style = SntpButtonStyle.Secondary,
+                )
             }
-            TextButton(
+            SntpButton(
+                text = stringResource(
+                    if (page == PAGES.lastIndex) R.string.onboard_start else R.string.onboard_next,
+                ),
                 onClick = {
                     if (page == PAGES.lastIndex) onDone() else page += 1
                 },
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    stringResource(if (page == PAGES.lastIndex) R.string.onboard_start else R.string.onboard_next),
-                    color = SntpColors.DeepGreen,
-                )
-            }
+            )
         }
     }
 }

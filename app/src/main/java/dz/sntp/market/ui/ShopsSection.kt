@@ -11,16 +11,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,9 +41,15 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
 import dz.sntp.market.data.model.Shop
+import dz.sntp.market.ui.components.EmptyState
+import dz.sntp.market.ui.components.SectionHeader
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpCard
+import dz.sntp.market.ui.components.SntpMiniAction
 import dz.sntp.market.ui.theme.SntpColors
 import dz.sntp.market.util.ArabicText
 
@@ -67,53 +81,86 @@ fun ShopsSection(
         }
     }
 
-    Text(
-        text = stringResource(R.string.shops_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = SntpColors.TextPrimary,
-        fontWeight = FontWeight.Bold,
+    SectionHeader(
+        title = stringResource(R.string.shops_title),
+        trailing = {
+            SntpMiniAction(
+                text = stringResource(R.string.shop_add),
+                icon = Icons.Filled.Add,
+                onClick = onAddShop,
+            )
+        },
     )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
 
     OutlinedTextField(
         value = query,
         onValueChange = { query = it },
-        label = { Text(stringResource(R.string.shops_search)) },
+        placeholder = { Text(stringResource(R.string.shops_search)) },
         singleLine = true,
+        leadingIcon = {
+            Icon(
+                Icons.Filled.Search,
+                contentDescription = null,
+                tint = SntpColors.TextSecondary,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        trailingIcon = if (query.isNotBlank()) {
+            {
+                IconButton(onClick = { query = "" }) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.close),
+                        tint = SntpColors.TextSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = SntpColors.DeepGreen,
             unfocusedBorderColor = SntpColors.Divider,
-            focusedLabelColor = SntpColors.DeepGreen,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            cursorColor = SntpColors.DeepGreen,
         ),
         modifier = Modifier.fillMaxWidth(),
     )
 
-    Spacer(Modifier.height(8.dp))
-    TextButton(onClick = onAddShop) {
-        Text(stringResource(R.string.shop_add), color = SntpColors.DeepGreen)
-    }
-
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(14.dp))
 
     if (filtered.isEmpty()) {
         // An empty directory and a search that matched nothing are two different
         // facts. The tab printed "لا توجد محلات محفوظة بعد" — no shops saved yet —
         // over a full directory whenever a typo missed, telling the trader the
         // market has no shops instead of that the word was wrong.
-        Text(
-            text = if (query.isBlank()) {
-                stringResource(R.string.shops_empty)
-            } else {
-                stringResource(R.string.shops_no_match, query.trim())
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = SntpColors.TextSecondary,
-        )
+        if (query.isBlank()) {
+            EmptyState(
+                title = stringResource(R.string.shops_empty),
+                icon = Icons.Filled.ShoppingCart,
+                action = {
+                    SntpButton(
+                        text = stringResource(R.string.shop_add),
+                        onClick = onAddShop,
+                        icon = Icons.Filled.Add,
+                    )
+                },
+            )
+        } else {
+            EmptyState(
+                title = stringResource(R.string.shops_no_match, query.trim()),
+                icon = Icons.Filled.Search,
+            )
+        }
         return
     }
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         filtered.forEach { shop ->
             ShopRow(
                 shop = shop,
@@ -122,7 +169,6 @@ fun ShopsSection(
                 onUnlock = { onUnlock(shop) },
                 onOpen = { onOpenShop(shop) },
             )
-            HorizontalDivider(color = SntpColors.Divider.copy(alpha = 0.5f))
         }
     }
 }
@@ -136,19 +182,49 @@ private fun ShopRow(
     onOpen: () -> Unit,
 ) {
     val uri = LocalUriHandler.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+    val initial = shop.name.trim().firstOrNull()?.toString() ?: "•"
+
+    SntpCard(
+        onClick = onOpen,
+        contentPadding = 14.dp,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clickable(onClick = onOpen),
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SntpColors.SandDim),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = shop.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = SntpColors.TextPrimary,
-                    fontWeight = FontWeight.SemiBold,
+                    text = initial,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = SntpColors.DeepGreen,
+                    fontWeight = FontWeight.Black,
                 )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = shop.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SntpColors.TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (shop.isVerified) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = stringResource(R.string.shop_verified),
+                            tint = SntpColors.Open,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
                 val sub = listOfNotNull(
                     shop.category,
                     shop.shopNumber?.let { "#$it" },
@@ -158,54 +234,49 @@ private fun ShopRow(
                         text = sub,
                         style = MaterialTheme.typography.labelSmall,
                         color = SntpColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            if (shop.isVerified) {
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(SntpColors.OpenBg)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.shop_verified),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SntpColors.Open,
-                    )
+
+                if (shop.hasPhone) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isPro || unlocked) {
+                            SntpMiniAction(
+                                text = stringResource(R.string.shop_call),
+                                icon = Icons.Filled.Phone,
+                                onClick = {
+                                    runCatching { uri.openUri("tel:${shop.phone}") }
+                                },
+                            )
+                            shop.whatsapp?.let { wa ->
+                                SntpMiniAction(
+                                    text = stringResource(R.string.shop_whatsapp),
+                                    onClick = {
+                                        val digits = wa.replace("+", "").replace(" ", "")
+                                        runCatching { uri.openUri("https://wa.me/$digits") }
+                                    },
+                                )
+                            }
+                        } else {
+                            SntpMiniAction(
+                                text = stringResource(R.string.shop_watch_ad),
+                                icon = Icons.Filled.Lock,
+                                tint = SntpColors.AmberDark,
+                                onClick = onUnlock,
+                            )
+                        }
+                    }
                 }
             }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!shop.hasPhone) {
-                Text(
-                    text = "—",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SntpColors.TextSecondary,
-                )
-            } else if (isPro || unlocked) {
-                TextButton(onClick = {
-                    runCatching { uri.openUri("tel:${shop.phone}") }
-                }) { Text(stringResource(R.string.shop_call), color = SntpColors.DeepGreen) }
-
-                shop.whatsapp?.let { wa ->
-                    TextButton(onClick = {
-                        val digits = wa.replace("+", "").replace(" ", "")
-                        runCatching { uri.openUri("https://wa.me/$digits") }
-                    }) { Text(stringResource(R.string.shop_whatsapp), color = SntpColors.DeepGreen) }
-                }
-            } else {
-                TextButton(onClick = onUnlock) {
-                    Text(
-                        stringResource(R.string.shop_watch_ad),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SntpColors.AmberDark,
-                    )
-                }
-            }
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = SntpColors.TextSecondary,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

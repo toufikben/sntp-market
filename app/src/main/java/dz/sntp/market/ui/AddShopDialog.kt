@@ -1,23 +1,41 @@
 package dz.sntp.market.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
+import dz.sntp.market.ui.components.IconTile
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
+import dz.sntp.market.ui.components.SntpInfoBanner
+import dz.sntp.market.ui.components.SntpMiniAction
 import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.ui.theme.SntpShape
 
 /**
  * A shop submission, or an ownership claim on a shop that already exists.
@@ -41,6 +59,8 @@ fun AddShopDialog(
     var name by remember(claiming) { mutableStateOf("") }
     var category by remember(claiming) { mutableStateOf("") }
     var phone by remember(claiming) { mutableStateOf("") }
+
+    val success = result == "pending" || result == "photo_ready"
     val message = when (result) {
         "pending" -> stringResource(R.string.shop_submitted)
         "invalid_name" -> stringResource(R.string.shop_invalid_name)
@@ -52,30 +72,49 @@ fun AddShopDialog(
         "offline", "failed" -> stringResource(R.string.shop_submit_failed)
         else -> null
     }
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(SntpShape.sheet),
         title = {
-            Text(
-                stringResource(
-                    if (claiming == null) R.string.shop_add else R.string.shop_claim,
-                ),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconTile(
+                    icon = if (claiming == null) Icons.Filled.Add else Icons.Filled.Edit,
+                    tint = SntpColors.DeepGreen,
+                    background = SntpColors.DeepGreen.copy(alpha = 0.10f),
+                    size = 40.dp,
+                    corner = 12.dp,
+                    iconSize = 20.dp,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = stringResource(
+                        if (claiming == null) R.string.shop_add else R.string.shop_claim,
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = SntpColors.TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         },
         text = {
-            Column {
+            Column(Modifier.fillMaxWidth()) {
                 if (claiming != null) {
                     Text(
-                        claiming,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = SntpColors.TextSecondary,
+                        text = claiming,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = SntpColors.DeepGreen,
+                        fontWeight = FontWeight.Bold,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                 }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.shop_name)) },
                     singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -83,6 +122,7 @@ fun AddShopDialog(
                     onValueChange = { category = it },
                     label = { Text(stringResource(R.string.shop_category)) },
                     singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -90,33 +130,50 @@ fun AddShopDialog(
                     onValueChange = { phone = it },
                     label = { Text(stringResource(R.string.shop_phone)) },
                     singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(4.dp))
-                TextButton(onClick = onUseLocation) {
-                    Text(stringResource(R.string.shop_use_location), color = SntpColors.DeepGreen)
-                }
-                TextButton(onClick = onPickPhoto) {
-                    Text(stringResource(R.string.shop_add_photo), color = SntpColors.DeepGreen)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SntpMiniAction(
+                        text = stringResource(R.string.shop_use_location),
+                        icon = Icons.Filled.LocationOn,
+                        onClick = onUseLocation,
+                    )
+                    SntpMiniAction(
+                        text = stringResource(R.string.shop_add_photo),
+                        icon = Icons.Filled.Add,
+                        onClick = onPickPhoto,
+                    )
                 }
                 if (message != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(message, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.height(12.dp))
+                    SntpInfoBanner(
+                        text = message,
+                        icon = if (success) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                        foreground = if (success) SntpColors.Open else SntpColors.Closed,
+                        background = if (success) SntpColors.OpenBg else SntpColors.ClosedBg,
+                    )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onSubmit(
-                    name,
-                    category.takeIf { it.isNotBlank() },
-                    phone.takeIf { it.isNotBlank() },
-                )
-            }) {
-                Text(stringResource(R.string.shop_submit))
-            }
+            SntpButton(
+                text = stringResource(R.string.shop_submit),
+                onClick = {
+                    onSubmit(
+                        name,
+                        category.takeIf { it.isNotBlank() },
+                        phone.takeIf { it.isNotBlank() },
+                    )
+                },
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            SntpButton(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss,
+                style = SntpButtonStyle.Ghost,
+            )
         },
     )
 }

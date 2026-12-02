@@ -1,23 +1,46 @@
 package dz.sntp.market.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
 import dz.sntp.market.data.model.Shop
+import dz.sntp.market.ui.components.SectionHeader
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
+import dz.sntp.market.ui.components.SntpCard
+import dz.sntp.market.ui.components.SntpDivider
+import dz.sntp.market.ui.components.StatusPill
 import dz.sntp.market.ui.theme.SntpColors
 
 /** Full shop card: description, phone and a directions button only when pinned. */
@@ -32,70 +55,174 @@ fun ShopDetailScreen(
     // The app ships `values/` (Arabic) and `values-fr/` only, so a phone set to
     // English shows Arabic. Reading the raw device locale picked the French
     // description on a phone whose every other word is Arabic.
-    val language = dz.sntp.market.util.appLanguage(androidx.compose.ui.platform.LocalContext.current)
+    val language = dz.sntp.market.util.appLanguage(LocalContext.current)
+    val initial = shop.name.trim().firstOrNull()?.toString() ?: "•"
+
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 20.dp),
     ) {
-        TextButton(onClick = onBack) {
-            Text(stringResource(R.string.back), color = SntpColors.DeepGreen)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = shop.name,
-            style = MaterialTheme.typography.headlineSmall,
-            color = SntpColors.TextPrimary,
-            fontWeight = FontWeight.Bold,
-        )
-        val description = if (language == "ar") shop.descriptionAr else shop.descriptionFr
-        if (!description.isNullOrBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Text(description, color = SntpColors.TextPrimary)
-        }
-        val sub = listOfNotNull(
-            shop.category,
-            shop.shopNumber?.let { "#$it" },
-        ).joinToString(" · ")
-        if (sub.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
-            Text(sub, color = SntpColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
-        }
-        if (shop.hasPhone) {
-            Spacer(Modifier.height(12.dp))
-            TextButton(onClick = { runCatching { handler.openUri("tel:${shop.phone}") } }) {
-                Text(stringResource(R.string.shop_call), color = SntpColors.DeepGreen)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = SntpColors.DeepGreen,
+                )
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.shop_claim_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = SntpColors.TextSecondary,
-        )
-        TextButton(onClick = onClaim) {
-            Text(stringResource(R.string.shop_claim), color = SntpColors.DeepGreen)
-        }
-        if (shop.hasLocation) {
-            Spacer(Modifier.height(12.dp))
-            TextButton(onClick = {
-                val geo = geoUri(shop)
-                val target = geo ?: osmUri(shop)
-                if (target != null) {
-                    runCatching { handler.openUri(target) }.onFailure {
-                        osmUri(shop)?.let { osm -> runCatching { handler.openUri(osm) } }
+
+        Spacer(Modifier.height(10.dp))
+        SntpCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(SntpColors.SandDim),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = initial,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = SntpColors.DeepGreen,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = shop.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = SntpColors.TextPrimary,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val sub = listOfNotNull(
+                        shop.category,
+                        shop.shopNumber?.let { "#$it" },
+                    ).joinToString(" · ")
+                    if (sub.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = sub,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SntpColors.TextSecondary,
+                        )
                     }
                 }
-            }) {
-                Text(stringResource(R.string.shop_directions), color = SntpColors.DeepGreen)
             }
-            // Required OSM attribution whenever an OSM link is presented.
+            if (shop.isVerified) {
+                Spacer(Modifier.height(12.dp))
+                StatusPill(
+                    text = stringResource(R.string.shop_verified),
+                    foreground = SntpColors.Open,
+                    background = SntpColors.OpenBg,
+                )
+            }
+        }
+
+        val description = if (language == "ar") shop.descriptionAr else shop.descriptionFr
+        if (!description.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            SntpCard {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = SntpColors.TextPrimary,
+                )
+            }
+        }
+
+        if (shop.hasPhone || shop.whatsapp != null) {
+            Spacer(Modifier.height(12.dp))
+            SntpCard {
+                SectionHeader(title = stringResource(R.string.shop_call))
+                Spacer(Modifier.height(12.dp))
+                shop.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                    SntpButton(
+                        text = phone,
+                        onClick = { runCatching { handler.openUri("tel:$phone") } },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = Icons.Filled.Phone,
+                    )
+                }
+                shop.whatsapp?.takeIf { it.isNotBlank() }?.let { wa ->
+                    Spacer(Modifier.height(8.dp))
+                    SntpButton(
+                        text = stringResource(R.string.shop_whatsapp),
+                        onClick = {
+                            val digits = wa.replace("+", "").replace(" ", "")
+                            runCatching { handler.openUri("https://wa.me/$digits") }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        style = SntpButtonStyle.Secondary,
+                    )
+                }
+            }
+        }
+
+        if (shop.hasLocation) {
+            Spacer(Modifier.height(12.dp))
+            SntpCard {
+                SectionHeader(title = stringResource(R.string.shop_directions))
+                Spacer(Modifier.height(12.dp))
+                SntpButton(
+                    text = stringResource(R.string.shop_directions),
+                    onClick = {
+                        val geo = geoUri(shop)
+                        val target = geo ?: osmUri(shop)
+                        if (target != null) {
+                            runCatching { handler.openUri(target) }.onFailure {
+                                osmUri(shop)?.let { osm -> runCatching { handler.openUri(osm) } }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Filled.LocationOn,
+                )
+                Spacer(Modifier.height(8.dp))
+                // Required OSM attribution whenever an OSM link is presented.
+                Text(
+                    text = stringResource(R.string.map_attribution),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        SntpCard {
             Text(
-                stringResource(R.string.map_attribution),
-                style = MaterialTheme.typography.labelSmall,
+                text = stringResource(R.string.shop_claim_hint),
+                style = MaterialTheme.typography.bodyMedium,
                 color = SntpColors.TextSecondary,
             )
+            Spacer(Modifier.height(10.dp))
+            SntpDivider()
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Start,
+            ) {
+                SntpButton(
+                    text = stringResource(R.string.shop_claim),
+                    onClick = onClaim,
+                    style = SntpButtonStyle.Ghost,
+                )
+            }
         }
+
+        Spacer(Modifier.height(28.dp))
     }
 }

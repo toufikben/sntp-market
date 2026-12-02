@@ -128,8 +128,15 @@
     <string name="history_cell_label">%1$s — %2$s</string>
     <string name="history_cell_no_record">لا سجل</string>
 
+    <!-- Today details -->
+    <string name="section_details">تفاصيل اليوم</string>
+
     <!-- Settings -->
     <string name="settings_title">الإعدادات</string>
+    <string name="settings_group_alerts">التنبيهات</string>
+    <string name="settings_group_device">الهاتف</string>
+    <string name="settings_group_account">الحساب</string>
+    <string name="settings_group_support">الدعم والمعلومات</string>
     <string name="settings_notify">إشعار الصباح</string>
     <string name="settings_notify_desc">إشعار كل صباح حتى لو بقيت الحالة كما هي، وتنبيه إضافي إذا تغيّرت داخل اليوم</string>
     <string name="settings_notify_blocked">الإشعارات ممنوعة لهذا التطبيق. اسمح بها من إعدادات النظام</string>
@@ -251,6 +258,7 @@
     <string name="onboard_next">التالي</string>
     <string name="onboard_start">ابدأ</string>
     <string name="onboard_skip">تخطي</string>
+    <string name="onboard_step">الخطوة %1$d من %2$d</string>
 
     <!-- Store link -->
     <string name="store_link_title">حمّل التطبيق</string>

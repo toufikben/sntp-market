@@ -1,21 +1,39 @@
 package dz.sntp.market.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
+import dz.sntp.market.ui.components.ChoiceChip
+import dz.sntp.market.ui.components.IconTile
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
+import dz.sntp.market.ui.components.SntpInfoBanner
 import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.ui.theme.SntpShape
 
 @Composable
 fun FeedbackDialog(
@@ -29,48 +47,85 @@ fun FeedbackDialog(
         "ad" to R.string.feedback_ad,
         "other" to R.string.feedback_other,
     )
-    var kind = remember { mutableStateOf(kinds[0].first) }
-    var text = remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(kinds[0].first) }
+    var text by remember { mutableStateOf("") }
+    val success = result == "sent"
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.feedback_title)) },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(SntpShape.sheet),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconTile(
+                    icon = Icons.Filled.Info,
+                    tint = SntpColors.DeepGreen,
+                    background = SntpColors.DeepGreen.copy(alpha = 0.10f),
+                    size = 40.dp,
+                    corner = 12.dp,
+                    iconSize = 20.dp,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.feedback_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = SntpColors.TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
         text = {
-            Column {
-                kinds.forEach { (value, label) ->
-                    TextButton(onClick = { kind.value = value }) {
-                        Text(
-                            stringResource(label),
-                            color = if (kind.value == value) SntpColors.DeepGreen
-                            else SntpColors.TextSecondary,
-                        )
+            Column(Modifier.fillMaxWidth()) {
+                kinds.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        pair.forEach { (value, label) ->
+                            ChoiceChip(
+                                text = stringResource(label),
+                                selected = kind == value,
+                                onClick = { kind = value },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
-                    value = text.value,
-                    onValueChange = { text.value = it },
+                    value = text,
+                    onValueChange = { text = it },
                     label = { Text(stringResource(R.string.feedback_text)) },
                     minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (result != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(
-                            if (result == "sent") R.string.feedback_sent
-                            else R.string.feedback_failed,
+                    Spacer(Modifier.height(12.dp))
+                    SntpInfoBanner(
+                        text = stringResource(
+                            if (success) R.string.feedback_sent else R.string.feedback_failed,
                         ),
-                        style = MaterialTheme.typography.labelSmall,
+                        icon = if (success) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                        foreground = if (success) SntpColors.Open else SntpColors.Closed,
+                        background = if (success) SntpColors.OpenBg else SntpColors.ClosedBg,
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSubmit(kind.value, text.value) }) {
-                Text(stringResource(R.string.feedback_submit))
-            }
+            SntpButton(
+                text = stringResource(R.string.feedback_submit),
+                onClick = { onSubmit(kind, text) },
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            SntpButton(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss,
+                style = SntpButtonStyle.Ghost,
+            )
         },
     )
 }

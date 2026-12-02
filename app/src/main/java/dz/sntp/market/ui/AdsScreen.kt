@@ -1,110 +1,163 @@
 package dz.sntp.market.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
 import dz.sntp.market.data.model.AdItem
+import dz.sntp.market.ui.components.EmptyState
+import dz.sntp.market.ui.components.SectionHeader
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpCard
+import dz.sntp.market.ui.components.SntpMiniAction
+import dz.sntp.market.ui.components.StatusPill
 import dz.sntp.market.ui.theme.SntpColors
 
 /**
- * The offers tab is visible to free and Pro users alike. Every card carries the
- * mandatory "إعلان مدفوع / Publicité payante" badge; a card without it is a bug,
- * so the badge is emitted unconditionally at the top of the card body.
+ * The offers tab. Every card carries the mandatory «إعلان مدفوع» badge; a card
+ * without it is a bug, so the badge is the first element emitted in the card.
+ *
+ * A plain `Column`, not a `LazyColumn`: the tab already lives inside a
+ * `verticalScroll` container, and a lazy list measured with infinite height
+ * throws as soon as the list has an item. The tab was only ever exercised with
+ * an empty `ad_items` table, so the crash never fired in production.
  */
 @Composable
 fun AdsScreen(items: List<AdItem>) {
     val handler = LocalUriHandler.current
     if (items.isEmpty()) {
-        Text(
-            stringResource(R.string.ads_empty),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-            color = SntpColors.TextSecondary,
+        EmptyState(
+            title = stringResource(R.string.ads_empty),
+            body = stringResource(R.string.ad_placeholder_body),
+            icon = Icons.Filled.Star,
+            action = {
+                SntpButton(
+                    text = stringResource(R.string.ads_book),
+                    onClick = { runCatching { handler.openUri(ADS_CONTACT_URL) } },
+                )
+            },
         )
-        Spacer(Modifier.height(10.dp))
-        TextButton(
-            onClick = { runCatching { handler.openUri(ADS_CONTACT_URL) } },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.ads_book), color = SntpColors.DeepGreen)
-        }
         return
     }
-    LazyColumn {
-        items(items) { ad -> AdCard(ad) }
+
+    SectionHeader(
+        title = stringResource(R.string.tab_offers),
+        subtitle = stringResource(R.string.ad_paid_label),
+    )
+    Spacer(Modifier.height(12.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items.forEach { ad -> AdCard(ad) }
     }
 }
 
 @Composable
 private fun AdCard(ad: AdItem) {
     val handler = LocalUriHandler.current
-    Card(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                stringResource(R.string.ad_paid_label),
-                color = SntpColors.AmberDark,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-            )
+    SntpCard {
+        // The paid label is unconditional and first: it is the disclosure, not a
+        // decorative header that a layout change can quietly drop.
+        StatusPill(
+            text = stringResource(R.string.ad_paid_label),
+            foreground = SntpColors.AmberDark,
+            background = SntpColors.Amber.copy(alpha = 0.20f),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = ad.title,
+            style = MaterialTheme.typography.titleLarge,
+            color = SntpColors.TextPrimary,
+            fontWeight = FontWeight.Bold,
+        )
+        ad.description?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.height(4.dp))
-            Text(ad.title, style = MaterialTheme.typography.titleLarge, color = SntpColors.TextPrimary)
-            ad.description?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(it, color = SntpColors.TextPrimary, maxLines = 2)
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = SntpColors.TextSecondary,
+            )
+        }
+
+        if (ad.phone != null || ad.whatsapp != null || ad.url != null || (ad.lat != null && ad.lng != null)) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ad.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                    SntpMiniAction(
+                        text = phone,
+                        icon = Icons.Filled.Phone,
+                        onClick = { runCatching { handler.openUri("tel:$phone") } },
+                    )
+                }
+                ad.whatsapp?.takeIf { it.isNotBlank() }?.let { wa ->
+                    SntpMiniAction(
+                        text = stringResource(R.string.shop_whatsapp),
+                        onClick = { runCatching { handler.openUri("https://wa.me/$wa") } },
+                    )
+                }
+            }
+            if (ad.url != null || (ad.lat != null && ad.lng != null)) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ad.url?.takeIf { it.isNotBlank() }?.let { url ->
+                        SntpMiniAction(
+                            text = stringResource(R.string.shop_website),
+                            onClick = { runCatching { handler.openUri(url) } },
+                        )
+                    }
+                    if (ad.lat != null && ad.lng != null) {
+                        val lat = ad.lat
+                        val lng = ad.lng
+                        SntpMiniAction(
+                            text = stringResource(R.string.shop_directions),
+                            icon = Icons.Filled.LocationOn,
+                            onClick = {
+                                val geo = "geo:$lat,$lng?q=$lat,$lng"
+                                runCatching { handler.openUri(geo) }.onFailure {
+                                    runCatching {
+                                        handler.openUri(
+                                            "https://www.openstreetmap.org/?mlat=$lat&mlon=$lng" +
+                                                "#map=17/$lat/$lng",
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
             }
             if (ad.lat != null && ad.lng != null) {
-                TextButton(onClick = {
-                    val geo = "geo:${ad.lat},${ad.lng}?q=${ad.lat},${ad.lng}"
-                    runCatching { handler.openUri(geo) }.onFailure {
-                        runCatching {
-                            handler.openUri(
-                                "https://www.openstreetmap.org/?mlat=${ad.lat}&mlon=${ad.lng}" +
-                                    "#map=17/${ad.lat}/${ad.lng}",
-                            )
-                        }
-                    }
-                }) {
-                    Text(stringResource(R.string.shop_directions), color = SntpColors.DeepGreen)
-                }
-                Text(
-                    stringResource(R.string.map_attribution),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = SntpColors.TextSecondary,
-                )
-            }
-            ad.phone?.takeIf { it.isNotBlank() }?.let { phone ->
-                TextButton(onClick = { runCatching { handler.openUri("tel:$phone") } }) {
-                    Text(phone, color = SntpColors.DeepGreen)
-                }
-            }
-            ad.whatsapp?.takeIf { it.isNotBlank() }?.let { wa ->
-                TextButton(onClick = { runCatching { handler.openUri("https://wa.me/$wa") } }) {
-                    Text(stringResource(R.string.shop_whatsapp), color = SntpColors.DeepGreen)
-                }
-            }
-            ad.url?.takeIf { it.isNotBlank() }?.let { url ->
-                TextButton(onClick = { runCatching { handler.openUri(url) } }) {
-                    Text(stringResource(R.string.shop_website), color = SntpColors.DeepGreen)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.LocationOn,
+                        contentDescription = null,
+                        tint = SntpColors.TextSecondary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.map_attribution),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.TextSecondary,
+                    )
                 }
             }
         }

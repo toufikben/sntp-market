@@ -1,30 +1,36 @@
 package dz.sntp.market.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
 import dz.sntp.market.data.billing.BillingManager
 import dz.sntp.market.data.model.Tier
+import dz.sntp.market.ui.components.IconTile
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
+import dz.sntp.market.ui.components.SntpCard
+import dz.sntp.market.ui.components.SntpInfoBanner
+import dz.sntp.market.ui.components.StatusPill
 import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.ui.theme.SntpDimens
 
 /**
  * Three plans, prices shown even before Play answers so the offer is readable
@@ -67,25 +73,36 @@ fun UpgradeSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
+                .padding(horizontal = SntpDimens.lg)
+                .padding(bottom = SntpDimens.xl)
         ) {
-            Text(
-                text = stringResource(R.string.upgrade_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = SntpColors.TextPrimary,
-                fontWeight = FontWeight.Black,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconTile(
+                    icon = Icons.Filled.Star,
+                    tint = SntpColors.AmberDark,
+                    background = SntpColors.Amber.copy(alpha = 0.20f),
+                    size = 44.dp,
+                    corner = 14.dp,
+                    iconSize = 22.dp,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.upgrade_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = SntpColors.TextPrimary,
+                    fontWeight = FontWeight.Black,
+                )
+            }
+            Spacer(Modifier.height(SntpDimens.md))
+            SntpInfoBanner(
                 text = stringResource(R.string.upgrade_promo),
-                style = MaterialTheme.typography.bodyMedium,
-                color = SntpColors.DeepGreen,
-                fontWeight = FontWeight.SemiBold,
+                icon = Icons.Filled.Star,
+                foreground = SntpColors.AmberDark,
+                background = SntpColors.Amber.copy(alpha = 0.16f),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(SntpDimens.lg))
 
-            PlanRow(
+            PlanCard(
                 title = stringResource(R.string.plan_pro_monthly),
                 // Play's own localized price wins; the string is only the offline
                 // fallback so the offer is still readable without a connection.
@@ -99,8 +116,8 @@ fun UpgradeSheet(
                 enabled = canBuy,
                 onClick = { onBuy(BillingManager.SKU_PRO_MONTHLY) },
             )
-            HorizontalDivider(color = SntpColors.Divider)
-            PlanRow(
+            Spacer(Modifier.height(SntpDimens.sm))
+            PlanCard(
                 title = stringResource(R.string.plan_pro_yearly),
                 price = prices[BillingManager.SKU_PRO_YEARLY]
                     ?: stringResource(R.string.plan_pro_yearly_price),
@@ -109,13 +126,12 @@ fun UpgradeSheet(
                 enabled = canBuy,
                 onClick = { onBuy(BillingManager.SKU_PRO_YEARLY) },
             )
-            HorizontalDivider(color = SntpColors.Divider)
             // The Boutique plan is deliberately not offered: nothing in the app
             // implements a verified shop page or a live "open now" badge, so
             // charging 2500 DZD for it would sell features that do not exist.
             // The SKU and Tier stay in the model for when they are built.
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(SntpDimens.md))
             Text(
                 text = when {
                     buyError -> stringResource(R.string.upgrade_failed)
@@ -139,7 +155,7 @@ fun UpgradeSheet(
 }
 
 @Composable
-private fun PlanRow(
+private fun PlanCard(
     title: String,
     price: String,
     features: String,
@@ -147,50 +163,51 @@ private fun PlanRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    SntpCard(
+        containerColor = if (active) SntpColors.OpenBg else MaterialTheme.colorScheme.surface,
+        borderColor = if (active) SntpColors.Open.copy(alpha = 0.5f) else SntpColors.Divider,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = SntpColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = price,
-                style = MaterialTheme.typography.labelSmall,
-                color = SntpColors.DeepGreen,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = features,
-                style = MaterialTheme.typography.labelSmall,
-                color = SntpColors.TextSecondary,
-            )
-        }
-        if (active) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(SntpColors.OpenBg)
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.upgrade_current),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = SntpColors.Open,
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = SntpColors.TextPrimary,
                     fontWeight = FontWeight.Bold,
                 )
-            }
-        } else {
-            TextButton(onClick = onClick, enabled = enabled) {
+                Spacer(Modifier.height(2.dp))
                 Text(
+                    text = features,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+            }
+            if (active) {
+                StatusPill(
+                    text = stringResource(R.string.upgrade_current),
+                    foreground = SntpColors.Open,
+                    background = SntpColors.OpenBg,
+                )
+            }
+        }
+        Spacer(Modifier.height(SntpDimens.sm))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = price,
+                style = MaterialTheme.typography.titleLarge,
+                color = SntpColors.DeepGreen,
+                fontWeight = FontWeight.Black,
+            )
+            if (!active) {
+                SntpButton(
                     text = stringResource(R.string.upgrade_buy),
-                    color = if (enabled) SntpColors.DeepGreen else SntpColors.TextSecondary,
-                    fontWeight = FontWeight.Bold,
+                    onClick = onClick,
+                    enabled = enabled,
+                    style = SntpButtonStyle.Primary,
                 )
             }
         }

@@ -1,20 +1,39 @@
 package dz.sntp.market.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
+import dz.sntp.market.ui.components.IconTile
+import dz.sntp.market.ui.components.SegmentedChoice
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
+import dz.sntp.market.ui.components.SntpInfoBanner
+import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.ui.theme.SntpShape
 
 /**
  * One day per submission. The same form is used to add and to edit: the server
@@ -28,9 +47,11 @@ fun ForecastDialog(
     onDismiss: () -> Unit,
 ) {
     if (day == null) return
-    var open = remember(day) { mutableStateOf(true) }
-    var opensAt = remember(day) { mutableStateOf("") }
-    var closesAt = remember(day) { mutableStateOf("") }
+    var open by remember(day) { mutableStateOf(true) }
+    var opensAt by remember(day) { mutableStateOf("") }
+    var closesAt by remember(day) { mutableStateOf("") }
+
+    val success = result == "saved"
     val message = when (result) {
         "saved" -> stringResource(R.string.forecast_saved)
         "bad_time" -> stringResource(R.string.forecast_bad_time)
@@ -38,65 +59,100 @@ fun ForecastDialog(
         "offline", "failed" -> stringResource(R.string.forecast_failed)
         else -> null
     }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.forecast_title, day)) },
-        text = {
-            Column {
-                Text(
-                    stringResource(R.string.forecast_label),
-                    style = MaterialTheme.typography.labelSmall,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(SntpShape.sheet),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconTile(
+                    icon = Icons.Filled.DateRange,
+                    tint = SntpColors.DeepGreen,
+                    background = SntpColors.DeepGreen.copy(alpha = 0.10f),
+                    size = 40.dp,
+                    corner = 12.dp,
+                    iconSize = 20.dp,
                 )
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = { open.value = true }) {
+                Spacer(Modifier.width(12.dp))
+                Column {
                     Text(
+                        text = stringResource(R.string.forecast_title, day),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SntpColors.TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    // The label is part of the form, not fine print: this is a
+                    // trader forecast, never an official opening.
+                    Text(
+                        text = stringResource(R.string.forecast_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.AmberDark,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                SegmentedChoice(
+                    options = listOf(
                         stringResource(R.string.forecast_open_day),
-                        fontWeight = if (open.value) androidx.compose.ui.text.font.FontWeight.Bold
-                        else androidx.compose.ui.text.font.FontWeight.Normal,
-                    )
-                }
-                TextButton(onClick = { open.value = false }) {
-                    Text(
                         stringResource(R.string.forecast_closed_day),
-                        fontWeight = if (!open.value) androidx.compose.ui.text.font.FontWeight.Bold
-                        else androidx.compose.ui.text.font.FontWeight.Normal,
-                    )
-                }
-                if (open.value) {
-                    Spacer(Modifier.height(6.dp))
+                    ),
+                    selectedIndex = if (open) 0 else 1,
+                    onSelect = { open = it == 0 },
+                )
+                if (open) {
+                    Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
-                        value = opensAt.value,
-                        onValueChange = { opensAt.value = it },
+                        value = opensAt,
+                        onValueChange = { opensAt = it },
                         label = { Text(stringResource(R.string.forecast_opens)) },
+                        placeholder = { Text("07:00") },
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = closesAt.value,
-                        onValueChange = { closesAt.value = it },
+                        value = closesAt,
+                        onValueChange = { closesAt = it },
                         label = { Text(stringResource(R.string.forecast_closes)) },
+                        placeholder = { Text("13:00") },
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 if (message != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(message, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.height(12.dp))
+                    SntpInfoBanner(
+                        text = message,
+                        icon = if (success) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                        foreground = if (success) SntpColors.Open else SntpColors.Closed,
+                        background = if (success) SntpColors.OpenBg else SntpColors.ClosedBg,
+                    )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onSubmit(
-                    if (open.value) "open" else "closed",
-                    opensAt.value.takeIf { it.isNotBlank() },
-                    closesAt.value.takeIf { it.isNotBlank() },
-                )
-            }) {
-                Text(stringResource(R.string.forecast_submit))
-            }
+            SntpButton(
+                text = stringResource(R.string.forecast_submit),
+                onClick = {
+                    onSubmit(
+                        if (open) "open" else "closed",
+                        opensAt.takeIf { it.isNotBlank() },
+                        closesAt.takeIf { it.isNotBlank() },
+                    )
+                },
+                icon = Icons.Filled.Edit,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            SntpButton(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss,
+                style = SntpButtonStyle.Ghost,
+            )
         },
     )
 }

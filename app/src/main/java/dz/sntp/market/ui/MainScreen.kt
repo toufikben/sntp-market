@@ -11,26 +11,51 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,10 +69,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -62,7 +92,12 @@ import dz.sntp.market.data.model.Source
 import dz.sntp.market.data.model.VoteMessage
 import dz.sntp.market.notify.Notifier
 import dz.sntp.market.notify.Scheduler
+import dz.sntp.market.ui.components.BrandMark
+import dz.sntp.market.ui.components.IconTile
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
 import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.ui.theme.SntpShape
 import dz.sntp.market.ui.theme.SntpTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -368,55 +403,11 @@ private fun MainContent(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // One language for the whole header. Reading the raw locale list
-                // per item crashed on a configuration with no locales and would
-                // have mixed languages inside one menu if it ever changed.
-                val language = dz.sntp.market.util.appLanguage(context)
-                if (ui.markets.size > 1) {
-                    var expanded by remember { mutableStateOf(false) }
-                    Box {
-                        TextButton(onClick = { expanded = true }) {
-                            Text(
-                                ui.currentMarket?.name(language)
-                                    ?: stringResource(R.string.market_name),
-                                color = SntpColors.DeepGreen,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            ui.markets.forEach { m ->
-                                DropdownMenuItem(
-                                    text = { Text(m.name(language)) },
-                                    onClick = {
-                                        expanded = false
-                                        vm.selectMarket(m.slug)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        ui.currentMarket?.name(language)
-                            ?: stringResource(R.string.market_name),
-                        color = SntpColors.TextPrimary,
-                        fontWeight = FontWeight.Black,
-                    )
-                }
-                TextButton(onClick = { vm.setShowSettings(true) }) {
-                    Text(
-                        "⚙ " + stringResource(R.string.open_settings),
-                        color = SntpColors.DeepGreen,
-                    )
-                }
-            }
+            MarketTopBar(
+                ui = ui,
+                onOpenSettings = { vm.setShowSettings(true) },
+                onSelectMarket = vm::selectMarket,
+            )
 
             Box(Modifier.weight(1f)) {
                 if (ui.showSettings) {
@@ -472,19 +463,29 @@ private fun MainContent(
                     4 -> ScrollTab { AdsScreen(ui.adItems) }
                 }
             }
-            BottomBar(selected = ui.tab, onSelect = vm::selectTab)
 
-            detailShop?.let { shop ->
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(SntpColors.Sand)) {
-                    ShopDetailScreen(
-                        shop = shop,
-                        onBack = { detailShop = null },
-                        onClaim = {
-                            detailShop = null
-                            vm.showClaimShop(shop.id, shop.name)
-                        },
-                    )
-                }
+            SntpBottomBar(selected = ui.tab, onSelect = vm::selectTab)
+        }
+
+        // The shop page is a full-screen surface above the tabs, not a row inside
+        // the column: it must cover the bottom bar too, and it must not steal the
+        // height of the tab content while it is closed.
+        detailShop?.let { shop ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(SntpColors.Sand)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = { detailShop = null },
+                    onClaim = {
+                        detailShop = null
+                        vm.showClaimShop(shop.id, shop.name)
+                    },
+                )
             }
         }
 
@@ -494,7 +495,7 @@ private fun MainContent(
                 onDismiss = vm::clearToast,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 96.dp, start = 20.dp, end = 20.dp),
+                    .padding(bottom = 100.dp, start = 20.dp, end = 20.dp),
             )
         }
 
@@ -526,16 +527,22 @@ private fun MainContent(
         if (ui.confirmDeleteAccount) {
             AlertDialog(
                 onDismissRequest = vm::cancelDeleteAccount,
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(SntpShape.sheet),
                 title = { Text(stringResource(R.string.settings_delete_account)) },
                 text = { Text(stringResource(R.string.settings_delete_confirm)) },
                 confirmButton = {
                     TextButton(onClick = vm::confirmDeleteAccount) {
-                        Text(stringResource(R.string.settings_delete_account))
+                        Text(
+                            stringResource(R.string.settings_delete_account),
+                            color = SntpColors.Closed,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = vm::cancelDeleteAccount) {
-                        Text(stringResource(R.string.cancel))
+                        Text(stringResource(R.string.cancel), color = SntpColors.TextSecondary)
                     }
                 },
             )
@@ -566,6 +573,112 @@ private fun MainContent(
     }
 }
 
+/**
+ * Brand, market and the one settings door. The market name is the switcher when
+ * more than one market is configured; a bare text button used to be the only
+ * hint that other markets existed.
+ */
+@Composable
+private fun MarketTopBar(
+    ui: UiState,
+    onOpenSettings: () -> Unit,
+    onSelectMarket: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val language = dz.sntp.market.util.appLanguage(context)
+    val settingsLabel = stringResource(R.string.open_settings)
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BrandMark(size = 42.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            if (ui.markets.size > 1) {
+                var expanded by remember { mutableStateOf(false) }
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { expanded = true }
+                            .padding(end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = ui.currentMarket?.name(language)
+                                ?: stringResource(R.string.market_name),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = SntpColors.TextPrimary,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            Icons.Filled.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = SntpColors.DeepGreen,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ) {
+                        ui.markets.forEach { m ->
+                            DropdownMenuItem(
+                                text = { Text(m.name(language)) },
+                                onClick = {
+                                    expanded = false
+                                    onSelectMarket(m.slug)
+                                },
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = ui.currentMarket?.name(language)
+                        ?: stringResource(R.string.market_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = SntpColors.TextPrimary,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = stringResource(R.string.market_area),
+                style = MaterialTheme.typography.labelSmall,
+                color = SntpColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, SntpColors.Divider, CircleShape)
+                .clickable(onClick = onOpenSettings)
+                .semantics { contentDescription = settingsLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Filled.Settings,
+                contentDescription = null,
+                tint = SntpColors.DeepGreen,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
     Column(
@@ -574,28 +687,25 @@ private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
-        Spacer(Modifier.height(20.dp))
-        MarketHeader()
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(10.dp))
         StatusCard(ui)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         DetailRows(ui)
-        Spacer(Modifier.height(6.dp))
-        androidx.compose.material3.HorizontalDivider(color = SntpColors.Divider)
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
         VoteSection(
             voting = ui.voting,
             pending = ui.pendingVotes,
             onVote = onVote,
         )
-        Spacer(Modifier.height(20.dp))
-        TextButton(
+        Spacer(Modifier.height(14.dp))
+        SntpButton(
+            text = stringResource(R.string.refresh),
             onClick = { vm.refresh() },
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.refresh), color = SntpColors.DeepGreen, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(8.dp))
+            style = SntpButtonStyle.Secondary,
+            icon = Icons.Filled.Refresh,
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.settings_disclaimer),
             style = MaterialTheme.typography.labelSmall,
@@ -615,9 +725,9 @@ private fun ScrollTab(content: @Composable () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
         content()
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(32.dp))
     }
 }
 
@@ -628,8 +738,14 @@ private fun LoadingScreen() {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.material3.CircularProgressIndicator(color = SntpColors.DeepGreen)
-            Spacer(Modifier.height(16.dp))
+            BrandMark(size = 60.dp)
+            Spacer(Modifier.height(22.dp))
+            CircularProgressIndicator(
+                color = SntpColors.DeepGreen,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = stringResource(R.string.loading),
                 style = MaterialTheme.typography.bodyMedium,
@@ -640,33 +756,49 @@ private fun LoadingScreen() {
 }
 
 @Composable
-private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf(
-        R.string.tab_today,
-        R.string.tab_week,
-        R.string.tab_shops,
-        R.string.tab_history,
-        R.string.tab_offers,
+private fun SntpBottomBar(selected: Int, onSelect: (Int) -> Unit) {
+    val items: List<Pair<Int, ImageVector>> = listOf(
+        R.string.tab_today to Icons.Filled.Home,
+        R.string.tab_week to Icons.Filled.DateRange,
+        R.string.tab_shops to Icons.Filled.ShoppingCart,
+        R.string.tab_history to Icons.Filled.List,
+        R.string.tab_offers to Icons.Filled.Star,
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(SntpColors.BrandBar)
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+    NavigationBar(
+        containerColor = SntpColors.BrandBar,
+        contentColor = SntpColors.TextOnDark,
+        tonalElevation = 0.dp,
+        windowInsets = WindowInsets(0, 0, 0, 0),
     ) {
-        labels.forEachIndexed { index, labelRes ->
+        items.forEachIndexed { index, (labelRes, icon) ->
             val active = index == selected
-            TextButton(onClick = { onSelect(index) }, modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(labelRes),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (active) SntpColors.Amber else SntpColors.TextOnDark.copy(alpha = 0.65f),
-                    fontWeight = if (active) FontWeight.Black else FontWeight.Normal,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
-            }
+            NavigationBarItem(
+                selected = active,
+                onClick = { onSelect(index) },
+                icon = {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                },
+                alwaysShowLabel = true,
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = SntpColors.DeepGreenDark,
+                    selectedTextColor = SntpColors.Amber,
+                    indicatorColor = SntpColors.Amber,
+                    unselectedIconColor = SntpColors.TextOnDark.copy(alpha = 0.62f),
+                    unselectedTextColor = SntpColors.TextOnDark.copy(alpha = 0.62f),
+                ),
+            )
         }
     }
 }
@@ -685,22 +817,51 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         // retry promised an action that could not work.
         VoteMessage.FAILED -> R.string.vote_failed
     }
+    val (icon, foreground, background) = when (message) {
+        VoteMessage.SENT -> Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
+        VoteMessage.QUEUED -> Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.NEED_LOCATION ->
+            Triple(Icons.Filled.LocationOn, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.TOO_FAR ->
+            Triple(Icons.Filled.LocationOn, SntpColors.Closed, SntpColors.ClosedBg)
+        VoteMessage.ALREADY_VOTED ->
+            Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.RATE_LIMITED ->
+            Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.FAILED ->
+            Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
+    }
     LaunchedEffect(message) {
         delay(4000)
         onDismiss()
     }
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(SntpColors.DeepGreenDark)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, SntpColors.Divider),
+        shadowElevation = 10.dp,
     ) {
-        Text(
-            text = stringResource(textRes),
-            style = MaterialTheme.typography.bodyMedium,
-            color = SntpColors.TextOnDark,
-        )
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconTile(
+                icon = icon,
+                tint = foreground,
+                background = background,
+                size = 38.dp,
+                corner = 12.dp,
+                iconSize = 20.dp,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(textRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = SntpColors.TextPrimary,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

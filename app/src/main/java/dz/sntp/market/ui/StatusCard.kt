@@ -1,23 +1,38 @@
 ﻿package dz.sntp.market.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -28,69 +43,133 @@ import dz.sntp.market.data.model.Caveat
 import dz.sntp.market.data.model.MarketState
 import dz.sntp.market.data.model.MarketStatus
 import dz.sntp.market.data.model.Source
+import dz.sntp.market.ui.components.IconTile
+import dz.sntp.market.ui.components.SectionHeader
+import dz.sntp.market.ui.components.SntpCard
+import dz.sntp.market.ui.components.SntpDivider
+import dz.sntp.market.ui.components.SntpInfoBanner
 import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.ui.theme.SntpShape
 import dz.sntp.market.util.MarketTime
-
-@Composable
-fun MarketHeader() {
-    Text(
-        text = stringResource(R.string.market_name),
-        style = MaterialTheme.typography.titleLarge,
-        color = SntpColors.DeepGreen,
-        fontWeight = FontWeight.Black,
-    )
-    Text(
-        text = stringResource(R.string.market_area),
-        style = MaterialTheme.typography.labelSmall,
-        color = SntpColors.TextSecondary,
-    )
-}
 
 /**
  * The single panel the whole product exists for. Colour, word and time, so it
  * reads in one glance at arm's length.
+ *
+ * The hero is a dark green board in both themes. A pastel card tinted by status
+ * was legible but flat — it made the most important answer in the app look like
+ * every other block. The status is carried by a bright icon, the word, and the
+ * confidence bar; the board itself stays constant, so a glance at the shape is
+ * enough to find it.
  */
 @Composable
 fun StatusCard(ui: UiState) {
     val s = ui.state
-    val accent = when (s.status) {
-        MarketStatus.OPEN -> SntpColors.Open
-        MarketStatus.CLOSED -> SntpColors.Closed
-        MarketStatus.UNKNOWN -> SntpColors.Unknown
+    val icon: ImageVector = when (s.status) {
+        MarketStatus.OPEN -> Icons.Filled.CheckCircle
+        MarketStatus.CLOSED -> Icons.Filled.Lock
+        MarketStatus.UNKNOWN -> Icons.Filled.Warning
     }
-    val bg = when (s.status) {
-        MarketStatus.OPEN -> SntpColors.OpenBg
-        MarketStatus.CLOSED -> SntpColors.ClosedBg
-        MarketStatus.UNKNOWN -> SntpColors.UnknownBg
+    // Fixed bright tints: the light palette's open/closed colours are dark and
+    // vanish on the dark board. These stay readable in both themes.
+    val accent = when (s.status) {
+        MarketStatus.OPEN -> Color(0xFF7BE3A4)
+        MarketStatus.CLOSED -> Color(0xFFFFA294)
+        MarketStatus.UNKNOWN -> SntpColors.Amber
+    }
+    val confidence = when {
+        s.source == Source.ADMIN -> 1f
+        else -> s.confidence.toFloat().coerceIn(0f, 1f)
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(bg)
-            .padding(vertical = 32.dp, horizontal = 20.dp),
-        contentAlignment = Alignment.Center,
+            .clip(RoundedCornerShape(SntpShape.hero))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        SntpColors.DeepGreenDark,
+                        SntpColors.BrandBar,
+                        SntpColors.DeepGreenDark,
+                    )
+                )
+            ),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(13.dp).clip(CircleShape).background(accent))
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = statusText(s),
-                style = MaterialTheme.typography.displayLarge,
-                color = accent,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-            )
-            primaryTimeLine(s)?.let {
-                Spacer(Modifier.height(8.dp))
+        // Two hairline rings, clipped by the card. Depth without an image asset
+        // and without a drop shadow that would read as dirt on cream.
+        Box(
+            Modifier
+                .size(190.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 70.dp, y = (-84).dp)
+                .border(1.dp, SntpColors.TextOnDark.copy(alpha = 0.08f), CircleShape),
+        )
+        Box(
+            Modifier
+                .size(130.dp)
+                .align(Alignment.BottomStart)
+                .offset(x = (-52).dp, y = 62.dp)
+                .border(1.dp, SntpColors.TextOnDark.copy(alpha = 0.07f), CircleShape),
+        )
+
+        Column(Modifier.padding(horizontal = 22.dp, vertical = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconTile(
+                    icon = icon,
+                    tint = accent,
+                    background = accent.copy(alpha = 0.16f),
+                    size = 56.dp,
+                    corner = 18.dp,
+                    iconSize = 28.dp,
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = statusText(s),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = SntpColors.TextOnDark,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 2,
+                    )
+                    primaryTimeLine(s)?.let {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = SntpColors.TextOnDark.copy(alpha = 0.82f),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = it,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = SntpColors.TextPrimary,
-                    textAlign = TextAlign.Center,
+                    text = stringResource(R.string.confidence_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextOnDark.copy(alpha = 0.7f),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = confidenceText(s),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = SntpColors.Amber,
+                    fontWeight = FontWeight.Black,
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { confidence },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape),
+                color = SntpColors.Amber,
+                trackColor = SntpColors.TextOnDark.copy(alpha = 0.14f),
+                strokeCap = StrokeCap.Round,
+            )
         }
     }
 }
@@ -129,115 +208,140 @@ private fun primaryTimeLine(s: MarketState): String? = when (s.status) {
     }
 }
 
+/**
+ * The supporting facts under the hero: the day, why, who reported, where the row
+ * came from and when it was last written. Confidence lives in the hero bar, so
+ * it is not repeated here.
+ */
 @Composable
 fun DetailRows(ui: UiState) {
     val s = ui.state
 
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-            text = todayLabel(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = SntpColors.TextPrimary,
-            fontWeight = FontWeight.SemiBold,
+    SntpCard {
+        SectionHeader(
+            title = stringResource(R.string.section_details),
+            subtitle = todayLabel(),
         )
-    }
+        Spacer(Modifier.height(12.dp))
+        SntpDivider()
 
-    // The reason, if a trader gave one. A seed row carries the *timetable's* remark
-    // ("إغلاق شبه كامل"), and printing it under «السبب» — "the reason" — claimed
-    // someone had reported why, on a row where nobody reported anything. Same
-    // words, a different claim, and this screen exists to keep those apart.
-    reasonText(s)?.let {
-        InfoRow(
-            label = stringResource(
-                if (s.source == Source.SEED) R.string.usual_note_label else R.string.reason_label
-            ),
-            value = it,
+        // The reason, if a trader gave one. A seed row carries the *timetable's* remark
+        // ("إغلاق شبه كامل"), and printing it under «السبب» — "the reason" — claimed
+        // someone had reported why, on a row where nobody reported anything. Same
+        // words, a different claim, and this screen exists to keep those apart.
+        reasonText(s)?.let {
+            DetailRow(
+                icon = Icons.Filled.Info,
+                label = stringResource(
+                    if (s.source == Source.SEED) R.string.usual_note_label else R.string.reason_label
+                ),
+                value = it,
+            )
+        }
+
+        if (s.reportersCount > 0) {
+            // «أكّدوا» only when the row actually carries a verdict. `reporters_count`
+            // is every counted voter — dissenters included — and it is printed whenever
+            // it is above zero, so an «غير مؤكد» row (below the 60% threshold, or fewer
+            // than three devices) read «3 تاجراً أكّدوا» two lines under the word
+            // "unconfirmed": the app confirming itself out of its own doubt. The number
+            // is the same fact; the verb has to follow the verdict.
+            val confirmed = s.status != MarketStatus.UNKNOWN
+            DetailRow(
+                icon = Icons.Filled.Person,
+                label = "",
+                value = stringResource(
+                    if (confirmed) R.string.confirmers_count else R.string.reporters_count,
+                    s.reportersCount,
+                ),
+            )
+        }
+
+        DetailRow(
+            icon = Icons.Filled.CheckCircle,
+            label = "",
+            value = sourceText(s),
+            dim = true,
         )
-    }
 
-    InfoRow(
-        label = stringResource(R.string.confidence_label),
-        value = confidenceText(s),
-    )
+        MarketTime.stampWithDay(s.updatedAtEpochMs, displayLocale())?.let {
+            DetailRow(
+                icon = Icons.Filled.DateRange,
+                label = "",
+                value = stringResource(R.string.updated_at, it),
+                dim = true,
+            )
+        }
 
-    if (s.reportersCount > 0) {
-        // «أكّدوا» only when the row actually carries a verdict. `reporters_count`
-        // is every counted voter — dissenters included — and it is printed whenever
-        // it is above zero, so an «غير مؤكد» row (below the 60% threshold, or fewer
-        // than three devices) read «3 تاجراً أكّدوا» two lines under the word
-        // "unconfirmed": the app confirming itself out of its own doubt. The number
-        // is the same fact; the verb has to follow the verdict.
-        val confirmed = s.status != MarketStatus.UNKNOWN
-        InfoRow(
-            "",
-            stringResource(
-                if (confirmed) R.string.confirmers_count else R.string.reporters_count,
-                s.reportersCount,
-            ),
-        )
-    }
-
-    InfoRow("", sourceText(s), dim = true)
-
-    MarketTime.stampWithDay(s.updatedAtEpochMs, displayLocale())?.let {
-        InfoRow("", stringResource(R.string.updated_at, it), dim = true)
-    }
-
-    // Any answer that was not verified against the server in this launch carries the
-    // caveat. It used to cover only STALE and OFFLINE, and CACHED — a row read from
-    // disk that the server could not be asked about — drew nothing at all.
-    //
-    // Which caveat is decided by [MarketState.caveat], not here: the widget and the
-    // notification answer the same question, and three copies of the rule is how
-    // they came to disagree. A seed row is the case that was wrong — it is the
-    // usual timetable, not a report that has aged, so «آخر معلومة معروفة — غير
-    // مؤكدة الآن» claimed a confirmation had existed and lapsed, printed directly
-    // under «لا بيانات اليوم»: two lines that cannot both be true.
-    val caveat = when {
-        // A build with no server behind it is not "offline". Offline is a temporary
-        // condition the user can wait out by moving to signal; this one never
-        // clears, and the difference decides whether he keeps checking the screen
-        // for an answer that is not coming. The vote buttons are equally dead —
-        // every tap is refused — so the banner says the votes are not counted
-        // rather than letting him report the market into a queue that never drains.
-        !ui.configured -> R.string.not_configured
-        s.caveat == Caveat.OFFLINE -> R.string.offline_warning
-        s.caveat == Caveat.STALE -> R.string.stale_warning
-        else -> 0
-    }
-    if (caveat != 0) {
-        Spacer(Modifier.height(10.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(SntpColors.UnknownBg)
-                .padding(12.dp)
-        ) {
-            Text(
+        // Any answer that was not verified against the server in this launch carries the
+        // caveat. It used to cover only STALE and OFFLINE, and CACHED — a row read from
+        // disk that the server could not be asked about — drew nothing at all.
+        //
+        // Which caveat is decided by [MarketState.caveat], not here: the widget and the
+        // notification answer the same question, and three copies of the rule is how
+        // they came to disagree. A seed row is the case that was wrong — it is the
+        // usual timetable, not a report that has aged, so «آخر معلومة معروفة — غير
+        // مؤكدة الآن» claimed a confirmation had existed and lapsed, printed directly
+        // under «لا بيانات اليوم»: two lines that cannot both be true.
+        val caveat = when {
+            // A build with no server behind it is not "offline". Offline is a temporary
+            // condition the user can wait out by moving to signal; this one never
+            // clears, and the difference decides whether he keeps checking the screen
+            // for an answer that is not coming. The vote buttons are equally dead —
+            // every tap is refused — so the banner says the votes are not counted
+            // rather than letting him report the market into a queue that never drains.
+            !ui.configured -> R.string.not_configured
+            s.caveat == Caveat.OFFLINE -> R.string.offline_warning
+            s.caveat == Caveat.STALE -> R.string.stale_warning
+            else -> 0
+        }
+        if (caveat != 0) {
+            Spacer(Modifier.height(12.dp))
+            SntpInfoBanner(
                 text = stringResource(caveat),
-                style = MaterialTheme.typography.bodyMedium,
-                color = SntpColors.Unknown,
+                icon = Icons.Filled.Warning,
+                foreground = if (!ui.configured) SntpColors.Closed else SntpColors.Unknown,
+                background = if (!ui.configured) SntpColors.ClosedBg else SntpColors.UnknownBg,
             )
         }
     }
 }
 
 @Composable
-private fun InfoRow(label: String, value: String, dim: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+private fun DetailRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    dim: Boolean = false,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = SntpColors.TextSecondary,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
         if (label.isNotBlank()) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = SntpColors.TextSecondary,
-                modifier = Modifier.width(96.dp),
+                modifier = Modifier.width(104.dp),
             )
         }
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = if (dim) SntpColors.TextSecondary else SntpColors.TextPrimary,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -286,5 +390,3 @@ internal fun displayLocale(): java.util.Locale {
 }
 
 internal val ARABIC: java.util.Locale = java.util.Locale.forLanguageTag("ar-DZ")
-
-

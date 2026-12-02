@@ -37,9 +37,12 @@ data class SntpPalette(
 
 val LightPalette = SntpPalette(
     bg = Color(0xFFF6F1E7),
-    surface = Color(0xFFF6F1E7),
-    surfaceDim = Color(0xFFE8E0D2),
-    divider = Color(0xFFDCD3C4),
+    // Cards sit on the sand, they are not painted with it. The old surface was
+    // the same cream as the background, so every card boundary disappeared and
+    // the app read as one continuous block of text.
+    surface = Color(0xFFFFFCF5),
+    surfaceDim = Color(0xFFEDE5D7),
+    divider = Color(0xFFDED5C6),
     textPrimary = Color(0xFF1A1A1A),
     textSecondary = Color(0xFF5A5A5A),
     textOnDark = Color(0xFFF6F1E7),
