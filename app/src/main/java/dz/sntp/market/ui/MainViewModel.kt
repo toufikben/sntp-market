@@ -79,9 +79,13 @@ data class UiState(
     val showSettings: Boolean = false,
     val forecastDay: String? = null,
     val forecastResult: String? = null,
+    /** True while the request is in flight, so the sheet cannot be submitted twice. */
+    val forecastSending: Boolean = false,
     val showFeedback: Boolean = false,
     val feedbackResult: String? = null,
+    val feedbackSending: Boolean = false,
     val addShopResult: String? = null,
+    val addShopSending: Boolean = false,
     /** Shop being claimed, when the dialog is an ownership claim rather than a new shop. */
     val claimingShop: String? = null,
     /** Prepared WebP bytes for the claim, kept in memory only until submitted. */
@@ -350,6 +354,7 @@ class MainViewModel : ViewModel() {
      */
     fun submitForecast(status: String, opensAt: String?, closesAt: String?) {
         val day = _ui.value.forecastDay ?: return
+        if (_ui.value.forecastSending) return
         if (status != "open" && status != "closed") {
             _ui.update { it.copy(forecastResult = "bad_status") }
             return
@@ -365,47 +370,54 @@ class MainViewModel : ViewModel() {
                 return
             }
         }
+        // Set before launching: two taps in the same frame would both pass the
+        // guard if the flag only flipped once the coroutine started.
+        _ui.update { it.copy(forecastSending = true) }
         viewModelScope.launch {
-            val session = app.auth.ensureIdentity().getOrNull()
-            if (session == null) {
-                _ui.update { it.copy(forecastResult = "offline") }
-                return@launch
-            }
-            val (token, nonce) = app.integrity.tokenAndNonce(
-                "submit_forecast",
-                currentSlug(),
-            )
-            if (token.isEmpty()) {
-                _ui.update { it.copy(forecastResult = "integrity_failed") }
-                return@launch
-            }
-            val q = "\""
-            fun field(name: String, value: String) =
-                q + name + q + ":" + q + value + q
-            val dayJson = buildString {
-                append("{")
-                append(field("date", day))
-                append(",")
-                append(field("status", status))
-                if (status == "open") {
-                    opensAt?.let { append(",").append(field("opens_at", it)) }
-                    closesAt?.let { append(",").append(field("closes_at", it)) }
+            try {
+                val session = app.auth.ensureIdentity().getOrNull()
+                if (session == null) {
+                    _ui.update { it.copy(forecastResult = "offline") }
+                    return@launch
                 }
-                append("}")
-            }
-            val body = "{" +
-                field("market", currentSlug()) + "," +
-                field("nonce", nonce) + "," +
-                field("integrity_token", token) + "," +
-                q + "days" + q + ":[" + dayJson + "]}"
-            val result = repo.postFunction("submit-forecast", body, session)
-            _ui.update {
-                it.copy(
-                    forecastResult = if (result.isSuccess) "saved" else "failed",
-                    forecastDay = if (result.isSuccess) null else it.forecastDay,
+                val (token, nonce) = app.integrity.tokenAndNonce(
+                    "submit_forecast",
+                    currentSlug(),
                 )
+                if (token.isEmpty()) {
+                    _ui.update { it.copy(forecastResult = "integrity_failed") }
+                    return@launch
+                }
+                val q = "\""
+                fun field(name: String, value: String) =
+                    q + name + q + ":" + q + value + q
+                val dayJson = buildString {
+                    append("{")
+                    append(field("date", day))
+                    append(",")
+                    append(field("status", status))
+                    if (status == "open") {
+                        opensAt?.let { append(",").append(field("opens_at", it)) }
+                        closesAt?.let { append(",").append(field("closes_at", it)) }
+                    }
+                    append("}")
+                }
+                val body = "{" +
+                    field("market", currentSlug()) + "," +
+                    field("nonce", nonce) + "," +
+                    field("integrity_token", token) + "," +
+                    q + "days" + q + ":[" + dayJson + "]}"
+                val result = repo.postFunction("submit-forecast", body, session)
+                _ui.update {
+                    it.copy(
+                        forecastResult = if (result.isSuccess) "saved" else "failed",
+                        forecastDay = if (result.isSuccess) null else it.forecastDay,
+                    )
+                }
+                if (result.isSuccess) refresh()
+            } finally {
+                _ui.update { it.copy(forecastSending = false) }
             }
-            if (result.isSuccess) refresh()
         }
     }
 
@@ -497,48 +509,54 @@ class MainViewModel : ViewModel() {
             _ui.update { it.copy(addShopResult = error) }
             return
         }
+        if (_ui.value.addShopSending) return
+        _ui.update { it.copy(addShopSending = true) }
         viewModelScope.launch {
-            val session = app.auth.ensureIdentity().getOrNull()
-            if (session == null) {
-                _ui.update { it.copy(addShopResult = "offline") }
-                return@launch
-            }
-            val (token, nonce) = app.integrity.tokenAndNonce(
-                "submit_shop",
-                currentSlug(),
-            )
-            if (token.isEmpty()) {
-                _ui.update { it.copy(addShopResult = "integrity_failed") }
-                return@launch
-            }
-            // The claim target comes from the state at submit time, not from a
-            // captured value: the dialog can be reopened for a different shop
-            // while the previous request is still in flight.
-            val claimShop = _ui.value.claimingShop
-            val photo = photoBytes
-            val body = buildString {
-                append("{\"market\":\"").append(currentSlug()).append("\"")
-                append(",\"nonce\":\"").append(nonce).append("\"")
-                append(",\"integrity_token\":\"").append(token).append("\"")
-                append(",\"name\":\"").append(escapeJson(name)).append("\"")
-                category?.let { append(",\"category\":\"").append(escapeJson(it)).append("\"") }
-                phone?.let { append(",\"phone\":\"").append(escapeJson(it)).append("\"") }
-                claimShop?.let { append(",\"shopId\":\"").append(escapeJson(it)).append("\"") }
-                if (lat != null && lng != null) {
-                    append(",\"lat\":").append(lat).append(",\"lng\":").append(lng)
+            try {
+                val session = app.auth.ensureIdentity().getOrNull()
+                if (session == null) {
+                    _ui.update { it.copy(addShopResult = "offline") }
+                    return@launch
                 }
-                photo?.let {
-                    append(",\"image_base64\":\"").append(Base64.encodeToString(it, Base64.NO_WRAP)).append("\"")
-                }
-                append("}")
-            }
-            val result = repo.postFunction("submit-shop", body, session)
-            if (result.isSuccess) photoBytes = null
-            _ui.update {
-                it.copy(
-                    addShopResult = if (result.isSuccess) "pending" else "failed",
-                    pendingPhoto = if (result.isSuccess) false else it.pendingPhoto,
+                val (token, nonce) = app.integrity.tokenAndNonce(
+                    "submit_shop",
+                    currentSlug(),
                 )
+                if (token.isEmpty()) {
+                    _ui.update { it.copy(addShopResult = "integrity_failed") }
+                    return@launch
+                }
+                // The claim target comes from the state at submit time, not from a
+                // captured value: the dialog can be reopened for a different shop
+                // while the previous request is still in flight.
+                val claimShop = _ui.value.claimingShop
+                val photo = photoBytes
+                val body = buildString {
+                    append("{\"market\":\"").append(currentSlug()).append("\"")
+                    append(",\"nonce\":\"").append(nonce).append("\"")
+                    append(",\"integrity_token\":\"").append(token).append("\"")
+                    append(",\"name\":\"").append(escapeJson(name)).append("\"")
+                    category?.let { append(",\"category\":\"").append(escapeJson(it)).append("\"") }
+                    phone?.let { append(",\"phone\":\"").append(escapeJson(it)).append("\"") }
+                    claimShop?.let { append(",\"shopId\":\"").append(escapeJson(it)).append("\"") }
+                    if (lat != null && lng != null) {
+                        append(",\"lat\":").append(lat).append(",\"lng\":").append(lng)
+                    }
+                    photo?.let {
+                        append(",\"image_base64\":\"").append(Base64.encodeToString(it, Base64.NO_WRAP)).append("\"")
+                    }
+                    append("}")
+                }
+                val result = repo.postFunction("submit-shop", body, session)
+                if (result.isSuccess) photoBytes = null
+                _ui.update {
+                    it.copy(
+                        addShopResult = if (result.isSuccess) "pending" else "failed",
+                        pendingPhoto = if (result.isSuccess) false else it.pendingPhoto,
+                    )
+                }
+            } finally {
+                _ui.update { it.copy(addShopSending = false) }
             }
         }
     }
@@ -553,23 +571,29 @@ class MainViewModel : ViewModel() {
     }
 
     fun submitFeedback(kind: String, text: String) {
+        if (_ui.value.feedbackSending) return
         if (text.isBlank()) {
             _ui.update { it.copy(feedbackResult = "failed") }
             return
         }
+        _ui.update { it.copy(feedbackSending = true) }
         viewModelScope.launch {
-            val session = app.auth.ensureIdentity().getOrNull()
-            if (session == null) {
-                _ui.update { it.copy(feedbackResult = "failed") }
-                return@launch
-            }
-            val q = "\""
-            fun f(name: String, value: String) = q + name + q + ":" + q + value + q
-            val body = "{" + f("market", currentSlug()) + "," +
-                f("kind", kind) + "," + f("text", escapeJson(text)) + "}"
-            val result = repo.postFunction("submit-feedback", body, session)
-            _ui.update {
-                it.copy(feedbackResult = if (result.isSuccess) "sent" else "failed")
+            try {
+                val session = app.auth.ensureIdentity().getOrNull()
+                if (session == null) {
+                    _ui.update { it.copy(feedbackResult = "failed") }
+                    return@launch
+                }
+                val q = "\""
+                fun f(name: String, value: String) = q + name + q + ":" + q + value + q
+                val body = "{" + f("market", currentSlug()) + "," +
+                    f("kind", kind) + "," + f("text", escapeJson(text)) + "}"
+                val result = repo.postFunction("submit-feedback", body, session)
+                _ui.update {
+                    it.copy(feedbackResult = if (result.isSuccess) "sent" else "failed")
+                }
+            } finally {
+                _ui.update { it.copy(feedbackSending = false) }
             }
         }
     }

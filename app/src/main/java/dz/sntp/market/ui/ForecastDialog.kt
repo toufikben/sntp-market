@@ -45,6 +45,7 @@ import dz.sntp.market.ui.theme.SntpShape
 fun ForecastDialog(
     day: String?,
     result: String?,
+    sending: Boolean = false,
     onSubmit: (String, String?, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -142,7 +143,7 @@ fun ForecastDialog(
         },
         confirmButton = {
             SntpButton(
-                text = stringResource(R.string.forecast_submit),
+                text = stringResource(if (sending) R.string.sending else R.string.forecast_submit),
                 onClick = {
                     onSubmit(
                         if (open) "open" else "closed",
@@ -150,7 +151,8 @@ fun ForecastDialog(
                         closesAt.takeIf { it.isNotBlank() },
                     )
                 },
-                icon = Icons.Filled.Edit,
+                icon = if (sending) null else Icons.Filled.Edit,
+                enabled = !sending,
             )
         },
         dismissButton = {

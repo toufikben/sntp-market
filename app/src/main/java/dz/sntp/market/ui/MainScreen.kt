@@ -461,6 +461,19 @@ private fun MainContent(
                     }
                     4 -> ScrollTab { AdsScreen(ui.adItems) }
                 }
+
+                // Anchored to the content area, not to the screen: the bottom bar
+                // grows with the font scale, so a fixed 100dp offset would either
+                // float too high or sit under the bar at 200% text.
+                ui.toast?.let { msg ->
+                    ToastBanner(
+                        message = msg,
+                        onDismiss = vm::clearToast,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                    )
+                }
             }
 
             SntpBottomBar(selected = ui.tab, onSelect = vm::selectTab)
@@ -488,19 +501,10 @@ private fun MainContent(
             }
         }
 
-        ui.toast?.let { msg ->
-            ToastBanner(
-                message = msg,
-                onDismiss = vm::clearToast,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 100.dp, start = 20.dp, end = 20.dp),
-            )
-        }
-
         ForecastDialog(
             day = ui.forecastDay,
             result = ui.forecastResult,
+            sending = ui.forecastSending,
             onSubmit = { status, opens, closes -> vm.submitForecast(status, opens, closes) },
             onDismiss = { vm.openForecast(null) },
         )
@@ -508,6 +512,7 @@ private fun MainContent(
         if (ui.showFeedback) {
             FeedbackDialog(
                 result = ui.feedbackResult,
+                sending = ui.feedbackSending,
                 onSubmit = { kind, text -> vm.submitFeedback(kind, text) },
                 onDismiss = { vm.showFeedback(false) },
             )
@@ -516,6 +521,7 @@ private fun MainContent(
         AddShopDialog(
             visible = ui.showAddShop,
             result = ui.addShopResult,
+            sending = ui.addShopSending,
             claiming = ui.claimingShop,
             onPickPhoto = { photoPicker.launch("image/*") },
             onUseLocation = { vm.useCurrentLocationForShop() },

@@ -50,6 +50,7 @@ import dz.sntp.market.ui.theme.SntpShape
 fun AddShopDialog(
     visible: Boolean,
     result: String?,
+    sending: Boolean = false,
     /** Non-null when the trader is claiming this shop instead of adding one. */
     claiming: String? = null,
     onPickPhoto: () -> Unit = {},
@@ -164,7 +165,7 @@ fun AddShopDialog(
         },
         confirmButton = {
             SntpButton(
-                text = stringResource(R.string.shop_submit),
+                text = stringResource(if (sending) R.string.sending else R.string.shop_submit),
                 onClick = {
                     onSubmit(
                         name,
@@ -172,6 +173,7 @@ fun AddShopDialog(
                         phone.takeIf { it.isNotBlank() },
                     )
                 },
+                enabled = !sending,
             )
         },
         dismissButton = {

@@ -40,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dz.sntp.market.R
 import dz.sntp.market.data.repo.MarketRepository
 import dz.sntp.market.ui.components.SectionHeader
@@ -272,7 +271,7 @@ private fun DayCell(date: LocalDate, status: String?, isToday: Boolean) {
     ) {
         Text(
             text = date.dayOfMonth.toString(),
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelSmall,
             color = fg,
             fontWeight = if (isToday) FontWeight.Black else FontWeight.Medium,
         )

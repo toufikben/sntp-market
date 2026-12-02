@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -106,6 +107,26 @@ fun VoteSection(
                 modifier = Modifier.weight(1f),
                 onClick = { onVote("closed") },
             )
+        }
+
+        if (voting) {
+            Spacer(Modifier.height(12.dp))
+            // Dimming both buttons said "something happened"; it did not say the
+            // vote was on its way. A trader on a weak network needs to know the tap
+            // registered, or he taps again and the second one is refused.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    color = SntpColors.DeepGreen,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.vote_sending),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+            }
         }
 
         if (pending > 0) {

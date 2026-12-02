@@ -72,6 +72,7 @@
     <string name="vote_open">أنا في السوق — مفتوح</string>
     <string name="vote_closed">السوق مغلق</string>
     <string name="vote_sent">تم إرسال تصويتك، شكراً</string>
+    <string name="vote_sending">جارٍ إرسال التصويت…</string>
     <string name="vote_queued">سيُرسل تصويتك عند عودة الاتصال</string>
     <string name="vote_need_location">نحتاج موقعك للتأكد أنك قريب من السوق</string>
     <string name="vote_too_far">أنت بعيد عن السوق، لا يمكن احتساب تصويتك</string>
@@ -190,6 +191,7 @@
     <string name="retry">إعادة المحاولة</string>
     <string name="close">إغلاق</string>
     <string name="loading">جارٍ التحميل…</string>
+    <string name="sending">جارٍ الإرسال…</string>
     <string name="today">اليوم</string>
     <string name="yesterday">أمس</string>
     <string name="settings_delete_account">حذف حسابي وبياناتي</string>

@@ -46,6 +46,7 @@
     <string name="vote_open">Je suis au marché — ouvert</string>
     <string name="vote_closed">Le marché est fermé</string>
     <string name="vote_sent">Vote envoyé, merci</string>
+    <string name="vote_sending">Envoi du vote…</string>
     <string name="vote_queued">Votre vote partira dès le retour du réseau</string>
     <string name="vote_need_location">Votre position est nécessaire pour confirmer la proximité</string>
     <string name="vote_too_far">Vous êtes trop loin du marché</string>
@@ -156,6 +157,7 @@
     <string name="retry">Réessayer</string>
     <string name="close">Fermer</string>
     <string name="loading">Chargement…</string>
+    <string name="sending">Envoi…</string>
     <string name="today">Aujourd\'hui</string>
     <string name="yesterday">Hier</string>
     <string name="settings_delete_account">Supprimer mon compte et mes données</string>

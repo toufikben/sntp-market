@@ -40,6 +40,7 @@ import dz.sntp.market.ui.theme.SntpShape
 @Composable
 fun FeedbackDialog(
     result: String?,
+    sending: Boolean = false,
     onSubmit: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -122,8 +123,9 @@ fun FeedbackDialog(
         },
         confirmButton = {
             SntpButton(
-                text = stringResource(R.string.feedback_submit),
+                text = stringResource(if (sending) R.string.sending else R.string.feedback_submit),
                 onClick = { onSubmit(kind, text) },
+                enabled = !sending,
             )
         },
         dismissButton = {

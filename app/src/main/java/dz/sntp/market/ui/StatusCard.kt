@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -321,6 +322,10 @@ private fun DetailRow(
     value: String,
     dim: Boolean = false,
 ) {
+    // At 200% text the fixed 104dp label column leaves the value a sliver and
+    // wraps every fact into four lines. Stacking the label above its value keeps
+    // both readable and loses nothing: the icon still anchors the row.
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -336,20 +341,37 @@ private fun DetailRow(
                 .size(18.dp),
         )
         Spacer(Modifier.width(10.dp))
-        if (label.isNotBlank()) {
+        if (largeText) {
+            Column(Modifier.weight(1f)) {
+                if (label.isNotBlank()) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.TextSecondary,
+                    )
+                }
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (dim) SntpColors.TextSecondary else SntpColors.TextPrimary,
+                )
+            }
+        } else {
+            if (label.isNotBlank()) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SntpColors.TextSecondary,
+                    modifier = Modifier.width(104.dp),
+                )
+            }
             Text(
-                text = label,
+                text = value,
                 style = MaterialTheme.typography.bodyMedium,
-                color = SntpColors.TextSecondary,
-                modifier = Modifier.width(104.dp),
+                color = if (dim) SntpColors.TextSecondary else SntpColors.TextPrimary,
+                modifier = Modifier.weight(1f),
             )
         }
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (dim) SntpColors.TextSecondary else SntpColors.TextPrimary,
-            modifier = Modifier.weight(1f),
-        )
     }
 }
 
