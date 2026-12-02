@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +76,13 @@ fun SntpCard(
             .border(BorderStroke(1.dp, borderColor), RoundedCornerShape(radius))
             // Click is applied after the clip, so the ripple is cut to the card's
             // corners instead of drawing a square over a rounded surface.
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
             .padding(contentPadding),
         content = content,
     )
@@ -363,7 +371,7 @@ fun SntpMiniAction(
             .heightIn(min = 38.dp)
             .clip(RoundedCornerShape(SntpShape.pill))
             .background(tint.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -506,7 +514,11 @@ fun SegmentedChoice(
                     .heightIn(min = 40.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (selected) SntpColors.DeepGreen else Color.Transparent)
-                    .clickable { onSelect(index) }
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        onClick = { onSelect(index) },
+                    )
                     .padding(horizontal = 6.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -541,7 +553,7 @@ fun ChoiceChip(
                 if (selected) SntpColors.DeepGreen else SntpColors.Divider,
                 RoundedCornerShape(SntpShape.pill),
             )
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
