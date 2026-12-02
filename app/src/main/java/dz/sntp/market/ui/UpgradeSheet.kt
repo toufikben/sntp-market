@@ -1,6 +1,5 @@
 package dz.sntp.market.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -197,15 +196,19 @@ private fun PlanCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = price,
                 style = MaterialTheme.typography.titleLarge,
                 color = SntpColors.DeepGreen,
                 fontWeight = FontWeight.Black,
+                // The price takes the leftover width and wraps: at 200% text
+                // «9 000 DZD / an» and «S'abonner» together are wider than the
+                // sheet, and the button used to be pushed off its edge.
+                modifier = Modifier.weight(1f),
             )
             if (!active) {
+                Spacer(Modifier.width(SntpDimens.sm))
                 SntpButton(
                     text = stringResource(R.string.upgrade_buy),
                     onClick = onClick,

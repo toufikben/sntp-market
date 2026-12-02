@@ -2,6 +2,8 @@ package dz.sntp.market.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +42,7 @@ import dz.sntp.market.ui.theme.SntpShape
  * sponsors are what this market can sell today; no ad network account, no
  * tracking SDK, and the slot still renders something honest when unsold.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SponsorSlot(sponsor: Sponsor?, modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
@@ -75,7 +78,11 @@ fun SponsorSlot(sponsor: Sponsor?, modifier: Modifier = Modifier) {
         val link = sponsor.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
         if (phone != null || link != null) {
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Wraps: «Appeler» and «Visiter» do not fit side by side at 200% text.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 phone?.let {
                     SntpMiniAction(
                         text = stringResource(R.string.ad_sponsor_contact),

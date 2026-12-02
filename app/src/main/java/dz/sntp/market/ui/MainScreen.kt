@@ -20,6 +20,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -496,10 +498,18 @@ private fun MainContent(
         // the column: it must cover the bottom bar too, and it must not steal the
         // height of the tab content while it is closed.
         detailShop?.let { shop ->
+            // System back closes the page. Without this it left the activity and
+            // the trader lost the list he was reading.
+            BackHandler { detailShop = null }
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(SntpColors.Sand)
+                    // The surface is drawn above the tab bar, but a Box with only a
+                    // background does not consume touches: a tap on the empty part
+                    // of the page reached the tab bar underneath and switched tabs
+                    // while the shop page stayed on screen.
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
@@ -821,7 +831,10 @@ private fun SntpBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         color = tint,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        // Three lines, not two: «Aujourd'hui» at 200% needs three
+                        // in a fifth of the width, and a clipped tab label is the
+                        // only navigation this app has.
+                        maxLines = 3,
                     )
                 }
             }

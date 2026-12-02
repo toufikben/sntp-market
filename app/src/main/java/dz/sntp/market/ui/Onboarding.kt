@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +62,9 @@ private val PAGES = listOf(
  */
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
-    var page by remember { mutableIntStateOf(0) }
+    // Survives rotation and the system reclaiming the activity: restarting the
+    // intro from page one because the phone turned is not a state the user caused.
+    var page by rememberSaveable { mutableIntStateOf(0) }
     val current = PAGES[page]
     val stepLabel = stringResource(R.string.onboard_step, page + 1, PAGES.size)
 
