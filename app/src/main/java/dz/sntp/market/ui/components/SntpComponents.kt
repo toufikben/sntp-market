@@ -368,11 +368,11 @@ fun SntpMiniAction(
 ) {
     Row(
         modifier = modifier
-            .heightIn(min = 38.dp)
+            .heightIn(min = MinTouchTarget)
             .clip(RoundedCornerShape(SntpShape.pill))
             .background(tint.copy(alpha = 0.12f))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -511,7 +511,7 @@ fun SegmentedChoice(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = MinTouchTarget)
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (selected) SntpColors.DeepGreen else Color.Transparent)
                     .selectable(
@@ -545,7 +545,7 @@ fun ChoiceChip(
 ) {
     Box(
         modifier = modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = MinTouchTarget)
             .clip(RoundedCornerShape(SntpShape.pill))
             .background(if (selected) SntpColors.DeepGreen else Color.Transparent)
             .border(

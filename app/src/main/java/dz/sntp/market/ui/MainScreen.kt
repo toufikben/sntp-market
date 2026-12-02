@@ -11,6 +11,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -429,37 +434,45 @@ private fun MainContent(
                             onClose = { vm.setShowSettings(false) },
                         )
                     }
-                } else when (ui.tab) {
-                    0 -> TodayTab(ui, vm, onVote)
-                    1 -> ScrollTab {
-                        WeekSection(
-                            week = ui.week,
-                            forecasts = ui.forecasts,
-                            onForecast = { vm.openForecast(it) },
-                        )
-                    }
-                    2 -> ScrollTab {
-                        ShopsSection(
-                            shops = ui.shops,
-                            isPro = ui.isPro,
-                            unlocked = ui.unlockedShops,
-                            onUnlock = { adShop = it },
-                            onOpenShop = { detailShop = it },
-                            onAddShop = { vm.showAddShop(true) },
-                        )
-                        if (!ui.isPro) {
-                            Spacer(Modifier.height(18.dp))
-                            SponsorSlot(sponsor = ui.sponsors.firstOrNull { it.slot == 1 })
+                } else AnimatedContent(
+                    targetState = ui.tab,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                    },
+                    label = "tab",
+                ) { tab ->
+                    when (tab) {
+                        0 -> TodayTab(ui, vm, onVote)
+                        1 -> ScrollTab {
+                            WeekSection(
+                                week = ui.week,
+                                forecasts = ui.forecasts,
+                                onForecast = { vm.openForecast(it) },
+                            )
                         }
-                    }
-                    3 -> ScrollTab {
-                        HistorySection(ui.history, ui.historyCached, ui.configured)
-                        if (!ui.isPro) {
-                            Spacer(Modifier.height(18.dp))
-                            SponsorSlot(sponsor = ui.sponsors.firstOrNull { it.slot == 2 })
+                        2 -> ScrollTab {
+                            ShopsSection(
+                                shops = ui.shops,
+                                isPro = ui.isPro,
+                                unlocked = ui.unlockedShops,
+                                onUnlock = { adShop = it },
+                                onOpenShop = { detailShop = it },
+                                onAddShop = { vm.showAddShop(true) },
+                            )
+                            if (!ui.isPro) {
+                                Spacer(Modifier.height(18.dp))
+                                SponsorSlot(sponsor = ui.sponsors.firstOrNull { it.slot == 1 })
+                            }
                         }
+                        3 -> ScrollTab {
+                            HistorySection(ui.history, ui.historyCached, ui.configured)
+                            if (!ui.isPro) {
+                                Spacer(Modifier.height(18.dp))
+                                SponsorSlot(sponsor = ui.sponsors.firstOrNull { it.slot == 2 })
+                            }
+                        }
+                        4 -> ScrollTab { AdsScreen(ui.adItems) }
                     }
-                    4 -> ScrollTab { AdsScreen(ui.adItems) }
                 }
 
                 // Anchored to the content area, not to the screen: the bottom bar
@@ -666,11 +679,11 @@ private fun MarketTopBar(
         Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, SntpColors.Divider, CircleShape)
-                .clickable(onClick = onOpenSettings)
+                .clickable(role = Role.Button, onClick = onOpenSettings)
                 .semantics { contentDescription = settingsLabel },
             contentAlignment = Alignment.Center,
         ) {
