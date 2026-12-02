@@ -94,6 +94,13 @@ fun StatusCard(ui: UiState) {
                         SntpColors.DeepGreenDark,
                     )
                 )
+            )
+            // A hairline keeps the board a distinct object on the near-black
+            // background, where the gradient alone almost disappears.
+            .border(
+                1.dp,
+                SntpColors.TextOnDark.copy(alpha = 0.10f),
+                RoundedCornerShape(SntpShape.hero),
             ),
     ) {
         // Two hairline rings, clipped by the card. Depth without an image asset

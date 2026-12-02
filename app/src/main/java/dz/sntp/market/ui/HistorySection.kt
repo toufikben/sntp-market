@@ -80,10 +80,10 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured:
     SntpCard {
         SectionHeader(title = stringResource(R.string.history_title))
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            LegendDot(SntpColors.Open, stringResource(R.string.status_open))
-            LegendDot(SntpColors.Closed, stringResource(R.string.status_closed))
-            LegendDot(SntpColors.Unknown, stringResource(R.string.status_unknown))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LegendDot(SntpColors.Open, stringResource(R.string.status_open), Modifier.weight(1f))
+            LegendDot(SntpColors.Closed, stringResource(R.string.status_closed), Modifier.weight(1f))
+            LegendDot(SntpColors.Unknown, stringResource(R.string.status_unknown), Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
         SntpDivider()
@@ -209,8 +209,8 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured:
 }
 
 @Composable
-private fun LegendDot(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun LegendDot(color: Color, label: String, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
                 .size(8.dp)
@@ -222,7 +222,7 @@ private fun LegendDot(color: Color, label: String) {
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = SntpColors.TextSecondary,
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }

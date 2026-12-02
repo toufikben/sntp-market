@@ -16,11 +16,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,9 +53,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -764,41 +763,49 @@ private fun SntpBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         R.string.tab_history to Icons.Filled.List,
         R.string.tab_offers to Icons.Filled.Star,
     )
-    NavigationBar(
-        containerColor = SntpColors.BrandBar,
-        contentColor = SntpColors.TextOnDark,
-        tonalElevation = 0.dp,
-        windowInsets = WindowInsets(0, 0, 0, 0),
-    ) {
-        items.forEachIndexed { index, (labelRes, icon) ->
-            val active = index == selected
-            NavigationBarItem(
-                selected = active,
-                onClick = { onSelect(index) },
-                icon = {
+    // A hand-built bar instead of NavigationBar: the Material bar is a fixed
+    // 80dp, so at 200% font scale its labels are clipped to the icon. This one
+    // wraps its content and grows, which is the only behaviour that survives the
+    // accessibility font sizes this app is tested at.
+    Surface(color = SntpColors.BrandBar, contentColor = SntpColors.TextOnDark) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            items.forEachIndexed { index, (labelRes, icon) ->
+                val active = index == selected
+                val tint = if (active) SntpColors.Amber else SntpColors.TextOnDark.copy(alpha = 0.62f)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .selectable(
+                            selected = active,
+                            onClick = { onSelect(index) },
+                            role = Role.Tab,
+                        )
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp),
+                        tint = tint,
+                        modifier = Modifier.size(24.dp),
                     )
-                },
-                label = {
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = stringResource(labelRes),
                         style = MaterialTheme.typography.labelSmall,
+                        color = tint,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                     )
-                },
-                alwaysShowLabel = true,
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = SntpColors.DeepGreenDark,
-                    selectedTextColor = SntpColors.Amber,
-                    indicatorColor = SntpColors.Amber,
-                    unselectedIconColor = SntpColors.TextOnDark.copy(alpha = 0.62f),
-                    unselectedTextColor = SntpColors.TextOnDark.copy(alpha = 0.62f),
-                ),
-            )
+                }
+            }
         }
     }
 }
