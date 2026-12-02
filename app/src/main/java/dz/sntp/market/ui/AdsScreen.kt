@@ -2,6 +2,8 @@ package dz.sntp.market.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +71,7 @@ fun AdsScreen(items: List<AdItem>) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdCard(ad: AdItem) {
     val handler = LocalUriHandler.current
@@ -98,7 +101,10 @@ private fun AdCard(ad: AdItem) {
 
         if (ad.phone != null || ad.whatsapp != null || ad.url != null || (ad.lat != null && ad.lng != null)) {
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 ad.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                     SntpMiniAction(
                         text = phone,
@@ -115,7 +121,10 @@ private fun AdCard(ad: AdItem) {
             }
             if (ad.url != null || (ad.lat != null && ad.lng != null)) {
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     ad.url?.takeIf { it.isNotBlank() }?.let { url ->
                         SntpMiniAction(
                             text = stringResource(R.string.shop_website),
