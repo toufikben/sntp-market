@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -234,6 +235,7 @@ fun WeekSection(
                 },
                 contentPadding = 16.dp,
             ) {
+                val largeText = LocalDensity.current.fontScale >= 1.3f
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -260,27 +262,50 @@ fun WeekSection(
                                 color = SntpColors.TextSecondary,
                             )
                         }
-                    }
-                    val hours = when {
-                        // No hours plus a note is not "closed" — the note may say the day
-                        // is partly open, which a flat "مغلق" would deny.
-                        day.open == null && note != null -> stringResource(R.string.unknown_day)
-                        day.open == null -> stringResource(R.string.closed_day)
-                        day.close != null -> {
-                            // The time pair is a single LTR run inside an Arabic row; without
-                            // the isolate the dash lands between the wrong numbers.
-                            "\u2066${day.open} — ${day.close}\u2069"
+                        val hours = when {
+                            // No hours plus a note is not "closed" — the note may say the day
+                            // is partly open, which a flat "مغلق" would deny.
+                            day.open == null && note != null -> stringResource(R.string.unknown_day)
+                            day.open == null -> stringResource(R.string.closed_day)
+                            day.close != null -> {
+                                // The time pair is a single LTR run inside an Arabic row; without
+                                // the isolate the dash lands between the wrong numbers.
+                                "\u2066${day.open} — ${day.close}\u2069"
+                            }
+                            else -> stringResource(R.string.unknown_day)
                         }
-                        else -> stringResource(R.string.unknown_day)
+                        // At 200% the hours are as wide as the day name and the
+                        // two collided inside one row; below the name they both
+                        // keep their size and the card just grows.
+                        if (largeText) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = hours,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (day.open == null && note == null) {
+                                    SntpColors.Closed
+                                } else {
+                                    SntpColors.TextPrimary
+                                },
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = hours,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (day.open == null && note == null) SntpColors.Closed else SntpColors.TextPrimary,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.End,
-                    )
+                    if (!largeText) {
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = when {
+                                day.open == null && note != null -> stringResource(R.string.unknown_day)
+                                day.open == null -> stringResource(R.string.closed_day)
+                                day.close != null -> "\u2066${day.open} — ${day.close}\u2069"
+                                else -> stringResource(R.string.unknown_day)
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (day.open == null && note == null) SntpColors.Closed else SntpColors.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.End,
+                        )
+                    }
                 }
 
                 val date = forecastDateFor(day.day, today)

@@ -880,18 +880,18 @@ private fun TabBarLabel(text: String, tint: Color, bold: Boolean) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth
         val size = remember(text, widthPx, base, fontScale) {
-            var candidate = base.fontSize
-            while (candidate.value > 8f) {
+            var candidate = base.fontSize.value
+            while (candidate > 8f) {
                 val measured = measurer.measure(
                     text = AnnotatedString(text),
-                    style = base.copy(fontSize = candidate),
+                    style = base.copy(fontSize = candidate.sp),
                     maxLines = 1,
                     softWrap = false,
                 )
                 if (measured.size.width <= widthPx) break
-                candidate -= 0.5.sp
+                candidate -= 0.5f
             }
-            candidate
+            candidate.sp
         }
         Text(
             text = text,
