@@ -875,6 +875,18 @@ private fun SntpBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         R.string.tab_history to Icons.Filled.List,
         R.string.tab_offers to Icons.Filled.Star,
     )
+    // At 200 % the five full words no longer fit five equal columns: they ran
+    // edge to edge and read as one sentence. The short forms say the same thing
+    // in the same place; the screen reader and the selected tab keep the full
+    // name.
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    val shortItems: List<Int> = listOf(
+        R.string.tab_today_short,
+        R.string.tab_week_short,
+        R.string.tab_shops_short,
+        R.string.tab_history_short,
+        R.string.tab_offers_short,
+    )
     // A hand-built bar instead of NavigationBar: the Material bar is a fixed
     // 80dp, so at 200% font scale its labels are clipped to the icon. This one
     // wraps its content and grows, which is the only behaviour that survives the
@@ -889,6 +901,9 @@ private fun SntpBottomBar(selected: Int, onSelect: (Int) -> Unit) {
             items.forEachIndexed { index, (labelRes, icon) ->
                 val active = index == selected
                 val tint = if (active) SntpColors.Amber else SntpColors.TextOnDark.copy(alpha = 0.62f)
+                // The caption may be abbreviated at large text sizes; the
+                // announcement is always the full tab name.
+                val fullLabel = stringResource(labelRes)
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -898,6 +913,7 @@ private fun SntpBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                             onClick = { onSelect(index) },
                             role = Role.Tab,
                         )
+                        .semantics { contentDescription = fullLabel }
                         .padding(horizontal = 4.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -909,7 +925,7 @@ private fun SntpBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     )
                     Spacer(Modifier.height(4.dp))
                     TabBarLabel(
-                        text = stringResource(labelRes),
+                        text = stringResource(if (largeText) shortItems[index] else labelRes),
                         tint = tint,
                         bold = active,
                     )

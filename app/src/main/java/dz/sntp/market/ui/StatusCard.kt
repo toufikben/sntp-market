@@ -214,7 +214,10 @@ private fun primaryTimeLine(s: MarketState): String? = when (s.status) {
         val open = s.opensAtLocal
         val close = s.closesAtLocal
         if (open != null && close != null) {
-            stringResource(R.string.usual_hours, "\u2066$open\u2069", "\u2066$close\u2069")
+            // One LTR run around the whole range, not one per time: with two
+            // isolates the range broke across lines as «— 07:00» / «12:00»,
+            // putting the dash on the wrong side of the pair.
+            stringResource(R.string.usual_hours, "\u2066$open — $close\u2069")
         } else if (open != null) {
             // «المعتاد», not the bare «يفتح 07:00» used for a confirmed open: this
             // hour is the usual timetable, which is the whole reason the state is

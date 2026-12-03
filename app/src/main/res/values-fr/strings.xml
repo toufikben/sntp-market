@@ -11,7 +11,7 @@
     <string name="market_area">El Hamiz · Dar El Beïda · Alger</string>
     <string name="opens_at">Ouvre à %1$s</string>
     <string name="closes_at">Ferme à %1$s</string>
-    <string name="usual_hours">Habituel : %1$s — %2$s</string>
+    <string name="usual_hours">Habituel : %1$s</string>
     <string name="usual_opens_at">Habituel : ouvre à %1$s</string>
     <string name="reason_label">Raison</string>
     <string name="usual_note_label">Note habituelle</string>
@@ -62,7 +62,11 @@
     <string name="tab_week">Semaine</string>
     <string name="tab_shops">Commerces</string>
     <string name="tab_history">Historique</string>
-    <string name="tab_settings">Réglages</string>
+    <string name="tab_today_short">Auj.</string>
+    <string name="tab_week_short">Sem.</string>
+    <string name="tab_shops_short">Com.</string>
+    <string name="tab_history_short">Hist.</string>
+    <string name="tab_offers_short">Offres</string>    <string name="tab_settings">Réglages</string>
 
     <string name="week_title">Horaires habituels de la semaine</string>
     <string name="week_note">Horaire habituel, pas l\'état du jour</string>

@@ -13,7 +13,7 @@
     <string name="market_area">الحميز · الدار البيضاء · الجزائر العاصمة</string>
     <string name="opens_at">يفتح %1$s</string>
     <string name="closes_at">يغلق %1$s</string>
-    <string name="usual_hours">المعتاد: %1$s — %2$s</string>
+    <string name="usual_hours">المعتاد: %1$s</string>
     <!--
       An unconfirmed state with only the opening hour known. The card used to reuse
       «يفتح %1$s» here — the sentence it prints for a confirmed "open" — so a
@@ -90,7 +90,11 @@
     <string name="tab_week">الأسبوع</string>
     <string name="tab_shops">المحلات</string>
     <string name="tab_history">السجل</string>
-    <string name="tab_settings">الإعدادات</string>
+    <string name="tab_today_short">اليوم</string>
+    <string name="tab_week_short">أسبوع</string>
+    <string name="tab_shops_short">محلات</string>
+    <string name="tab_history_short">سجل</string>
+    <string name="tab_offers_short">عروض</string>    <string name="tab_settings">الإعدادات</string>
 
     <string name="week_title">جدول الأسبوع المعتاد</string>
     <string name="week_note">الجدول المعتاد، وليس حالة اليوم</string>
