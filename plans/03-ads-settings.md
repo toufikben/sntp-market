@@ -312,8 +312,8 @@ git add . && git commit -m "feat(nav): settings gear and offers tab" && git push
 
 **كيف تُضاف عروض؟** يدوياً الآن، بلا حاجة لتحديث التطبيق:
 
-1. ارفع الصورة إلى `shop-images/offers/<سنة-شهر>/<اسم>.webp` (لوحة Supabase أو `curl` بمفتاح service role).
-2. نفّذ `supabase/admin/add-offer.sql` بعد تعديل القيم: حملة + عنصر واحد في معاملة واحدة، `active = false`.
+1. الأسهل: `scripts/offer.ps1` — يرفع الصورة، ينشئ الحملة والعنصر معاً، ثم يُفعّل بـ`-ActivateOnly` بعد الدفع. يرفض المدة >10 أيام، والواتساب غير الرقمي، والرابط غير http(s)، والإحداثي المفرد.
+2. أو خطوة بخطوة كما في `supabase/admin/add-offer.sql`: ارفع الصورة إلى `shop-images/offers/<سنة-شهر>/<اسم>.webp` (لوحة Supabase أو `curl` بمفتاح service role)، ثم حملة + عنصر واحد في معاملة واحدة، `active = false`.
 3. تحقّق من الاستعلام المرفق، ثم بعد تأكيد الدفع: `update public.ad_campaigns set active = true where id = …`.
 4. التطبيق يقرأ الجديد عند أول فتح (تحديث أولي)، وعند العودة إليه بعد 5 دقائق، وبزر «تحديث».
 
