@@ -679,6 +679,7 @@ class MainViewModel : ViewModel() {
         }
         viewModelScope.launch {
             runCatching { prefs.clearOnboarded() }
+            app.auth.reopenIdentity()
             refresh()
             StatusWidgetProvider.updateAll(app)
         }

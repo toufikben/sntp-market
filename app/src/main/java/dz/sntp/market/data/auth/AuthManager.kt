@@ -154,6 +154,16 @@ class AuthManager(
         return result
     }
 
+    /**
+     * Ends the "just deleted" state so a brand-new anonymous identity can be
+     * created. Called when the user accepts the intro again: without it the
+     * process stayed unable to sign in until the app was killed, so the first
+     * session after a deletion was silently read-only.
+     */
+    fun reopenIdentity() {
+        deleted = false
+    }
+
     private suspend fun persist(token: String, refresh: String?) {
         cached = token
         store.saveSession(token, refresh)
