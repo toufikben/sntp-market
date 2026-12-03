@@ -160,7 +160,11 @@ fun ShopDetailScreen(
                 if (unlocked) {
                     shop.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                         SntpButton(
-                            text = phone,
+                            // An isolated LTR run: without it the leading «+» of
+                            // an international number is reordered to the end in
+                            // the Arabic paragraph, so «+213…» displayed as
+                            // «213…+».
+                            text = "\u2066$phone\u2069",
                             onClick = { runCatching { handler.openUri("tel:$phone") } },
                             modifier = Modifier.fillMaxWidth(),
                             icon = Icons.Filled.Phone,
