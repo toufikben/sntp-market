@@ -102,11 +102,11 @@
     <string name="unknown_day">غير معروف</string>
 
     <string name="dow_sun">أحد</string>
-    <string name="dow_mon">إثن</string>
-    <string name="dow_tue">ثلا</string>
-    <string name="dow_wed">أرب</string>
-    <string name="dow_thu">خمي</string>
-    <string name="dow_fri">جمع</string>
+    <string name="dow_mon">إثنين</string>
+    <string name="dow_tue">ثلاثاء</string>
+    <string name="dow_wed">أربعاء</string>
+    <string name="dow_thu">خميس</string>
+    <string name="dow_fri">جمعة</string>
     <string name="dow_sat">سبت</string>
     <string name="day_sat">السبت</string>
     <string name="day_sun">الأحد</string>

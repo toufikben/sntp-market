@@ -255,7 +255,7 @@ private fun RowScope.WeekdayHeaderLabel(text: String) {
         val widthPx = constraints.maxWidth
         val size = remember(text, widthPx, base, fontScale) {
             var candidate = base.fontSize.value
-            while (candidate > 7f) {
+            while (candidate > 5.5f) {
                 val measured = measurer.measure(
                     text = AnnotatedString(text),
                     style = base.copy(fontSize = candidate.sp),
