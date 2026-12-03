@@ -207,9 +207,13 @@ class StatusWidgetProvider : AppWidgetProvider() {
                     val c = state.closesAtLocal
                     when {
                         o != null && c != null ->
-                            // One isolate around the whole range: two isolates
-                            // split across lines put the dash on the wrong side.
-                            context.getString(R.string.usual_hours, isolate("$o — $c"))
+                            // One isolate around the whole range with non-breaking
+                            // spaces: two isolates split across lines put the dash
+                            // on the wrong side of the pair.
+                            context.getString(
+                                R.string.usual_hours,
+                                isolate("$o\u00A0—\u00A0$c"),
+                            )
                         // Same label the card uses. This used to print nothing at all
                         // when only the opening hour was known, so the widget went
                         // blank over an hour the app was showing.
