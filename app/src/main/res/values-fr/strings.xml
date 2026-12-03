@@ -165,6 +165,11 @@
     <string name="yesterday">Hier</string>
     <string name="settings_delete_account">Supprimer mon compte et mes données</string>
     <string name="settings_delete_confirm">Votre compte, vos votes et vos prévisions seront supprimés. Irréversible.</string>
+    <string name="settings_delete_working">Suppression du compte…</string>
+    <string name="settings_delete_done_title">Compte supprimé</string>
+    <string name="settings_delete_done_body">Vos données ont été supprimées du serveur. Vous repartez de zéro.</string>
+    <string name="settings_delete_failed_title">Suppression impossible</string>
+    <string name="settings_delete_failed_body">Le serveur est injoignable, vos données sont intactes. Vérifiez la connexion et réessayez.</string>
     <string name="shop_directions">Itinéraire</string>
     <string name="back">Retour</string>
     <string name="map_attribution">Carte OpenStreetMap — licence ODbL</string>

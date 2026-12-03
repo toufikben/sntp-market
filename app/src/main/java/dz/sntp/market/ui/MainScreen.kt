@@ -599,6 +599,62 @@ private fun MainContent(
             )
         }
 
+        // Deleting is a network round-trip that can fail, and the old flow showed
+        // nothing at all: the dialog closed, the settings page stayed, and the
+        // account was either gone (unconfirmed) or still there (unmentioned).
+        if (ui.deletingAccount) {
+            AlertDialog(
+                onDismissRequest = {},
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(SntpShape.sheet),
+                title = { Text(stringResource(R.string.settings_delete_account)) },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = SntpColors.DeepGreen,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.settings_delete_working))
+                    }
+                },
+                confirmButton = {},
+            )
+        }
+
+        if (ui.accountDeleted) {
+            AlertDialog(
+                onDismissRequest = vm::finishDeleteAccount,
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(SntpShape.sheet),
+                title = { Text(stringResource(R.string.settings_delete_done_title)) },
+                text = { Text(stringResource(R.string.settings_delete_done_body)) },
+                confirmButton = {
+                    TextButton(onClick = vm::finishDeleteAccount) {
+                        Text(stringResource(R.string.done), fontWeight = FontWeight.Bold)
+                    }
+                },
+            )
+        }
+
+        if (ui.deleteAccountFailed) {
+            AlertDialog(
+                onDismissRequest = vm::dismissDeleteError,
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(SntpShape.sheet),
+                title = { Text(stringResource(R.string.settings_delete_failed_title)) },
+                // The identity is kept on purpose, so the delete can be retried:
+                // dropping it would have hidden the server rows forever.
+                text = { Text(stringResource(R.string.settings_delete_failed_body)) },
+                confirmButton = {
+                    TextButton(onClick = vm::dismissDeleteError) {
+                        Text(stringResource(R.string.ok), fontWeight = FontWeight.Bold)
+                    }
+                },
+            )
+        }
+
         UpgradeSheet(
             visible = ui.showUpgrade,
             billingReady = ui.billingReady,

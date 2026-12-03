@@ -75,6 +75,12 @@ data class UiState(
     val markets: List<dz.sntp.market.data.model.MarketInfo> = emptyList(),
     val currentMarket: dz.sntp.market.data.model.MarketInfo? = null,
     val confirmDeleteAccount: Boolean = false,
+    /** True while the delete request is on the wire, so it cannot be sent twice. */
+    val deletingAccount: Boolean = false,
+    /** The server confirmed the deletion; the app has to say so and start over. */
+    val accountDeleted: Boolean = false,
+    /** The server refused or was unreachable: nothing was deleted. */
+    val deleteAccountFailed: Boolean = false,
     val showAddShop: Boolean = false,
     val showSettings: Boolean = false,
     val forecastDay: String? = null,
@@ -631,11 +637,50 @@ class MainViewModel : ViewModel() {
     fun requestDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = true) }
     fun cancelDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = false) }
 
-    /** Calls the server-side deletion; the local session is discarded either way. */
+    /** Calls the server-side deletion; the local session is discarded only on success. */
     fun confirmDeleteAccount() {
-        _ui.update { it.copy(confirmDeleteAccount = false) }
+        if (_ui.value.deletingAccount) return
+        _ui.update { it.copy(confirmDeleteAccount = false, deletingAccount = true) }
         viewModelScope.launch {
-            runCatching { app.auth.deleteAccount() }
+            val result = runCatching { app.auth.deleteAccount() }
+                .getOrElse { Result.failure(it) }
+            _ui.update {
+                it.copy(
+                    deletingAccount = false,
+                    accountDeleted = result.isSuccess,
+                    deleteAccountFailed = result.isFailure,
+                )
+            }
+        }
+    }
+
+    /** Clears the failure panel; the settings row is right there to retry. */
+    fun dismissDeleteError() = _ui.update { it.copy(deleteAccountFailed = false) }
+
+    /**
+     * Leaves the deleted account behind for good: the intro returns, the market
+     * state is dropped and the next refresh signs in a fresh anonymous identity.
+     * Without this the settings page simply closed and the trader stayed on a
+     * screen that still showed the votes of an account that no longer existed.
+     */
+    fun finishDeleteAccount() {
+        _ui.update {
+            it.copy(
+                accountDeleted = false,
+                onboarded = false,
+                showSettings = false,
+                tab = 0,
+                pendingVotes = 0,
+                forecasts = emptyMap(),
+                unlockedShops = emptySet(),
+                isPro = false,
+                tier = Tier.FREE,
+            )
+        }
+        viewModelScope.launch {
+            runCatching { prefs.clearOnboarded() }
+            refresh()
+            StatusWidgetProvider.updateAll(app)
         }
     }
 

@@ -199,6 +199,11 @@
     <string name="yesterday">أمس</string>
     <string name="settings_delete_account">حذف حسابي وبياناتي</string>
     <string name="settings_delete_confirm">سيُحذف حسابك وكل توقعاتك وأصواتك. لا يمكن التراجع.</string>
+    <string name="settings_delete_working">جارٍ حذف الحساب…</string>
+    <string name="settings_delete_done_title">تم حذف الحساب</string>
+    <string name="settings_delete_done_body">حُذفت بياناتك من الخادم. ستبدأ من جديد.</string>
+    <string name="settings_delete_failed_title">لم يتم الحذف</string>
+    <string name="settings_delete_failed_body">تعذر الوصول إلى الخادم، فبقيت بياناتك كما هي. تحقق من الاتصال وأعد المحاولة.</string>
     <string name="shop_directions">الاتجاهات</string>
     <string name="back">رجوع</string>
     <string name="map_attribution">خريطة OpenStreetMap — الترخيص ODbL</string>

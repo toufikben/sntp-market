@@ -25,6 +25,7 @@ class AuthManagerTest {
         private val linkResponse: (String, String) -> Result<Unit> = { _, _ ->
             Result.success(Unit)
         },
+        private val deleteResponse: () -> Result<Unit> = { Result.success(Unit) },
     ) : AuthApi {
         var signInCalls = 0
         var refreshCalls = 0
@@ -52,7 +53,7 @@ class AuthManagerTest {
         var deleteCalls = 0
         override fun deleteAccount(bearer: String): Result<Unit> {
             deleteCalls++
-            return Result.success(Unit)
+            return deleteResponse()
         }
     }
 
@@ -225,12 +226,32 @@ class AuthManagerTest {
         val mgr = AuthManager(api, store, anonKey = "anon-key")
         mgr.ensureIdentity()
 
-        mgr.deleteAccount()
+        assertTrue(mgr.deleteAccount().isSuccess)
 
         assertEquals(1, api.deleteCalls)
         assertNull(store.token)
         assertNull(store.refresh)
         assertNull(mgr.bearer())
+    }
+
+    @Test
+    fun `a failed delete keeps the identity so it can be retried`() = runBlocking {
+        val api = FakeApi(
+            signInResponse = { Result.success(session("jwt", "r")) },
+            deleteResponse = { Result.failure(IllegalStateException("offline")) },
+        )
+        val store = FakeStore()
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+        mgr.ensureIdentity()
+
+        val result = mgr.deleteAccount()
+
+        // The server still holds every row: dropping the token would have left
+        // them ownerless and impossible to delete from the app ever again.
+        assertTrue(result.isFailure)
+        assertEquals("jwt", store.token)
+        assertEquals(1, api.deleteCalls)
+        assertNotNull(mgr.bearer())
     }
 
     @Test

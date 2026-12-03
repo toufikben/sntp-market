@@ -85,6 +85,9 @@ class Prefs(private val context: Context) {
 
     suspend fun setOnboarded() { context.dataStore.edit { it[K.ONBOARDED] = true } }
 
+    /** Puts the intro back after the account behind the stored answers was deleted. */
+    suspend fun clearOnboarded() { context.dataStore.edit { it[K.ONBOARDED] = false } }
+
     // ---------------------------------------------------------------- theme
 
     /** 0 = follow the phone, 1 = always light, 2 = always dark. */

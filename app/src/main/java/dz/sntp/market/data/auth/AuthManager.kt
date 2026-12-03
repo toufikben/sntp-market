@@ -126,17 +126,32 @@ class AuthManager(
 
     /**
      * Deletes the account and all server-side data, then forgets the local
-     * session. The server verifies the JWT before deleting anything; if it is
-     * unreachable we still drop the local token so a later launch starts clean.
+     * session.
+     *
+     * The server verifies the JWT before deleting anything, and the caller is
+     * told whether it actually did. The earlier version swallowed the failure
+     * and dropped the token anyway: the user was shown a confirm-and-be-done
+     * flow, the server still held every vote and report, and the anonymous
+     * identity that owned them was gone — unreachable, undeletable, and never
+     * mentioned. A request that fails must fail visibly and keep the identity
+     * so the delete can be retried.
      */
-    suspend fun deleteAccount() {
+    suspend fun deleteAccount(): Result<Unit> {
         val jwt = cached ?: store.savedToken()
-        if (!jwt.isNullOrBlank() && anonKey.isNotBlank()) {
-            runCatching { api.deleteAccount(jwt) }
+        if (jwt.isNullOrBlank() || anonKey.isBlank()) {
+            // Nothing exists server-side to delete.
+            cached = null
+            deleted = true
+            store.saveSession(null, null)
+            return Result.success(Unit)
         }
-        cached = null
-        deleted = true
-        store.saveSession(null, null)
+        val result = api.deleteAccount(jwt)
+        if (result.isSuccess) {
+            cached = null
+            deleted = true
+            store.saveSession(null, null)
+        }
+        return result
     }
 
     private suspend fun persist(token: String, refresh: String?) {
