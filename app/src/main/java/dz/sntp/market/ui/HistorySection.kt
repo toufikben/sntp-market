@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,10 +40,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dz.sntp.market.R
 import dz.sntp.market.data.repo.MarketRepository
 import dz.sntp.market.ui.components.SectionHeader
@@ -151,14 +156,7 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured:
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             weekdays.forEach { key ->
-                Text(
-                    text = stringResource(key),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = SntpColors.TextSecondary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
+                WeekdayHeaderLabel(text = stringResource(key))
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -239,6 +237,45 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured:
                 )
             }
         }
+    }
+}
+
+/**
+ * One weekday heading. «ثلاث» is four letters and does not fit a seventh of
+ * the width at 200 %, where it was clipped to «لا» and left the column
+ * unlabelled. It is measured and shrunk only until it fits, with a floor so it
+ * stays readable.
+ */
+@Composable
+private fun RowScope.WeekdayHeaderLabel(text: String) {
+    val measurer = rememberTextMeasurer()
+    val base = MaterialTheme.typography.labelSmall
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.weight(1f)) {
+        val widthPx = constraints.maxWidth
+        val size = remember(text, widthPx, base, fontScale) {
+            var candidate = base.fontSize.value
+            while (candidate > 7f) {
+                val measured = measurer.measure(
+                    text = AnnotatedString(text),
+                    style = base.copy(fontSize = candidate.sp),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                if (measured.size.width <= widthPx) break
+                candidate -= 0.5f
+            }
+            candidate
+        }
+        Text(
+            text = text,
+            style = base.copy(fontSize = size.sp),
+            color = SntpColors.TextSecondary,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
