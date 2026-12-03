@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -168,16 +167,27 @@ fun StatusCard(ui: UiState) {
                 )
             }
             Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { confidence },
-                modifier = Modifier
+            // Drawn by hand rather than with LinearProgressIndicator: a rounded
+            // stroke cap paints a dot even at 0 %, so an unconfirmed market with
+            // no votes showed a stray amber dot on an otherwise empty bar — a
+            // reading of "some confidence" from a bar that means none.
+            Box(
+                Modifier
                     .fillMaxWidth()
                     .height(8.dp)
-                    .clip(CircleShape),
-                color = SntpColors.Amber,
-                trackColor = SntpColors.TextOnDark.copy(alpha = 0.14f),
-                strokeCap = StrokeCap.Round,
-            )
+                    .clip(CircleShape)
+                    .background(SntpColors.TextOnDark.copy(alpha = 0.14f)),
+            ) {
+                if (confidence > 0f) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(confidence)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(SntpColors.Amber),
+                    )
+                }
+            }
         }
     }
 }

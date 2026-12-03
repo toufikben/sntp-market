@@ -191,7 +191,10 @@ private fun ShopRow(
         onClick = onOpen,
         contentPadding = 14.dp,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Top-aligned: with the contact actions the name column is three lines
+        // tall, and a centred 46dp tile floated halfway down the left edge with
+        // the shop name orphaned above it.
+        Row(verticalAlignment = Alignment.Top) {
             Box(
                 modifier = Modifier
                     .size(46.dp)

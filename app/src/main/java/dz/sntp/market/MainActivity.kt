@@ -1,10 +1,13 @@
 package dz.sntp.market
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dz.sntp.market.ui.MainScreen
+import java.util.Locale
 
 /**
  * The notification permission is requested by [MainScreen], not here. Asking from
@@ -13,6 +16,36 @@ import dz.sntp.market.ui.MainScreen
  * settings switch never learned that the user had refused.
  */
 class MainActivity : ComponentActivity() {
+
+    /**
+     * Pins the app to the language its strings actually resolve to.
+     *
+     * The app ships two sets: `values/` (Arabic, the default) and `values-fr/`.
+     * On a phone set to English — which is what most of the test devices run —
+     * Android picked the Arabic strings but kept the layout left-to-right, so
+     * every screen was Arabic text inside an LTR frame: the back arrow pointed
+     * into the title, icons sat on the wrong edge, and a right-to-left sentence
+     * was laid out as if it were Latin. Resource resolution and text direction
+     * have to agree, and only the locale can make them.
+     *
+     * French stays French and LTR; everything else gets Arabic and RTL, which
+     * is exactly the pair of languages the app can display.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        val device = newBase.resources.configuration.locales[0]
+        val locale = if (device.language == "fr") {
+            Locale.FRENCH
+        } else {
+            Locale.forLanguageTag("ar-DZ")
+        }
+        // Date and number formatting read the process default, not the activity
+        // configuration; leaving it at "en" printed Latin digits in Arabic dates.
+        Locale.setDefault(locale)
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

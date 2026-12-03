@@ -1,4 +1,4 @@
-package dz.sntp.market.ui
+﻿package dz.sntp.market.ui
 
 import android.Manifest
 import android.app.Activity
@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,14 +78,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -416,27 +421,7 @@ private fun MainContent(
             )
 
             Box(Modifier.weight(1f)) {
-                if (ui.showSettings) {
-                    BackHandler { vm.setShowSettings(false) }
-                    ScrollTab {
-                        SettingsSection(
-                            notifyEnabled = ui.notifyEnabled,
-                            notifyHour = ui.notifyHour,
-                            themeMode = ui.themeMode,
-                            reputation = ui.reputation,
-                            versionName = ui.versionName,
-                            tier = ui.tier,
-                            onNotifyToggle = onNotifyToggle,
-                            onThemeMode = vm::setThemeMode,
-                            onOpenBattery = { openBatterySettings(context) },
-                            onPrivacy = { openUrl(context, PRIVACY_URL) },
-                            onUpgrade = { vm.setShowUpgrade(true) },
-                            onFeedback = { vm.showFeedback(true) },
-                            onDeleteAccount = { vm.requestDeleteAccount() },
-                            onClose = { vm.setShowSettings(false) },
-                        )
-                    }
-                } else AnimatedContent(
+                AnimatedContent(
                     targetState = ui.tab,
                     transitionSpec = {
                         fadeIn(tween(180)) togetherWith fadeOut(tween(120))
@@ -492,6 +477,40 @@ private fun MainContent(
             }
 
             SntpBottomBar(selected = ui.tab, onSelect = vm::selectTab)
+        }
+
+        // Settings is a page, not a tab: it covers the whole screen, including the
+        // bar. It used to sit inside the tab area, so the bottom bar stayed
+        // visible and kept a tab highlighted for a screen that was not that tab.
+        if (ui.showSettings) {
+            BackHandler { vm.setShowSettings(false) }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(SntpColors.Sand)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                ScrollTab {
+                    SettingsSection(
+                        notifyEnabled = ui.notifyEnabled,
+                        notifyHour = ui.notifyHour,
+                        themeMode = ui.themeMode,
+                        reputation = ui.reputation,
+                        versionName = ui.versionName,
+                        tier = ui.tier,
+                        onNotifyToggle = onNotifyToggle,
+                        onThemeMode = vm::setThemeMode,
+                        onOpenBattery = { openBatterySettings(context) },
+                        onPrivacy = { openUrl(context, PRIVACY_URL) },
+                        onUpgrade = { vm.setShowUpgrade(true) },
+                        onFeedback = { vm.showFeedback(true) },
+                        onDeleteAccount = { vm.requestDeleteAccount() },
+                        onClose = { vm.setShowSettings(false) },
+                    )
+                }
+            }
         }
 
         // The shop page is a full-screen surface above the tabs, not a row inside
@@ -619,6 +638,10 @@ private fun MarketTopBar(
     val context = LocalContext.current
     val language = dz.sntp.market.util.appLanguage(context)
     val settingsLabel = stringResource(R.string.open_settings)
+    // At 200% the brand and the area need two lines each; capping them at one
+    // cut the app's own name down to «س...» in the header of every screen.
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    val headerLines = if (largeText) 2 else 1
 
     Row(
         Modifier
@@ -645,7 +668,7 @@ private fun MarketTopBar(
                             style = MaterialTheme.typography.titleMedium,
                             color = SntpColors.TextPrimary,
                             fontWeight = FontWeight.Black,
-                            maxLines = 1,
+                            maxLines = headerLines,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Icon(
@@ -678,7 +701,7 @@ private fun MarketTopBar(
                     style = MaterialTheme.typography.titleMedium,
                     color = SntpColors.TextPrimary,
                     fontWeight = FontWeight.Black,
-                    maxLines = 1,
+                    maxLines = headerLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -686,7 +709,7 @@ private fun MarketTopBar(
                 text = stringResource(R.string.market_area),
                 style = MaterialTheme.typography.labelSmall,
                 color = SntpColors.TextSecondary,
-                maxLines = 1,
+                maxLines = headerLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -829,20 +852,57 @@ private fun SntpBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         modifier = Modifier.size(24.dp),
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
+                    TabBarLabel(
                         text = stringResource(labelRes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tint,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        // Three lines, not two: «Aujourd'hui» at 200% needs three
-                        // in a fifth of the width, and a clipped tab label is the
-                        // only navigation this app has.
-                        maxLines = 3,
+                        tint = tint,
+                        bold = active,
                     )
                 }
             }
         }
+    }
+}
+
+/**
+ * One bottom-bar caption, kept on a single line at every font scale.
+ *
+ * These labels are single Arabic words with no space to break at, so past 150 %
+ * they wrapped mid-word — «العرو / ض» — and the only navigation in the app became
+ * unreadable. The word is measured and the size reduced only until it fits one
+ * line, with a floor: an icon alone would lose its label, and shrinking a word
+ * further would stop being text a person can read.
+ */
+@Composable
+private fun TabBarLabel(text: String, tint: Color, bold: Boolean) {
+    val measurer = rememberTextMeasurer()
+    val base = MaterialTheme.typography.labelSmall
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widthPx = constraints.maxWidth
+        val size = remember(text, widthPx, base, fontScale) {
+            var candidate = base.fontSize
+            while (candidate.value > 8f) {
+                val measured = measurer.measure(
+                    text = AnnotatedString(text),
+                    style = base.copy(fontSize = candidate),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                if (measured.size.width <= widthPx) break
+                candidate -= 0.5.sp
+            }
+            candidate
+        }
+        Text(
+            text = text,
+            style = base.copy(fontSize = size),
+            color = tint,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
