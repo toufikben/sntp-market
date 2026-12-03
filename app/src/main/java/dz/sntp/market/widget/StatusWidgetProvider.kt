@@ -103,6 +103,15 @@ class StatusWidgetProvider : AppWidgetProvider() {
         private fun build(context: Context, state: MarketState?): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_status)
 
+            // At 200 % the headline is 44sp and «لا بيانات اليوم» no longer fits
+            // the 250dp default cell on one line — it came out as «لا بيانا…»,
+            // which is not the answer to anything. The status is the top row and
+            // the widget is resizable vertically, so it is allowed a second line
+            // there; the two supporting rows stay single-line and ellipsize.
+            if (context.resources.configuration.fontScale >= 1.5f) {
+                v.setInt(R.id.widget_status, "setMaxLines", 2)
+            }
+
             // Nothing cached yet is not "unknown market", it is "the app has never
             // reached the server on this phone". Saying so is the only honest text —
             // and no source line at all, because there is no source behind nothing.
