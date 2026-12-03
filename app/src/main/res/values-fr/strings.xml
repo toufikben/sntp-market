@@ -69,6 +69,13 @@
     <string name="closed_day">Fermé</string>
     <string name="unknown_day">Inconnu</string>
 
+    <string name="dow_sun">Dim</string>
+    <string name="dow_mon">Lun</string>
+    <string name="dow_tue">Mar</string>
+    <string name="dow_wed">Mer</string>
+    <string name="dow_thu">Jeu</string>
+    <string name="dow_fri">Ven</string>
+    <string name="dow_sat">Sam</string>
     <string name="day_sat">Samedi</string>
     <string name="day_sun">Dimanche</string>
     <string name="day_mon">Lundi</string>

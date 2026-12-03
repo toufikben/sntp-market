@@ -125,10 +125,43 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured:
         Spacer(Modifier.height(8.dp))
 
         val firstDay = month.atDay(1)
-        val leading = firstDay.dayOfWeek.value - 1        // Monday-first grid
+        // Sunday-first, because that is the first working day of the week here
+        // and the grid had no header at all: a month of bare numbers with no
+        // column meaning. It also used to start on Monday, so every date sat
+        // under the wrong weekday for anyone reading it as a calendar.
+        val leading = firstDay.dayOfWeek.value % 7             // Sunday = 0
         val days = month.lengthOfMonth()
         val cells = leading + days
         val rows = (cells + 6) / 7
+
+        // Real abbreviations, not the first two characters: «الأحد» and «الإثنين»
+        // both start with «الأ», so a `take(2)` header would have printed the same
+        // word six times.
+        val weekdays = listOf(
+            R.string.dow_sun,
+            R.string.dow_mon,
+            R.string.dow_tue,
+            R.string.dow_wed,
+            R.string.dow_thu,
+            R.string.dow_fri,
+            R.string.dow_sat,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            weekdays.forEach { key ->
+                Text(
+                    text = stringResource(key),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(rows) { row ->
