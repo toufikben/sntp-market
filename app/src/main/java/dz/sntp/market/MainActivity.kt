@@ -32,8 +32,12 @@ class MainActivity : ComponentActivity() {
      * is exactly the pair of languages the app can display.
      */
     override fun attachBaseContext(newBase: Context) {
-        val device = newBase.resources.configuration.locales[0]
-        val locale = if (device.language == "fr") {
+        // `locales` can be empty when a configuration was built without one;
+        // indexing it unchecked would crash the app on launch, which is the one
+        // failure nobody could work around.
+        val locales = newBase.resources.configuration.locales
+        val device = if (locales.isEmpty) null else locales[0]
+        val locale = if (device?.language == "fr") {
             Locale.FRENCH
         } else {
             Locale.forLanguageTag("ar-DZ")
