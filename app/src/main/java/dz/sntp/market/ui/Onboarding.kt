@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +66,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
     // Survives rotation and the system reclaiming the activity: restarting the
     // intro from page one because the phone turned is not a state the user caused.
     var page by rememberSaveable { mutableIntStateOf(0) }
+    // The brand is a long name and the skip button takes the right edge; at 200%
+    // one line left «س...» as the header of the app's first screen.
+    val headerLines = if (LocalDensity.current.fontScale >= 1.3f) 2 else 1
     val current = PAGES[page]
     val stepLabel = stringResource(R.string.onboard_step, page + 1, PAGES.size)
 
@@ -85,7 +89,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 color = SntpColors.TextPrimary,
                 fontWeight = FontWeight.Black,
-                maxLines = 1,
+                maxLines = headerLines,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
