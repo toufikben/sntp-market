@@ -394,7 +394,11 @@ private fun reasonText(s: MarketState): String? = when (displayLocale().language
 @Composable
 private fun confidenceText(s: MarketState): String = when {
     s.source == Source.ADMIN -> "100%"
-    s.confidence <= 0.0 -> "—"
+    // No votes is zero confidence, and it has a number like every other state.
+    // A lone dash read as a broken field: it was the only value in the hero with
+    // no unit, no number and no meaning, and at the start of an RTL row it sat
+    // against the left edge like a stray mark.
+    s.confidence <= 0.0 -> "\u20660%\u2069"
     // A bare "85%" flips to "%85" next to Arabic text; the isolate keeps the
     // number and its sign in reading order.
     else -> "\u2066${(s.confidence * 100).toInt()}%\u2069"
