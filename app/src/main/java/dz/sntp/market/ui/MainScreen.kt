@@ -703,7 +703,10 @@ private fun MarketTopBar(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        // At 200 % the header is four lines tall. Centring the brand mark against
+        // that put the tile beside the address line, away from the name it stands
+        // for; it now sits on the first line with the title.
+        verticalAlignment = if (largeText) Alignment.Top else Alignment.CenterVertically,
     ) {
         BrandMark(size = 42.dp)
         Spacer(Modifier.width(12.dp))
