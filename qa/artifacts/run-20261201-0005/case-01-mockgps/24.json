@@ -1,0 +1,156 @@
+[
+  {
+    "text": "Fake GPS Free",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[32,93][292,147]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Search",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[416,72][528,168]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Map",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[528,72][640,168]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "More options",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "ImageView",
+    "bounds": "[640,72][720,168]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[0,176][720,1604]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Cancel",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "ImageView",
+    "bounds": "[0,176][96,272]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "36.724663,3.222052",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "EditText",
+    "bounds": "[96,176][624,272]",
+    "enabled": "true",
+    "focused": "true",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Cancel",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "ImageView",
+    "bounds": "[624,176][720,272]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "FrameLayout",
+    "bounds": "[0,176][720,1604]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Google Map",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "TextureView",
+    "bounds": "[0,176][720,1604]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "My Location",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "ImageView",
+    "bounds": "[616,196][700,280]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Zoom in",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "ImageView",
+    "bounds": "[616,1325][700,1405]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Zoom out",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "ImageView",
+    "bounds": "[616,1405][700,1486]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "FloatingActionButton",
+    "bounds": "[32,1352][144,1464]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  }
+]

@@ -1,0 +1,28 @@
+﻿true	[20,115][156,301]	Authenticator	Authenticator
+true	[156,115][292,301]	My Files	My Files
+true	[292,115][428,301]	APKs	APKs
+true	[428,115][564,301]	Settings	Settings has 1 notification
+true	[564,115][700,301]	Photos	Photos
+true	[20,301][156,487]	CrookCatcher	CrookCatcher
+true	[156,301][292,487]	FakeGPS Free	FakeGPS Free
+true	[292,301][428,487]	┘ê┘è┘å ╪▒╪º┘ç ╪º┘ä╪¬╪▒╪º┘å	┘ê┘è┘å ╪▒╪º┘ç ╪º┘ä╪¬╪▒╪º┘å
+true	[428,301][564,487]	BarCoderLite	BarCoderLite
+true	[564,301][700,487]	Private Diary	Private Diary
+true	[20,487][156,673]	AI Super Cleaner	AI Super Cleaner
+true	[156,487][292,673]	AnimAi	AnimAi
+true	[292,487][428,673]	Hirz	Hirz
+true	[428,487][564,673]	Trailmark	Trailmark
+true	[564,487][700,673]	Companion	Companion
+true	[20,673][156,859]	KidGuard	KidGuard
+true	[156,673][292,859]	Pulse	Pulse
+true	[292,673][428,859]	Phone Fortress	Phone Fortress
+true	[428,673][564,859]	Shieldra	Shieldra
+true	[564,673][700,859]	Herafi DZ	Herafi DZ
+true	[20,859][292,1231]		Folder:Tools
+true	[20,1172][292,1231]	Tools	
+true	[292,859][428,1045]	╪│╪º┘å╪¬┘è╪¿┘è	╪│╪º┘å╪¬┘è╪¿┘è
+false	[279,1262][440,1318]		SearchButton
+true	[88,1380][224,1516]		Phone
+true	[224,1380][360,1516]		Messages
+true	[360,1380][496,1516]		Chrome
+true	[496,1380][632,1516]		Camera

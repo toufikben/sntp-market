@@ -1,0 +1,31 @@
+﻿true	[0,0][720,354]		Close sheet
+false	[216,490][536,554]	HyperClean AI	
+true	[216,526][327,594]	YIXIANG	
+false	[216,594][412,626]	In-app purchases	
+true	[24,658][184,786]		Average rating 4.5 stars in 13 thousand reviews
+true	[308,658][476,786]		Content rating Rated for 3+
+false	[600,658][720,786]		23 MB
+true	[25,810][696,906]		
+false	[321,838][400,878]		Install
+false	[321,838][400,878]	Install	
+true	[28,934][215,1266]		Screenshot 1 of 8
+true	[241,934][428,1266]		Screenshot 2 of 8
+true	[454,934][641,1266]		Screenshot 3 of 8
+true	[667,934][720,1266]		Screenshot 4 of 8
+true	[0,1294][720,1406]		
+false	[24,1326][269,1374]	About this app	
+true	[612,1302][708,1398]		Learn more About this app
+false	[24,1406][696,1486]	AI Smart Storage Cleaner: Remove duplicate photos & videos & Clear Junk Files!	
+true	[48,362][512,458]		Google Play
+true	[520,362][616,458]		
+false	[544,386][592,434]		Search Google Play
+true	[616,362][712,458]		
+false	[640,386][688,434]		Close
+true	[0,1516][180,1604]		
+false	[50,1600][131,1604]	Games	
+true	[180,1516][360,1604]		
+false	[240,1600][300,1604]	Apps	
+true	[360,1516][540,1604]		
+false	[410,1600][491,1604]	Search	
+true	[540,1516][720,1604]		
+false	[609,1600][651,1604]	You	

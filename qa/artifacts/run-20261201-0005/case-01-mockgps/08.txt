@@ -1,0 +1,10 @@
+﻿false	[32,93][292,147]	Fake GPS Free	
+true	[416,72][528,168]		Search
+true	[528,72][640,168]		Map
+true	[640,72][720,168]		More options
+true	[0,176][720,1604]		
+true	[0,176][720,1604]		Google Map
+true	[616,196][700,280]		My Location
+true	[616,1325][700,1405]		Zoom in
+true	[616,1405][700,1486]		Zoom out
+true	[32,1352][144,1464]		

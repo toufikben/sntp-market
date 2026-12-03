@@ -1,0 +1,178 @@
+[
+  {
+    "text": "سوق سانتيبي SNTP",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[40,99][308,157]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[466,80][680,176]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "⚙ الإعدادات",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[490,99][656,157]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "لا توجد عروض حاليا",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[40,232][680,290]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[40,310][680,406]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "اطلب عرضا",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[287,329][433,387]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[0,1408][144,1504]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "اليوم",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[49,1434][95,1478]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[144,1408][288,1504]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "الأسبوع",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[180,1434][252,1478]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[288,1408][432,1504]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "المحلات",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[322,1434][398,1478]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[432,1408][576,1504]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "السجل",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[474,1434][535,1478]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[576,1408][720,1504]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "العروض",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[610,1434][687,1478]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  }
+]

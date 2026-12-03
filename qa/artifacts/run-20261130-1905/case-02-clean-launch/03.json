@@ -1,0 +1,112 @@
+[
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[536,112][664,208]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "تخطي",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[560,131][640,189]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "سانتيبي",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[283,589][438,678]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "أسواق أكثر في التطبيق",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[189,734][532,802]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "تصفّح سوق باب الزوار للأحذية بالجملة، وأضف محلك أو ادّعِ ملكيته؛ كل إضافة تُراجع قبل النشر.",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[56,826][664,936]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Page 3/3",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[56,1316][664,1336]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[56,1372][348,1468]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "رجوع",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[166,1391][239,1449]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[372,1372][664,1468]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "ابدأ",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[495,1391][542,1449]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  }
+]

@@ -1,0 +1,90 @@
+[
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[536,112][664,208]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "تخطي",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[560,131][640,189]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "سانتيبي",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[283,563][438,652]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "سانتيبي — حالة السوق الآن",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[156,708][565,776]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "تصويت التجار في الموقع يحدّث حالة سوق سانتيبي بالحميز خلال دقائق. النتيجة معلنة وغير رسمية.",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[56,800][664,962]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Page 1/3",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[56,1316][664,1336]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[372,1372][664,1468]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "التالي",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[484,1391][553,1449]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  }
+]

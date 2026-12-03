@@ -1,0 +1,90 @@
+[
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "LinearLayout",
+    "bounds": "[18,529][702,1516]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "LinearLayout",
+    "bounds": "[18,529][702,1516]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "Allow ‎‫سانتيبي‬‎ to access this device’s location?",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "TextView",
+    "bounds": "[40,655][680,796]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "Precise",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "RadioButton",
+    "bounds": "[68,796][328,1110]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "Approximate",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "RadioButton",
+    "bounds": "[392,796][652,1110]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "While using the app",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[40,1168][680,1256]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "Only this time",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[40,1272][680,1360]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "Don't allow",
+    "content-desc": "",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[40,1376][680,1464]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  }
+]

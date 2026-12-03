@@ -1,0 +1,178 @@
+[
+  {
+    "text": "",
+    "content-desc": "More",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,96][125,144]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "",
+    "clickable": "false",
+    "scrollable": "true",
+    "class": "ScrollView",
+    "bounds": "[0,176][720,1356]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "The app",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,192][688,894]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Settings\nLanguage, sound, kids mode, data and the parent PIN.",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,248][688,416]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Pet brain\nGive your pet a smarter on-device brain for real conversations and its own jokes. Everything stays on your phone.",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,418][688,586]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "gatto's wardrobe\nHats, collars and coats.",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,588][688,724]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "AnimAi+\nNo ads, golden treats every day, and support for new companions.",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,726][688,894]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Play",
+    "clickable": "false",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,942][688,1356]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Memory pairs\nFind six pairs. No timer, no score, nothing to lose.",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,998][688,1166]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Show and tell\nA photo with a word you chose. Stays on this phone.",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,1168][688,1336]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Letters\nLetters the pet kept for you, sealed for 30 days.",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "View",
+    "bounds": "[32,1338][688,1356]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Home\nTab 1 of 5",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[0,1356][144,1516]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Talk\nTab 2 of 5",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[144,1356][288,1516]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "Calm\nTab 3 of 5",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[288,1356][432,1516]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "My day\nTab 4 of 5",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[432,1356][576,1516]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false"
+  },
+  {
+    "text": "",
+    "content-desc": "More\nTab 5 of 5",
+    "clickable": "true",
+    "scrollable": "false",
+    "class": "Button",
+    "bounds": "[576,1356][720,1516]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "true"
+  }
+]

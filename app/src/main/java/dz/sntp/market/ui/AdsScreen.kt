@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -32,11 +34,15 @@ import dz.sntp.market.ui.components.SntpButton
 import dz.sntp.market.ui.components.SntpCard
 import dz.sntp.market.ui.components.SntpMiniAction
 import dz.sntp.market.ui.components.StatusPill
+import dz.sntp.market.ui.media.SntpRemoteImage
+import dz.sntp.market.ui.media.storageImageUrl
 import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.ui.theme.SntpDimens
 
 /**
- * The offers tab. Every card carries the mandatory «إعلان مدفوع» badge; a card
- * without it is a bug, so the badge is the first element emitted in the card.
+ * The offers tab. Every card carries the «VIP» badge plus the mandatory paid
+ * disclosure right beside it; a card without the disclosure is a bug, so both
+ * are the first thing emitted in the card.
  *
  * A plain `Column`, not a `LazyColumn`: the tab already lives inside a
  * `verticalScroll` container, and a lazy list measured with infinite height
@@ -71,18 +77,47 @@ fun AdsScreen(items: List<AdItem>) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdCard(ad: AdItem) {
+    val hasImage = storageImageUrl(ad.imagePath) != null
+    // Zero padding when there is a photo: the image must reach the card edge,
+    // and its top corners are cut by the card's own clip.
+    SntpCard(contentPadding = if (hasImage) 0.dp else SntpDimens.lg) {
+        if (hasImage) {
+            SntpRemoteImage(
+                path = ad.imagePath,
+                contentDescription = ad.title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f),
+                corner = 0.dp,
+            )
+        }
+        Column(Modifier.padding(if (hasImage) SntpDimens.lg else 0.dp)) {
+            AdCardBody(ad)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdCardBody(ad: AdItem) {
     val handler = LocalUriHandler.current
-    SntpCard {
-        // The paid label is unconditional and first: it is the disclosure, not a
-        // decorative header that a layout change can quietly drop.
+    // «VIP» is the visible badge; the paid disclosure stays as a quiet caption
+    // next to it, because a promoted card must never read as editorial content.
+    Row(verticalAlignment = Alignment.CenterVertically) {
         StatusPill(
-            text = stringResource(R.string.ad_paid_label),
+            text = stringResource(R.string.ad_vip),
             foreground = SntpColors.AmberDark,
-            background = SntpColors.Amber.copy(alpha = 0.20f),
+            background = SntpColors.Amber.copy(alpha = 0.24f),
         )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.ad_paid_label),
+            style = MaterialTheme.typography.labelSmall,
+            color = SntpColors.TextSecondary,
+        )
+    }
         Spacer(Modifier.height(10.dp))
         Text(
             text = ad.title,
@@ -176,7 +211,6 @@ private fun AdCard(ad: AdItem) {
                 }
             }
         }
-    }
 }
 
 private const val ADS_CONTACT_URL =

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +43,7 @@ import dz.sntp.market.ui.components.SntpButtonStyle
 import dz.sntp.market.ui.components.SntpCard
 import dz.sntp.market.ui.components.SntpDivider
 import dz.sntp.market.ui.components.StatusPill
+import dz.sntp.market.ui.media.SntpRemoteImage
 import dz.sntp.market.ui.theme.SntpColors
 
 /** Full shop card: description, phone and a directions button only when pinned. */
@@ -90,6 +92,21 @@ fun ShopDetailScreen(
         }
 
         Spacer(Modifier.height(10.dp))
+        if (shop.imagePath != null) {
+            // The shopfront photo is the fastest way for a trader to recognise the
+            // place; it is framed at 16:9 and clipped by the card itself.
+            SntpCard(contentPadding = 0.dp) {
+                SntpRemoteImage(
+                    path = shop.imagePath,
+                    contentDescription = shop.name,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f),
+                    corner = 0.dp,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         SntpCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(

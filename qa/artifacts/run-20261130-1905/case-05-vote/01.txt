@@ -1,0 +1,8 @@
+﻿true	[18,529][702,1516]		
+true	[18,529][702,1516]		
+false	[40,655][680,796]	Allow ΓÇÄΓÇ½╪│╪º┘å╪¬┘è╪¿┘èΓÇ¼ΓÇÄ to access this deviceΓÇÖs location?	
+true	[68,796][328,1110]	Precise	
+true	[392,796][652,1110]	Approximate	
+true	[40,1168][680,1256]	While using the app	
+true	[40,1272][680,1360]	Only this time	
+true	[40,1376][680,1464]	Don't allow	

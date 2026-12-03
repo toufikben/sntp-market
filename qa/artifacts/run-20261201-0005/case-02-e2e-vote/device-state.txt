@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{265378836 u0 com.animai.rafiq/.MainActivity t27962}

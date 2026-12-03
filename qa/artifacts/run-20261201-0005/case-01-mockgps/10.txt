@@ -1,0 +1,33 @@
+﻿false	[32,83][178,130]	Shieldra	
+false	[32,130][212,158]	Your silent guard	
+true	[538,72][688,168]		
+false	[614,104][660,137]	Pro	
+false	[0,208][720,772]		Protection is active. Last check: 4s ago
+false	[183,656][537,731]	PROTECTED	
+false	[244,739][476,772]	Last check: 4s ago	
+false	[32,820][688,880]	Security events are recorded and stored on this phone. Motion monitoring is running.	
+false	[64,904][656,1006]		Last check 4s ago. 27 percent. Network connected: Mobile data
+false	[78,944][164,977]	4s ago	
+false	[64,981][178,1006]	Last check	
+false	[315,944][370,977]	27%	
+false	[303,981][382,1006]	Battery	
+false	[506,944][656,977]	Mobile data	
+false	[537,981][626,1006]	Network	
+false	[56,1086][132,1111]	Guards	
+false	[56,1115][117,1162]	4/5	
+false	[282,1086][393,1111]	Protection	
+false	[282,1115][351,1162]	100	
+false	[509,1086][580,1111]	Events	
+false	[509,1115][555,1162]	11	
+false	[32,1234][131,1262]	GUARDS	
+true	[64,1310][348,1356]		
+false	[64,1310][348,1356]		Lock Guard. Guarding in the background. Status: Active.
+true	[372,1310][656,1356]		
+false	[372,1310][656,1356]		Motion Guard. Motion monitoring is active. Status: Active.
+false	[49,1452][118,1484]	Home	
+true	[184,1356][352,1516]		
+false	[217,1452][318,1484]	Location	
+true	[368,1356][536,1516]		
+false	[410,1452][493,1484]	History	
+true	[552,1356][720,1516]		
+false	[588,1452][684,1484]	Settings	

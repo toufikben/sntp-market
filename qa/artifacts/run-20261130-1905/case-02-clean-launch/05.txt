@@ -1,0 +1,5 @@
+﻿true	[18,995][702,1516]		
+true	[18,995][702,1516]		
+false	[40,1121][680,1262]	Allow ΓÇÄΓÇ½╪│╪º┘å╪¬┘è╪¿┘èΓÇ¼ΓÇÄ to send you notifications?	
+true	[40,1272][680,1360]	Allow	
+true	[40,1376][680,1464]	Don't allow	

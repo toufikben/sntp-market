@@ -201,6 +201,7 @@
     <string name="ads_empty">Aucune offre en cours</string>
     <string name="ads_book">Demander une offre</string>
     <string name="ad_paid_label">Publicité payante</string>
+    <string name="ad_vip">VIP</string>
     <string name="tab_offers">Offres</string>
     <string name="shop_website">Site web</string>
     <string name="open_settings">Paramètres</string>

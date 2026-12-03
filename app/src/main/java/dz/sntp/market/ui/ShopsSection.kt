@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,7 @@ import dz.sntp.market.ui.components.SectionHeader
 import dz.sntp.market.ui.components.SntpButton
 import dz.sntp.market.ui.components.SntpCard
 import dz.sntp.market.ui.components.SntpMiniAction
+import dz.sntp.market.ui.media.SntpRemoteImage
 import dz.sntp.market.ui.theme.SntpColors
 import dz.sntp.market.util.ArabicText
 
@@ -202,12 +204,24 @@ private fun ShopRow(
                     .background(SntpColors.SandDim),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = initial,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = SntpColors.DeepGreen,
-                    fontWeight = FontWeight.Black,
-                )
+                if (shop.imagePath != null) {
+                    // Shop photos come from the moderated claim flow: the edge
+                    // function re-encodes to WebP, so a merchant's camera JPEG
+                    // never reaches the bucket. Falls back to the initial tile.
+                    SntpRemoteImage(
+                        path = shop.imagePath,
+                        contentDescription = shop.name,
+                        modifier = Modifier.fillMaxSize(),
+                        corner = 14.dp,
+                    )
+                } else {
+                    Text(
+                        text = initial,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = SntpColors.DeepGreen,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

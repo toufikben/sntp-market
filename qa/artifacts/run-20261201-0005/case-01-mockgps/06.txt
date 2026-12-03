@@ -1,0 +1,27 @@
+﻿false	[32,96][125,144]		More
+false	[32,192][688,894]		The app
+true	[32,248][688,416]		Settings
+Language, sound, kids mode, data and the parent PIN.
+true	[32,418][688,586]		Pet brain
+Give your pet a smarter on-device brain for real conversations and its own jokes. Everything stays on your phone.
+true	[32,588][688,724]		gatto's wardrobe
+Hats, collars and coats.
+true	[32,726][688,894]		AnimAi+
+No ads, golden treats every day, and support for new companions.
+false	[32,942][688,1356]		Play
+true	[32,998][688,1166]		Memory pairs
+Find six pairs. No timer, no score, nothing to lose.
+true	[32,1168][688,1336]		Show and tell
+A photo with a word you chose. Stays on this phone.
+true	[32,1338][688,1356]		Letters
+Letters the pet kept for you, sealed for 30 days.
+true	[0,1356][144,1516]		Home
+Tab 1 of 5
+true	[144,1356][288,1516]		Talk
+Tab 2 of 5
+true	[288,1356][432,1516]		Calm
+Tab 3 of 5
+true	[432,1356][576,1516]		My day
+Tab 4 of 5
+true	[576,1356][720,1516]		More
+Tab 5 of 5

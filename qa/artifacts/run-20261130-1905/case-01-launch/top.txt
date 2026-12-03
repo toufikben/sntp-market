@@ -1,0 +1,2 @@
+    topResumedActivity=ActivityRecord{163113974 u0 dz.sntp.market.debug/dz.sntp.market.MainActivity t27958}
+  ResumedActivity: ActivityRecord{163113974 u0 dz.sntp.market.debug/dz.sntp.market.MainActivity t27958}

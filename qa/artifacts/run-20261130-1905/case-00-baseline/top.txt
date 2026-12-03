@@ -1,0 +1,2 @@
+      topResumedActivity=ActivityRecord{58368989 u0 com.android.launcher/.Launcher t27356}
+  ResumedActivity: ActivityRecord{58368989 u0 com.android.launcher/.Launcher t27356}
