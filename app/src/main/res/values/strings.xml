@@ -234,7 +234,7 @@
     <string name="shop_submit_failed">تعذر الإرسال</string>
     <string name="ads_empty">لا توجد عروض حالياً</string>
     <string name="ads_offline_title">لا يوجد اتصال</string>
-    <string name="ads_offline_body">لم نتمكن من جلب العروض. تحقّق من الشبكة ثم اضغط «تحديث» في تبويب اليوم.</string>
+    <string name="ads_offline_body">لم نتمكن من جلب العروض. تحقّق من الشبكة ثم أعد المحاولة.</string>
     <string name="ads_book">اطلب عرضاً</string>
     <string name="ad_paid_label">إعلان مدفوع</string>
     <string name="ad_vip">VIP</string>

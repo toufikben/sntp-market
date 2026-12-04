@@ -50,16 +50,28 @@ import dz.sntp.market.ui.theme.SntpDimens
  * an empty `ad_items` table, so the crash never fired in production.
  */
 @Composable
-fun AdsScreen(items: List<AdItem>, unreachable: Boolean = false) {
+fun AdsScreen(items: List<AdItem>, unreachable: Boolean = false, onRefresh: (() -> Unit)? = null) {
     val handler = LocalUriHandler.current
     if (items.isEmpty() && unreachable) {
         // "No connection" and "nothing on offer" are different facts. Saying the
         // first one looks like the second told a trader the market had no offers
         // while the phone simply had no signal.
+        //
+        // The retry belongs here, not in another tab: the previous wording sent
+        // the reader to «Aujourd'hui» to press a button they could not see from
+        // where they were standing.
         EmptyState(
             title = stringResource(R.string.ads_offline_title),
             body = stringResource(R.string.ads_offline_body),
             icon = Icons.Filled.Star,
+            action = onRefresh?.let { retry ->
+                {
+                    SntpButton(
+                        text = stringResource(R.string.refresh),
+                        onClick = retry,
+                    )
+                }
+            },
         )
         return
     }
