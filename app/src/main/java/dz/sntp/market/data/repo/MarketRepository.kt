@@ -447,8 +447,9 @@ class MarketRepository(
      * say so, the second is a normal empty state. Returning `emptyList()` for
      * both made a phone with no signal claim the market has no offers.
      */
-    suspend fun loadAdItems(slug: String = marketSlug, bearer: String? = null): AdFeed {
-        if (!isConfigured) return AdFeed(emptyList(), unreachable = true)
+    suspend fun loadAdItems(slug: String = marketSlug, bearer: String? = null): AdFeed =
+        withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext AdFeed(emptyList(), unreachable = true)
         val res = client.get(
             // PostgREST resolves the embed by the *target table* name. The FK is
             // ad_items.campaign_id -> ad_campaigns, so `campaigns!inner(...)`
@@ -468,21 +469,22 @@ class MarketRepository(
             // message, so logging only `message` printed «failed: null» and said
             // nothing about what went wrong.
             android.util.Log.w("SNTP", "loadAdItems failed: ${it::class.java.name}: ${it.message}")
-        }.getOrNull() ?: return AdFeed(emptyList(), unreachable = true)
+        }.getOrNull() ?: return@withContext AdFeed(emptyList(), unreachable = true)
         val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
             .onFailure { android.util.Log.w("SNTP", "loadAdItems decode: ${it.message}") }
             .getOrDefault(emptyList())
         val live = filterLiveAds(all, java.time.Instant.now().toString())
         android.util.Log.i("SNTP", "loadAdItems rows=${all.size} live=${live.size}")
-        return AdFeed(live, unreachable = false)
+        AdFeed(live, unreachable = false)
     }
 
     /**
      * Trader consensus for the next seven local days, keyed by the day it
      * applies to. Days past their horizon are simply absent from the map.
      */
-    suspend fun loadForecasts(days: Int = 7, slug: String = marketSlug): Map<LocalDate, ForecastSummary> {
-        if (!isConfigured) return emptyMap()
+    suspend fun loadForecasts(days: Int = 7, slug: String = marketSlug): Map<LocalDate, ForecastSummary> =
+        withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext emptyMap()
         val today = MarketTime.today()
         val last = today.plusDays(days.toLong())
         val body = client.get(
@@ -490,13 +492,13 @@ class MarketRepository(
                 "&applies_on=gte.$today&applies_on=lte.$last" +
                 "&select=applies_on,user_id,status,opens_at,closes_at,updated_at" +
                 "&order=applies_on.asc"
-        ).getOrNull() ?: return emptyMap()
+        ).getOrNull() ?: return@withContext emptyMap()
 
         val rows = runCatching {
             json.decodeFromString<List<ForecastDto>>(body)
         }.getOrDefault(emptyList())
 
-        return rows.groupBy { it.appliesOn }
+        rows.groupBy { it.appliesOn }
             .mapNotNull { (day, group) ->
                 val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return@mapNotNull null
                 date to summarizeForecast(group.map { it.toRow() })
@@ -505,14 +507,15 @@ class MarketRepository(
     }
 
     /** Admin announcements for today only; they override trader forecasts. */
-    suspend fun loadAnnouncements(slug: String = marketSlug): Map<LocalDate, AnnouncementRow> {
-        if (!isConfigured) return emptyMap()
+    suspend fun loadAnnouncements(slug: String = marketSlug): Map<LocalDate, AnnouncementRow> =
+        withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext emptyMap()
         val today = MarketTime.today()
         val body = client.get(
             "market_announcement?market_slug=eq.$slug&active=eq.true" +
                 "&from_date=lte.$today&to_date=gte.$today" +
                 "&select=from_date,to_date,status,opens_at,closes_at,reason_ar,reason_fr"
-        ).getOrNull() ?: return emptyMap()
+        ).getOrNull() ?: return@withContext emptyMap()
         val rows = runCatching {
             json.decodeFromString<List<AnnouncementDto>>(body)
         }.getOrDefault(emptyList())
@@ -532,7 +535,7 @@ class MarketRepository(
                 d = d.plusDays(1)
             }
         }
-        return out
+        out
     }
 
     /** Admin wins for a day; trader consensus is only the fallback. */
