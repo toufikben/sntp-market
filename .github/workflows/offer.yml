@@ -199,6 +199,40 @@ jobs:
           fi
           echo "::notice::الحملة ${CID} مفعّلة — ستظهر في التطبيق عند أول تحديث."
 
+      - name: Verify as the app sees it
+        env:
+          ANON: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANON:-}" ]; then
+            echo "::warning::لا يوجد SUPABASE_ANON_KEY — تخطّي التحقق كتطبيق."
+            exit 0
+          fi
+          # Exactly the app's path: Anonymous Auth, then the same query and header.
+          token=$(curl -sS -X POST "${BASE%/}/auth/v1/signup" \
+            -H "apikey: ${ANON}" -H 'Content-Type: application/json' \
+            --data '{"data":{},"gotrue_meta_security":{}}' | jq -r '.access_token // empty')
+          if [ -z "$token" ]; then
+            echo "::error::فشل إنشاء جلسة مجهولة"; exit 1
+          fi
+          body=$(curl -sS \
+            -H "apikey: ${ANON}" -H "Authorization: Bearer ${token}" \
+            "${BASE%/}/rest/v1/ad_items?select=*,campaigns:ad_campaigns!inner(market_slug,starts_at,ends_at,active)&campaigns.market_slug=eq.sntp-el-hamiz&campaigns.active=eq.true&order=sort_order.asc,id.asc")
+          count=$(printf '%s' "$body" | jq 'if type=="array" then length else -1 end')
+          {
+            echo "### تحقق العرض كما يراه التطبيق"
+            echo "- العناصر الحيّة: \`${count}\`"
+            if [ "$count" = "-1" ]; then
+              echo "- الرد: \`$(printf '%s' "$body" | head -c 300)\`"
+            else
+              printf '%s' "$body" | jq -r '.[] | "- \(.title) — صورة: \(.image_path // "بلا")"'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$count" = "0" ] || [ "$count" = "-1" ]; then
+            echo "::error::العرض غير مرئي للتطبيق — راجع RLS أو نافذة الحملة"
+            exit 1
+          fi
+
       - name: Summary
         env:
           CID: ${{ steps.create.outputs.campaign }}
