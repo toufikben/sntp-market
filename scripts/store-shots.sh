@@ -13,7 +13,7 @@ PKG="dz.sntp.market.debug"
 OUT="${OUT_DIR:-store-assets}"
 mkdir -p "$OUT"
 
-# MD5 of the previous successful frame, so a repeated tab can be caught.
+# MD5 of the previous accepted frame, so a tab that never opened is caught.
 PREV_MD5=""
 
 W="$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)"
@@ -25,38 +25,60 @@ if [ "$PW" != "1080" ] || [ "$PH" != "1920" ]; then
 fi
 
 # ---- uiautomator helpers -----------------------------------------------------
-# Dump the view tree and tap the centre of the first node whose text matches.
-# uiautomator emits one long line; grep -o pulls a node's text and bounds.
+# uiautomator writes the whole tree on one long line. Every node we want to press
+# is identified by a label, never by a coordinate, so the script survives RTL and
+# LTR alike.
+dump() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
+  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || return 1
+}
+
+# Tap the centre of the first node that names itself `target`, as visible text or
+# as a content-description. The bottom bar is hand-built and labels its tabs with
+# `semantics { contentDescription = … }`, which uiautomator emits as `content-desc`
+# and never as `text` — matching only `text` is why every tab tap silently missed.
 tap_text() {
   local target="$1"
   dump || return 1
   local node
-  node=$(grep -oE 'text="[^"]*"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' /tmp/ui.xml \
-    | grep "text=\"${target}\"" | head -1 || true)
+  node=$(grep -oE "text=\"[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" /tmp/ui.xml \
+    | grep -F "text=\"${target}\"" | head -1 || true)
+  if [ -z "$node" ]; then
+    node=$(grep -oE "content-desc=\"[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" /tmp/ui.xml \
+      | grep -F "content-desc=\"${target}\"" | head -1 || true)
+  fi
   if [ -z "$node" ]; then return 1; fi
   local bounds
   bounds=$(echo "$node" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1)
-  local x1 y1 x2 y2
+  local x1 y1 x2 y2 cx cy
   x1=$(echo "$bounds" | tr -d '[]' | tr ',' ' ' | awk '{print $1}')
   y1=$(echo "$bounds" | tr -d '[]' | tr ',' ' ' | awk '{print $2}')
   x2=$(echo "$bounds" | tr -d '[]' | tr ',' ' ' | awk '{print $3}')
   y2=$(echo "$bounds" | tr -d '[]' | tr ',' ' ' | awk '{print $4}')
-  local cx=$(( (x1 + x2) / 2 ))
-  local cy=$(( (y1 + y2) / 2 ))
+  cx=$(( (x1 + x2) / 2 ))
+  cy=$(( (y1 + y2) / 2 ))
   adb shell input tap "$cx" "$cy"
   echo "tapped '$target' at $cx,$cy"
   sleep 3
+}
+
+# True when the bottom bar is on screen, i.e. onboarding is gone.
+main_visible() {
+  dump || return 1
+  grep -Fq 'اليوم' /tmp/ui.xml && return 0
+  grep -Fq "Aujourd" /tmp/ui.xml && return 0
+  return 1
 }
 
 # ---- onboarding --------------------------------------------------------------
 # The pager is three pages; the primary button changes from «التالي / Suivant»
 # to «ابدأ / Commencer» on the last one, and that last one is what really leaves.
 # A coordinate tap on the pager only moves it a page — which is how the first
-# capture ended up still showing onboarding, only on page 3. So: press the
-# primary button until the bottom bar appears.
+# capture ended up still showing onboarding, only on page 3.
 dismiss_onboarding() {
-  if dump && grep -q 'text="اليوم"\|text="Aujourd' /tmp/ui.xml; then return 0; fi
+  if main_visible; then return 0; fi
   for _ in $(seq 1 12); do
+    if main_visible; then return 0; fi
     if tap_text "ابدأ" >/dev/null 2>&1; then sleep 3; continue; fi
     if tap_text "Commencer" >/dev/null 2>&1; then sleep 3; continue; fi
     if tap_text "التالي" >/dev/null 2>&1; then continue; fi
@@ -65,12 +87,6 @@ dismiss_onboarding() {
     return 0
   done
   return 0
-}
-
-# Re-dump the view tree into /tmp/ui.xml. Every tap_text call needs it.
-dump() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
-  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || return 1
 }
 
 # ---- screens ----------------------------------------------------------------
@@ -118,8 +134,7 @@ start_app
 dismiss_onboarding
 sleep 2
 
-# Bottom bar: five tabs. Find by label; the app is Arabic by default, and the
-# French label is the fallback if the device locale ever flips.
+# Bottom bar: five tabs, found by their accessibility label.
 tab() {
   if tap_text "$1" >/dev/null 2>&1; then return 0; fi
   tap_text "$2" >/dev/null 2>&1 || true
