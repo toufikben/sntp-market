@@ -72,8 +72,9 @@ jobs:
           api-level: ${{ inputs.api_level }}
           target: google_apis
           arch: x86_64
-          # Exactly what Play asks for: 1080x1920 at 420dpi is a 9:16 phone.
-          profile: pixel_5
+          # Exactly 1080x1920 at 420 dpi — a true 16:9 frame. Pixel 5 is
+          # 1080x2340 (19.5:9), which Play rejects because it is taller than 2:1.
+          profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
