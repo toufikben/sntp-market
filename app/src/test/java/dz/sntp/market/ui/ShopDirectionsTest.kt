@@ -34,4 +34,40 @@ class ShopDirectionsTest {
             osmUri(shop(36.724663, 3.222052)),
         )
     }
+
+    // Offers carry coordinates with no Shop behind them; the shop overload alone
+    // left AdsScreen building its own geo string by hand.
+    @Test
+    fun `offer coordinates produce the same geo uri shape`() {
+        assertEquals(
+            "geo:36.7,3.2?q=36.7,3.2",
+            geoUri(36.7, 3.2),
+        )
+    }
+
+    @Test
+    fun `offer label is encoded like a shop name`() {
+        assertEquals(
+            "geo:36.7,3.2?q=36.7,3.2(%D8%AA%D8%AE%D9%81%D9%8A%D8%B6)",
+            geoUri(36.7, 3.2, "تخفيض"),
+        )
+    }
+
+    @Test
+    fun `blank label is dropped instead of producing empty parentheses`() {
+        assertEquals("geo:36.7,3.2?q=36.7,3.2", geoUri(36.7, 3.2, "  "))
+    }
+
+    @Test
+    fun `offer without coordinates has no map and no copy text`() {
+        assertNull(geoUri(null, null))
+        assertNull(osmUri(null, null))
+        assertNull(coordsText(null, 3.2))
+        assertNull(coordsText(36.7, null))
+    }
+
+    @Test
+    fun `copied text is plain coordinates a chat can read`() {
+        assertEquals("36.724663, 3.222052", coordsText(36.724663, 3.222052))
+    }
 }

@@ -23,9 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.os.Build
+import android.widget.Toast
 import dz.sntp.market.R
 import dz.sntp.market.data.model.AdItem
 import dz.sntp.market.ui.components.EmptyState
@@ -126,6 +129,7 @@ private fun AdCard(ad: AdItem) {
 @Composable
 private fun AdCardBody(ad: AdItem) {
     val handler = LocalUriHandler.current
+    val context = LocalContext.current
     // «VIP» is the visible badge; the paid disclosure stays as a quiet caption
     // next to it, because a promoted card must never read as editorial content.
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -202,13 +206,30 @@ private fun AdCardBody(ad: AdItem) {
                             text = stringResource(R.string.shop_directions),
                             icon = Icons.Filled.LocationOn,
                             onClick = {
-                                val geo = "geo:$lat,$lng?q=$lat,$lng"
-                                runCatching { handler.openUri(geo) }.onFailure {
-                                    runCatching {
-                                        handler.openUri(
-                                            "https://www.openstreetmap.org/?mlat=$lat&mlon=$lng" +
-                                                "#map=17/$lat/$lng",
-                                        )
+                                // Any installed map app, not just the one whose SDK
+                                // we happen to ship. Falls back to OSM on the web.
+                                val geo = geoUri(lat, lng, ad.title)
+                                runCatching { handler.openUri(geo!!) }.onFailure {
+                                    osmUri(lat, lng)?.let { web ->
+                                        runCatching { handler.openUri(web) }
+                                    }
+                                }
+                            },
+                        )
+                        // A phone whose map intent resolves to nothing and that has
+                        // no browser can still paste coordinates into a chat.
+                        val coords = coordsText(lat, lng)
+                        SntpMiniAction(
+                            text = stringResource(R.string.copy_coords),
+                            onClick = {
+                                if (coords != null) {
+                                    copyToClipboard(context, coords, "SNTP coordinates")
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                        Toast.makeText(
+                                            context,
+                                            R.string.copy_coords_done,
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
                                     }
                                 }
                             },

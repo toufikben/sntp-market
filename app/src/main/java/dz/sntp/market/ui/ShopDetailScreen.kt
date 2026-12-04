@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +64,7 @@ fun ShopDetailScreen(
     onClaim: () -> Unit = {},
 ) {
     val handler = LocalUriHandler.current
+    val context = LocalContext.current
     // The app ships `values/` (Arabic) and `values-fr/` only, so a phone set to
     // English shows Arabic. Reading the raw device locale picked the French
     // description on a phone whose every other word is Arabic.
@@ -238,6 +241,27 @@ fun ShopDetailScreen(
                     icon = Icons.Filled.LocationOn,
                 )
                 Spacer(Modifier.height(8.dp))
+                // Second way out: a phone with no map app and no browser still
+                // has a chat window, and coordinates paste anywhere.
+                val coords = coordsText(shop.lat, shop.lng)
+                if (coords != null) {
+                    SntpButton(
+                        text = stringResource(R.string.copy_coords),
+                        onClick = {
+                            copyToClipboard(context, coords, "SNTP coordinates")
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                Toast.makeText(
+                                    context,
+                                    R.string.copy_coords_done,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        style = SntpButtonStyle.Secondary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 // Required OSM attribution whenever an OSM link is presented.
                 Text(
                     text = stringResource(R.string.map_attribution),

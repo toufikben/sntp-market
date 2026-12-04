@@ -182,6 +182,8 @@
     <string name="settings_delete_failed_title">Suppression impossible</string>
     <string name="settings_delete_failed_body">Le serveur est injoignable, vos données sont intactes. Vérifiez la connexion et réessayez.</string>
     <string name="shop_directions">Itinéraire</string>
+    <string name="copy_coords">Copier la position</string>
+    <string name="copy_coords_done">Coordonnées copiées</string>
     <string name="back">Retour</string>
     <string name="map_attribution">Carte OpenStreetMap — licence ODbL</string>
     <string name="shop_add">Ajouter un commerce</string>

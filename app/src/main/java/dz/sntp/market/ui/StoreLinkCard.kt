@@ -1,7 +1,5 @@
 package dz.sntp.market.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -171,6 +169,5 @@ fun StoreLinkCard(modifier: Modifier = Modifier) {
 }
 
 private fun copyToClipboard(context: Context, text: String) {
-    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    manager.setPrimaryClip(ClipData.newPlainText("SNTP store link", text))
+    copyToClipboard(context = context, text = text, label = "SNTP store link")
 }
