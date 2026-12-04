@@ -433,7 +433,7 @@ class MarketRepository(
      * Live paid offers only. The client re-checks the campaign window and caps
      * the list at 10; RLS is necessary but never trusted as the only guard.
      */
-    suspend fun loadAdItems(slug: String = marketSlug): List<AdItem> {
+    suspend fun loadAdItems(slug: String = marketSlug, bearer: String? = null): List<AdItem> {
         if (!isConfigured) return emptyList()
         val body = client.get(
             // PostgREST resolves the embed by the *target table* name. The FK is
@@ -443,8 +443,18 @@ class MarketRepository(
             // The alias keeps the JSON key the DTO expects (`campaigns`).
             "ad_items?select=*,campaigns:ad_campaigns!inner(market_slug,starts_at,ends_at,active)" +
             "&campaigns.market_slug=eq.$slug&campaigns.active=eq.true" +
-            "&order=sort_order.asc,id.asc"
-        ).getOrNull() ?: return emptyList()
+            "&order=sort_order.asc,id.asc",
+            // The `ad_items` and `ad_campaigns` policies are granted to
+            // `authenticated` only, and auth is Anonymous Auth: every read must
+            // carry the session JWT. Without it PostgREST answers 401, the
+            // failure was hidden by getOrNull(), and the tab was permanently
+            // empty even with a live campaign in the table.
+            bearer = bearer,
+        ).onFailure {
+            // A silent empty list is indistinguishable from "no offers" on screen.
+            // Keep the cause visible in logcat for the next run.
+            android.util.Log.w("SNTP", "loadAdItems failed: ${it.message}")
+        }.getOrNull() ?: return emptyList()
         val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
             .getOrDefault(emptyList())
         return filterLiveAds(all, java.time.Instant.now().toString())

@@ -247,7 +247,13 @@ class MainViewModel : ViewModel() {
             val shops = async { repo.loadShops(slug) }
             val sponsors = async { repo.loadSponsors() }
             val history = async { repo.loadHistory(slug) }
-            val ads = async { repo.loadAdItems(slug) }
+            // Offers are granted to `authenticated` only, so the read needs the
+            // anonymous session JWT; without it the answer is 401 and the tab
+            // shows the empty state forever.
+            val ads = async {
+                val bearer = app.auth.bearer() ?: app.auth.ensureIdentity().getOrNull()
+                repo.loadAdItems(slug, bearer = bearer)
+            }
             val forecasts = async { repo.loadForecasts(slug = slug) }
             val announcements = async { repo.loadAnnouncements(slug) }
             // Ask the server for the score it actually computed; the cached value
