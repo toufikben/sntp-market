@@ -458,7 +458,7 @@ private fun MainContent(
                                 SponsorSlot(sponsor = ui.sponsors.firstOrNull { it.slot == 2 })
                             }
                         }
-                        4 -> ScrollTab { AdsScreen(ui.adItems) }
+                        4 -> ScrollTab { AdsScreen(ui.adItems, ui.adsUnreachable) }
                     }
                 }
 

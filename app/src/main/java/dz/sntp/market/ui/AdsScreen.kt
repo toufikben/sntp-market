@@ -50,8 +50,19 @@ import dz.sntp.market.ui.theme.SntpDimens
  * an empty `ad_items` table, so the crash never fired in production.
  */
 @Composable
-fun AdsScreen(items: List<AdItem>) {
+fun AdsScreen(items: List<AdItem>, unreachable: Boolean = false) {
     val handler = LocalUriHandler.current
+    if (items.isEmpty() && unreachable) {
+        // "No connection" and "nothing on offer" are different facts. Saying the
+        // first one looks like the second told a trader the market had no offers
+        // while the phone simply had no signal.
+        EmptyState(
+            title = stringResource(R.string.ads_offline_title),
+            body = stringResource(R.string.ads_offline_body),
+            icon = Icons.Filled.Star,
+        )
+        return
+    }
     if (items.isEmpty()) {
         EmptyState(
             title = stringResource(R.string.ads_empty),

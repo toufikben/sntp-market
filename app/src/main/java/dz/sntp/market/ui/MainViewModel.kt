@@ -18,6 +18,7 @@ import dz.sntp.market.data.model.Sponsor
 import dz.sntp.market.data.model.Tier
 import dz.sntp.market.data.model.VoteMessage
 import dz.sntp.market.data.model.VoteOutcome
+import dz.sntp.market.data.repo.AdFeed
 import dz.sntp.market.data.repo.PendingVotes
 import dz.sntp.market.notify.Notifier
 import dz.sntp.market.notify.Scheduler
@@ -41,6 +42,12 @@ data class UiState(
     val week: List<DaySchedule> = emptyList(),
     val shops: List<Shop> = emptyList(),
     val adItems: List<AdItem> = emptyList(),
+    /**
+     * True when the offers request failed (no signal, server down). The tab must
+     * say "unreachable", never "there are no offers": an empty list that came
+     * from a dead connection read as a market with nothing to sell.
+     */
+    val adsUnreachable: Boolean = false,
     val forecasts: Map<String, ForecastSummary> = emptyMap(),
     val sponsors: List<Sponsor> = emptyList(),
     val history: Map<String, String> = emptyMap(),
@@ -253,8 +260,7 @@ class MainViewModel : ViewModel() {
             val ads = async {
                 val bearer = app.auth.bearer() ?: app.auth.ensureIdentity().getOrNull()
                 repo.loadAdItems(slug, bearer = bearer)
-            }
-            val forecasts = async { repo.loadForecasts(slug = slug) }
+            }            val forecasts = async { repo.loadForecasts(slug = slug) }
             val announcements = async { repo.loadAnnouncements(slug) }
             // Ask the server for the score it actually computed; the cached value
             // is only a fallback for the offline case.
@@ -271,7 +277,9 @@ class MainViewModel : ViewModel() {
             val historyV = runCatching { history.await() }
                 .getOrElse { _ui.value.history to _ui.value.historyCached }
             val repV = runCatching { rep.await() }.getOrElse { _ui.value.reputation }
-            val adsV = runCatching { ads.await() }.getOrElse { emptyList<AdItem>() }
+            val adsV = runCatching { ads.await() }.getOrElse {
+                AdFeed(_ui.value.adItems, unreachable = true)
+            }
             val forecastV = runCatching {
                 val days = forecasts.await()
                 val ann = announcements.await()
@@ -299,7 +307,8 @@ class MainViewModel : ViewModel() {
                     week = weekV,
                     shops = shopsV,
                     sponsors = sponsorsV,
-                    adItems = adsV,
+                    adItems = adsV.items,
+                    adsUnreachable = adsV.unreachable,
                     forecasts = forecastV,
                     history = historyV.first,
                     historyCached = historyV.second,

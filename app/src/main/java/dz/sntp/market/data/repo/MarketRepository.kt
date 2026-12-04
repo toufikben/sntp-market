@@ -35,6 +35,15 @@ data class RepoConfig(
 )
 
 /**
+ * Offers as the server answered: the live rows plus whether the question was
+ * actually answered. An offline phone must not be told the market has no offers.
+ */
+data class AdFeed(
+    val items: List<AdItem>,
+    val unreachable: Boolean,
+)
+
+/**
  * Single source of truth for "what is the market doing".
  *
  * Rule that never bends: a value read from disk is never returned as if it were
@@ -432,10 +441,15 @@ class MarketRepository(
     /**
      * Live paid offers only. The client re-checks the campaign window and caps
      * the list at 10; RLS is necessary but never trusted as the only guard.
+     *
+     * Returns [AdFeed] rather than a bare list because "the request failed" and
+     * "there are no offers" are different sentences to a trader: the first must
+     * say so, the second is a normal empty state. Returning `emptyList()` for
+     * both made a phone with no signal claim the market has no offers.
      */
-    suspend fun loadAdItems(slug: String = marketSlug, bearer: String? = null): List<AdItem> {
-        if (!isConfigured) return emptyList()
-        val body = client.get(
+    suspend fun loadAdItems(slug: String = marketSlug, bearer: String? = null): AdFeed {
+        if (!isConfigured) return AdFeed(emptyList(), unreachable = true)
+        val res = client.get(
             // PostgREST resolves the embed by the *target table* name. The FK is
             // ad_items.campaign_id -> ad_campaigns, so `campaigns!inner(...)`
             // matched no relationship and the request came back 400; the null was
@@ -446,21 +460,18 @@ class MarketRepository(
             "&order=sort_order.asc,id.asc",
             // The `ad_items` and `ad_campaigns` policies are granted to
             // `authenticated` only, and auth is Anonymous Auth: every read must
-            // carry the session JWT. Without it PostgREST answers 401, the
-            // failure was hidden by getOrNull(), and the tab was permanently
-            // empty even with a live campaign in the table.
+            // carry the session JWT.
             bearer = bearer,
-        ).onFailure {
-            // A silent empty list is indistinguishable from "no offers" on screen.
-            // Keep the cause visible in logcat for the next run.
+        )
+        val body = res.onFailure {
             android.util.Log.w("SNTP", "loadAdItems failed: ${it.message}")
-        }.getOrNull() ?: return emptyList()
+        }.getOrNull() ?: return AdFeed(emptyList(), unreachable = true)
         val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
             .onFailure { android.util.Log.w("SNTP", "loadAdItems decode: ${it.message}") }
             .getOrDefault(emptyList())
         val live = filterLiveAds(all, java.time.Instant.now().toString())
         android.util.Log.i("SNTP", "loadAdItems rows=${all.size} live=${live.size}")
-        return live
+        return AdFeed(live, unreachable = false)
     }
 
     /**
