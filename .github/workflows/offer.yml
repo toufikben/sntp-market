@@ -1,0 +1,216 @@
+name: Publish offer
+
+# ينشر عرضاً في تبويب «العروض» باستخدام أسرار المستودع، بلا أي مفتاح على الجهاز.
+# التشغيل: Actions → Publish offer → Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: 'عنوان العرض'
+        required: false
+      advertiser:
+        description: 'اسم المعلن (للإدارة فقط)'
+        required: false
+      description_text:
+        description: 'وصف قصير'
+        required: false
+      image_path:
+        description: 'مسار صورة داخل المستودع، مثال qa/fixtures/offer-demo.png'
+        required: false
+      phone:
+        description: 'هاتف محلي'
+        required: false
+      whatsapp:
+        description: 'واتساب دولي بلا + مثل 213777766681'
+        required: false
+      url:
+        description: 'رابط الموقع (http/https)'
+        required: false
+      lat:
+        description: 'خط العرض'
+        required: false
+      lng:
+        description: 'خط الطول'
+        required: false
+      days:
+        description: 'المدة بالأيام (1-10)'
+        required: false
+        default: '10'
+      activate:
+        description: 'تفعيل فوري بعد الدفع؟ (true/false)'
+        required: false
+        default: 'false'
+      campaign_id:
+        description: 'معرّف حملة قائمة: يُضاف العنصر إليها بدل إنشاء حملة'
+        required: false
+      activate_only:
+        description: 'تفعيل حملة قائمة فقط (يحتاج campaign_id، ويتجاهل العنوان والصورة)'
+        required: false
+        default: 'false'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ secrets.SUPABASE_URL }}
+      KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate inputs
+        env:
+          DAYS: ${{ inputs.days }}
+          WA: ${{ inputs.whatsapp }}
+          URL: ${{ inputs.url }}
+          LAT: ${{ inputs.lat }}
+          LNG: ${{ inputs.lng }}
+          ACTIVATE_ONLY: ${{ inputs.activate_only }}
+          CAMPAIGN: ${{ inputs.campaign_id }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE}" ] || [ -z "${KEY}" ]; then
+            echo "::error::SUPABASE_URL أو SUPABASE_SERVICE_ROLE_KEY غير معرّف"
+            exit 1
+          fi
+          if [ "$ACTIVATE_ONLY" = "true" ]; then
+            if [ -z "$CAMPAIGN" ]; then
+              echo "::error::activate_only يحتاج campaign_id"; exit 1
+            fi
+            echo "وضع التفعيل فقط للحملة ${CAMPAIGN}"
+            exit 0
+          fi
+          if [ -z "$TITLE" ]; then echo "::error::العنوان إلزامي"; exit 1; fi
+          case "$DAYS" in ''|*[!0-9]*) echo "::error::days رقم فقط"; exit 1;; esac
+          if [ "$DAYS" -lt 1 ] || [ "$DAYS" -gt 10 ]; then
+            echo "::error::المدة بين 1 و10 أيام (باقة ten_shops_10d)"; exit 1
+          fi
+          if [ -n "$WA" ] && ! printf '%s' "$WA" | grep -Eq '^[0-9]{8,15}$'; then
+            echo "::error::واتساب: أرقام فقط بصيغة دولية بلا +"; exit 1
+          fi
+          if [ -n "$URL" ] && ! printf '%s' "$URL" | grep -Eq '^https?://'; then
+            echo "::error::الرابط يجب أن يبدأ بـ http:// أو https://"; exit 1
+          fi
+          if { [ -n "$LAT" ] && [ -z "$LNG" ]; } || { [ -z "$LAT" ] && [ -n "$LNG" ]; }; then
+            echo "::error::مرّر الإحداثيين معاً"; exit 1
+          fi
+
+      - name: Upload photo
+        id: photo
+        if: ${{ inputs.activate_only != 'true' }}
+        env:
+          IMAGE: ${{ inputs.image_path }}
+        run: |
+          set -euo pipefail
+          if [ -z "$IMAGE" ]; then
+            echo "path=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ ! -f "$IMAGE" ]; then
+            echo "::error::الصورة غير موجودة في المستودع: $IMAGE"; exit 1
+          fi
+          ext="${IMAGE##*.}"
+          case "$ext" in
+            jpg|jpeg) ct=image/jpeg ;;
+            png) ct=image/png ;;
+            webp) ct=image/webp ;;
+            *) echo "::error::صيغة غير مدعومة: $ext"; exit 1 ;;
+          esac
+          key="offers/$(date -u +%Y%m%d-%H%M%S)-${RANDOM}.${ext}"
+          code=$(curl -sS -o /tmp/up.txt -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer ${KEY}" -H "apikey: ${KEY}" \
+            -H "Content-Type: ${ct}" -H 'x-upsert: false' \
+            --data-binary "@${IMAGE}" \
+            "${BASE%/}/storage/v1/object/shop-images/${key}")
+          if [ "$code" != "200" ]; then
+            echo "::error::فشل الرفع ($code): $(cat /tmp/up.txt)"; exit 1
+          fi
+          echo "path=${key}" >> "$GITHUB_OUTPUT"
+          echo "الصورة: ${key}"
+
+      - name: Create campaign and item
+        id: create
+        if: ${{ inputs.activate_only != 'true' }}
+        env:
+          TITLE: ${{ inputs.title }}
+          ADVERTISER: ${{ inputs.advertiser }}
+          DESC: ${{ inputs.description_text }}
+          PHONE: ${{ inputs.phone }}
+          WA: ${{ inputs.whatsapp }}
+          URL: ${{ inputs.url }}
+          LAT: ${{ inputs.lat }}
+          LNG: ${{ inputs.lng }}
+          DAYS: ${{ inputs.days }}
+          ACTIVATE: ${{ inputs.activate }}
+          CAMPAIGN: ${{ inputs.campaign_id }}
+          IMAGE_KEY: ${{ steps.photo.outputs.path }}
+        run: |
+          set -euo pipefail
+          api() { curl -sS -H "Authorization: Bearer ${KEY}" -H "apikey: ${KEY}" \
+                    -H 'Content-Type: application/json' "$@"; }
+
+          cid="$CAMPAIGN"
+          if [ -z "$cid" ]; then
+            start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            end=$(date -u -d "+${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
+            payload=$(jq -n --arg a "$ADVERTISER" --arg s "$start" --arg e "$end" \
+              '{market_slug:"sntp-el-hamiz", advertiser_name:$a, package:"ten_shops_10d",
+                starts_at:$s, ends_at:$e, active:false}')
+            resp=$(api -X POST -H 'Prefer: return=representation' \
+              --data "$payload" "${BASE%/}/rest/v1/ad_campaigns")
+            cid=$(printf '%s' "$resp" | jq -r '.[0].id // .id // empty')
+            if [ -z "$cid" ]; then
+              echo "::error::فشل إنشاء الحملة: $resp"; exit 1
+            fi
+            echo "الحملة: $cid (غير مفعّلة)"
+          fi
+
+          item=$(jq -n --arg cid "$cid" --arg t "$TITLE" --arg d "$DESC" \
+                        --arg img "$IMAGE_KEY" --arg p "$PHONE" --arg w "$WA" \
+                        --arg u "$URL" --arg lat "$LAT" --arg lng "$LNG" '
+            {campaign_id:($cid|tonumber), title:$t, sort_order:0}
+            + (if $d   != "" then {description:$d} else {} end)
+            + (if $img != "" then {image_path:$img} else {} end)
+            + (if $p   != "" then {phone:$p} else {} end)
+            + (if $w   != "" then {whatsapp:$w} else {} end)
+            + (if $u   != "" then {url:$u} else {} end)
+            + (if $lat != "" then {lat:($lat|tonumber), lng:($lng|tonumber)} else {} end)')
+          code=$(curl -sS -o /tmp/item.txt -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer ${KEY}" -H "apikey: ${KEY}" \
+            -H 'Content-Type: application/json' -H 'Prefer: return=minimal' \
+            --data "$item" "${BASE%/}/rest/v1/ad_items")
+          if [ "$code" != "201" ]; then
+            echo "::error::فشل إضافة العنصر ($code): $(cat /tmp/item.txt)"; exit 1
+          fi
+          echo "campaign=$cid" >> "$GITHUB_OUTPUT"
+
+      - name: Activate
+        if: ${{ inputs.activate == 'true' || inputs.activate_only == 'true' }}
+        env:
+          CID: ${{ inputs.activate_only == 'true' && inputs.campaign_id || steps.create.outputs.campaign }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/act.txt -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer ${KEY}" -H "apikey: ${KEY}" \
+            -H 'Content-Type: application/json' -H 'Prefer: return=minimal' \
+            --data '{"active":true}' "${BASE%/}/rest/v1/ad_campaigns?id=eq.${CID}")
+          if [ "$code" != "204" ]; then
+            echo "::error::فشل التفعيل ($code): $(cat /tmp/act.txt)"; exit 1
+          fi
+          echo "::notice::الحملة ${CID} مفعّلة — ستظهر في التطبيق عند أول تحديث."
+
+      - name: Summary
+        env:
+          CID: ${{ steps.create.outputs.campaign }}
+          ACT: ${{ inputs.activate }}
+        run: |
+          {
+            echo "### عرض منشور"
+            echo "- الحملة: \`${CID}\`"
+            echo "- مفعّلة: \`${ACT}\`"
+            echo "- الصورة: \`${{ steps.photo.outputs.path }}\`"
+            if [ "$ACT" != "true" ]; then
+              echo ""
+              echo "للتفعيل بعد تأكيد الدفع: أعد التشغيل بـ \`activate=true\` و\`campaign_id=${CID}\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
