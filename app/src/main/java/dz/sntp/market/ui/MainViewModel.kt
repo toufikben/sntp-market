@@ -260,7 +260,8 @@ class MainViewModel : ViewModel() {
             val ads = async {
                 val bearer = app.auth.bearer() ?: app.auth.ensureIdentity().getOrNull()
                 repo.loadAdItems(slug, bearer = bearer)
-            }            val forecasts = async { repo.loadForecasts(slug = slug) }
+            }
+            val forecasts = async { repo.loadForecasts(slug = slug) }
             val announcements = async { repo.loadAnnouncements(slug) }
             // Ask the server for the score it actually computed; the cached value
             // is only a fallback for the offline case.
