@@ -464,7 +464,10 @@ class MarketRepository(
             bearer = bearer,
         )
         val body = res.onFailure {
-            android.util.Log.w("SNTP", "loadAdItems failed: ${it.message}")
+            // Class name too: a Kotlin NPE or a cancelled call carries a null
+            // message, so logging only `message` printed «failed: null» and said
+            // nothing about what went wrong.
+            android.util.Log.w("SNTP", "loadAdItems failed: ${it::class.java.name}: ${it.message}")
         }.getOrNull() ?: return AdFeed(emptyList(), unreachable = true)
         val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
             .onFailure { android.util.Log.w("SNTP", "loadAdItems decode: ${it.message}") }
