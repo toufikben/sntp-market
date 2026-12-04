@@ -456,8 +456,11 @@ class MarketRepository(
             android.util.Log.w("SNTP", "loadAdItems failed: ${it.message}")
         }.getOrNull() ?: return emptyList()
         val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
+            .onFailure { android.util.Log.w("SNTP", "loadAdItems decode: ${it.message}") }
             .getOrDefault(emptyList())
-        return filterLiveAds(all, java.time.Instant.now().toString())
+        val live = filterLiveAds(all, java.time.Instant.now().toString())
+        android.util.Log.i("SNTP", "loadAdItems rows=${all.size} live=${live.size}")
+        return live
     }
 
     /**
