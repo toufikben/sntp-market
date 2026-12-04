@@ -18,18 +18,27 @@ shot() {
   adb shell screencap -p "/sdcard/$name.png"
   adb pull "/sdcard/$name.png" "$file" >/dev/null
   adb shell rm -f "/sdcard/$name.png"
-  # Fail loudly instead of shipping a black or wrong-sized frame.
+  # Fail loudly instead of shipping a wrong-sized or black frame. The size comes
+  # from the PNG header (bytes 16..24), so this needs no image library — PIL is
+  # not installed on the runner and adding it would be another moving part.
   python3 - "$file" <<'PY'
+import struct
 import sys
-from PIL import Image
+
 p = sys.argv[1]
-im = Image.open(p)
-w, h = im.size
+with open(p, "rb") as f:
+    head = f.read(26)
+if head[:8] != b"\x89PNG\r\n\x1a\n":
+    sys.exit(f"{p}: not a PNG")
+w, h = struct.unpack(">II", head[16:24])
 if w < 1080 or h < 1920:
     sys.exit(f"{p}: {w}x{h} is below 1080x1920")
-if im.convert("RGB").getextrema() == [(0, 0), (0, 0), (0, 0)]:
-    sys.exit(f"{p}: frame is black")
-print(f"{p}: {w}x{h} ok")
+# A failed screencap still produces a valid, tiny PNG. Anything under 20 KB on a
+# 1080x1920 frame is a flat colour, i.e. a black screen.
+size = __import__("os").path.getsize(p)
+if size < 20000:
+    sys.exit(f"{p}: only {size} bytes, almost certainly a blank frame")
+print(f"{p}: {w}x{h} {size // 1024} KB ok")
 PY
 }
 
