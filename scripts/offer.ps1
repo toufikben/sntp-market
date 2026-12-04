@@ -49,6 +49,10 @@
     لا ينشئ شيئاً: يفعّل حملة قائمة فقط (مع -CampaignId). هذه هي الخطوة التي
     تُنفَّذ بعد تأكيد الدفع.
 
+.PARAMETER DeactivateOnly
+    لا ينشئ شيئاً: يوقف حملة قائمة فقط (مع -CampaignId). الحملة المتوقفة تختفي
+    من التطبيق عند أول تحديث، لكنها تبقى في القاعدة للمراجعة.
+
 .EXAMPLE
     .\scripts\offer.ps1 -Title "تخفيض 20% على الأحذية" -Advertiser "مؤسسة النور" `
         -Image .\promo.jpg -Phone 0777776668 -WhatsApp 213777766681 `
@@ -75,12 +79,21 @@ param(
     [int]$Days = 10,
     [string]$MarketSlug = 'sntp-el-hamiz',
     [switch]$Activate,
-    [switch]$ActivateOnly
+    [switch]$ActivateOnly,
+    [switch]$DeactivateOnly
 )
 
 $ErrorActionPreference = 'Stop'
 
 # ---------------------------------------------------------------- guard rails
+if ($ActivateOnly -and $DeactivateOnly) {
+    throw "اختر واحداً فقط: -ActivateOnly أو -DeactivateOnly."
+}
+if ($DeactivateOnly) {
+    if ($CampaignId -eq 0) { throw "-DeactivateOnly يحتاج -CampaignId." }
+    if ($Title -or $Image) { throw "-DeactivateOnly لا ينشئ عرضاً: احذف -Title و-Image." }
+    if ($Activate) { throw "-DeactivateOnly لا يُستعمل مع -Activate." }
+}
 if ($ActivateOnly) {
     if ($CampaignId -eq 0) { throw "-ActivateOnly يحتاج -CampaignId." }
     if ($Title -or $Image) { throw "-ActivateOnly لا ينشئ عرضاً: احذف -Title و-Image." }
@@ -144,6 +157,13 @@ function Invoke-Api {
 
 # ------------------------------------------------------------------ 1) upload
 $imagePath = $null
+if ($DeactivateOnly) {
+    Invoke-Api -Method Patch -Path "/rest/v1/ad_campaigns?id=eq.$CampaignId" `
+        -Body @{ active = $false } -Extra @{ Prefer = 'return=minimal' } | Out-Null
+    Write-Host "الحملة $CampaignId موقوفة الآن — لن تظهر في التطبيق بعد التحديث التالي." -ForegroundColor Yellow
+    return
+}
+
 if ($ActivateOnly) {
     Invoke-Api -Method Patch -Path "/rest/v1/ad_campaigns?id=eq.$CampaignId" `
         -Body @{ active = $true } -Extra @{ Prefer = 'return=minimal' } | Out-Null

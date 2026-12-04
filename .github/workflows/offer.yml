@@ -47,6 +47,10 @@ on:
         description: 'تفعيل حملة قائمة فقط (يحتاج campaign_id، ويتجاهل العنوان والصورة)'
         required: false
         default: 'false'
+      deactivate_only:
+        description: 'إيقاف حملة قائمة (يحتاج campaign_id) — تختفي من التطبيق فوراً'
+        required: false
+        default: 'false'
 
 jobs:
   publish:
@@ -65,6 +69,7 @@ jobs:
           LAT: ${{ inputs.lat }}
           LNG: ${{ inputs.lng }}
           ACTIVATE_ONLY: ${{ inputs.activate_only }}
+          DEACTIVATE_ONLY: ${{ inputs.deactivate_only }}
           CAMPAIGN: ${{ inputs.campaign_id }}
           TITLE: ${{ inputs.title }}
         run: |
@@ -72,6 +77,16 @@ jobs:
           if [ -z "${BASE}" ] || [ -z "${KEY}" ]; then
             echo "::error::SUPABASE_URL أو SUPABASE_SERVICE_ROLE_KEY غير معرّف"
             exit 1
+          fi
+          if [ "$ACTIVATE_ONLY" = "true" ] && [ "$DEACTIVATE_ONLY" = "true" ]; then
+            echo "::error::اختر وضعاً واحداً: activate_only أو deactivate_only"; exit 1
+          fi
+          if [ "$DEACTIVATE_ONLY" = "true" ]; then
+            if [ -z "$CAMPAIGN" ]; then
+              echo "::error::deactivate_only يحتاج campaign_id"; exit 1
+            fi
+            echo "وضع الإيقاف فقط للحملة ${CAMPAIGN}"
+            exit 0
           fi
           if [ "$ACTIVATE_ONLY" = "true" ]; then
             if [ -z "$CAMPAIGN" ]; then
@@ -97,7 +112,7 @@ jobs:
 
       - name: Upload photo
         id: photo
-        if: ${{ inputs.activate_only != 'true' }}
+        if: ${{ inputs.activate_only != 'true' && inputs.deactivate_only != 'true' }}
         env:
           IMAGE: ${{ inputs.image_path }}
         run: |
@@ -130,7 +145,7 @@ jobs:
 
       - name: Create campaign and item
         id: create
-        if: ${{ inputs.activate_only != 'true' }}
+        if: ${{ inputs.activate_only != 'true' && inputs.deactivate_only != 'true' }}
         env:
           TITLE: ${{ inputs.title }}
           ADVERTISER: ${{ inputs.advertiser }}
@@ -199,7 +214,23 @@ jobs:
           fi
           echo "::notice::الحملة ${CID} مفعّلة — ستظهر في التطبيق عند أول تحديث."
 
+      - name: Deactivate
+        if: ${{ inputs.deactivate_only == 'true' }}
+        env:
+          CID: ${{ inputs.campaign_id }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/deact.txt -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer ${KEY}" -H "apikey: ${KEY}" \
+            -H 'Content-Type: application/json' -H 'Prefer: return=minimal' \
+            --data '{"active":false}' "${BASE%/}/rest/v1/ad_campaigns?id=eq.${CID}")
+          if [ "$code" != "204" ]; then
+            echo "::error::فشل الإيقاف ($code): $(cat /tmp/deact.txt)"; exit 1
+          fi
+          echo "::notice::الحملة ${CID} موقوفة — لن تظهر في التطبيق بعد التحديث التالي."
+
       - name: Verify as the app sees it
+        if: ${{ inputs.deactivate_only != 'true' }}
         env:
           ANON: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
@@ -233,7 +264,42 @@ jobs:
             exit 1
           fi
 
+      - name: Verify it is gone
+        if: ${{ inputs.deactivate_only == 'true' }}
+        env:
+          ANON: ${{ secrets.SUPABASE_ANON_KEY }}
+          CID: ${{ inputs.campaign_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANON:-}" ]; then
+            echo "::warning::لا يوجد SUPABASE_ANON_KEY — تخطّي التحقق."
+            exit 0
+          fi
+          token=$(curl -sS -X POST "${BASE%/}/auth/v1/signup" \
+            -H "apikey: ${ANON}" -H 'Content-Type: application/json' \
+            --data '{"data":{},"gotrue_meta_security":{}}' | jq -r '.access_token // empty')
+          if [ -z "$token" ]; then
+            echo "::error::فشل إنشاء جلسة مجهولة"; exit 1
+          fi
+          # Same shape the app uses: inner join on the campaign, active rows only.
+          body=$(curl -sS \
+            -H "apikey: ${ANON}" -H "Authorization: Bearer ${token}" \
+            "${BASE%/}/rest/v1/ad_items?select=id,campaigns:ad_campaigns!inner(active)&campaigns.market_slug=eq.sntp-el-hamiz&campaigns.active=eq.true&campaign_id=eq.${CID}")
+          count=$(printf '%s' "$body" | jq 'if type=="array" then length else -1 end')
+          if [ "$count" = "-1" ]; then
+            echo "::error::رد غير متوقع: $(printf '%s' "$body" | head -c 300)"; exit 1
+          fi
+          {
+            echo "### إيقاف الحملة ${CID}"
+            echo "- العناصر التي ما زالت تُقرأ من التطبيق: \`${count}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$count" != "0" ]; then
+            echo "::error::الحملة ${CID} ما زالت مرئية للتطبيق (${count} عنصر)"; exit 1
+          fi
+          echo "::notice::أُوقفت الحملة ${CID} ولم يبقَ لها أثر في التطبيق. العناصر باقية في القاعدة للمراجعة."
+
       - name: Summary
+        if: ${{ inputs.deactivate_only != 'true' }}
         env:
           CID: ${{ steps.create.outputs.campaign }}
           ACT: ${{ inputs.activate }}
@@ -246,5 +312,6 @@ jobs:
             if [ "$ACT" != "true" ]; then
               echo ""
               echo "للتفعيل بعد تأكيد الدفع: أعد التشغيل بـ \`activate=true\` و\`campaign_id=${CID}\`."
+              echo "للإيقاف: أعد التشغيل بـ \`deactivate_only=true\` و\`campaign_id=${CID}\`."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
