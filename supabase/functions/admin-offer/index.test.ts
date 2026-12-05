@@ -131,8 +131,8 @@ Deno.test("creates an inactive campaign and an item, never activating", async ()
   const [campaign, item] = d.calls.inserts;
   assertEquals(campaign["active"], false);
   assertEquals(campaign["package"], "ten_shops_10d");
-  assertEquals(campaign["starts_at"], "2026-12-05T09:00:00Z");
-  assertEquals(campaign["ends_at"], "2026-12-15T09:00:00Z");
+  assertEquals(campaign["starts_at"], "2026-12-05T09:00:00.000Z");
+  assertEquals(campaign["ends_at"], "2026-12-15T09:00:00.000Z");
   assertEquals(item["campaign_id"], 7);
   assertEquals(item["title"], "تخفيض");
   assertEquals(item["whatsapp"], "213777766681");
