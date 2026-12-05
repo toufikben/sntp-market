@@ -61,6 +61,10 @@ LOCALES = ("ar", "fr")
 IMAGE_CAP = 15 * 1024 * 1024  # edits.images.upload maxSize, verified
 
 
+class ShadowedRetention(Exception):
+    """Play accepts the edit but warns that older retained codes are shadowed."""
+
+
 # ----------------------------------------------------------------------- helpers
 
 
@@ -125,8 +129,19 @@ def delete_edit(s: AuthorizedSession, pkg: str, edit_id: str) -> None:
 
 def validate_edit(s: AuthorizedSession, pkg: str, edit_id: str) -> None:
     r = s.post(f"{BASE}/{pkg}/edits/{edit_id}:validate", headers={"Content-Length": "0"})
-    check(r, "edits.validate")
-    log("edit validated")
+    if r.ok:
+        log("edit validated")
+        return
+    text = r.text or ""
+    # Play reports this as a 403 on validate when an older versionCode is kept
+    # on the track next to a newer one. It is a retention warning, not a reason
+    # to refuse the release: every device gets the newer code anyway.
+    if "cannot be downloaded by any devices" in text:
+        log("warning: an older version code on this track is shadowed by the new "
+            "one — dropping it from the release instead of keeping it")
+        raise ShadowedRetention(text)
+    sys.stderr.write(f"\nedits.validate failed: HTTP {r.status_code}\n{text}\n")
+    raise SystemExit(1)
 
 
 def commit_edit(
@@ -316,12 +331,19 @@ def cmd_upload(args) -> None:
         code = upload_bundle(s, args.package, edit_id, args.aab)
         if args.mapping:
             upload_deobfuscation(s, args.package, edit_id, code, args.mapping, "proguard")
-        codes = sorted({code, *(args.retain or [])})
+        older = [c for c in (args.retain or []) if c < code]
         if args.retain_existing:
-            codes += existing_version_codes(s, args.package, edit_id, args.track)
-            codes = sorted(set(codes))
-        update_track(s, args.package, edit_id, args.track, build_release(args, codes))
-        validate_edit(s, args.package, edit_id)
+            older += existing_version_codes(s, args.package, edit_id, args.track)
+        older = sorted({c for c in older if c < code})
+        codes = [code, *older]
+        try:
+            update_track(s, args.package, edit_id, args.track, build_release(args, codes))
+            validate_edit(s, args.package, edit_id)
+        except ShadowedRetention:
+            # The track keeps whatever releases still matter; a code below the
+            # new one can never be served, so retaining it only blocks the edit.
+            update_track(s, args.package, edit_id, args.track, build_release(args, [code]))
+            validate_edit(s, args.package, edit_id)
         if args.validate_only:
             delete_edit(s, args.package, edit_id)
             log("validate-only: edit discarded, nothing published")
