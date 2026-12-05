@@ -282,8 +282,11 @@ def replace_image(
             headers={"Content-Type": "image/png"},
             data=fh,
         )
-    check(r, f"edits.images.upload ({language}/{image_type})")
-    log(f"image {language}/{image_type} <- {path}")
+    body = check(r, f"edits.images.upload ({language}/{image_type})")
+    stored = body.get("image") or {}
+    log(f"image {language}/{image_type} <- {os.path.basename(path)} "
+        f"(HTTP {r.status_code}, id={str(stored.get('id', ''))[:10]}, "
+        f"sha1={str(stored.get('sha1', ''))[:8]})")
 
 
 def update_details(
