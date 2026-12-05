@@ -4,8 +4,10 @@ export interface Deps {
   db: any;
   /** Injectable clock so the day-span test does not depend on the wall clock. */
   now?: () => Date;
-  /** Admin bearer token; the runtime injects ADMIN_OFFER_TOKEN from env. */
+  /** Admin bearer token kept in env. */
   token?: string;
+  /** Set when the project ships `public.is_admin()`; resolves the caller's JWT. */
+  isAdmin?: (jwt: string) => Promise<boolean>;
 }
 
 function json(status: number, body: Record<string, unknown>) {
@@ -45,11 +47,38 @@ function addDays(d: Date, n: number): string {
  * this function is the write path with the service role, gated by a bearer
  * token no client has.
  */
-export async function handler(req: Request, deps: Deps): Promise<Response> {
+/**
+ * Resolve who is calling. Two accepted identities, in this order:
+ *
+ *   1. A signed-in admin: the JWT is passed to `public.is_admin()` with the
+ *      caller's own credentials, so Postgres — not this function — decides.
+ *      This is the preferred path: no shared secret to rotate, and revoking
+ *      `profiles.role` revokes publishing immediately.
+ *   2. The legacy `ADMIN_OFFER_TOKEN`, kept as a fallback for the case where
+ *      nobody is signed in (a script, a cron, the first day before the role is
+ *      granted). Compared in constant time.
+ */
+async function authorised(req: Request, deps: Deps): Promise<boolean> {
   const auth = req.headers.get("authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return false;
+  const bearer = auth.slice(7);
+
   const token = deps.token ?? "";
-  if (!auth.startsWith("Bearer ") || !token || !tokEq(auth.slice(7), token)) {
-    return json(401, { error: "المرور مرفوض — تحقّق من رمز الإدارة." });
+  if (token && tokEq(bearer, token)) return true;
+
+  if (deps.isAdmin) {
+    try {
+      return await deps.isAdmin(bearer);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export async function handler(req: Request, deps: Deps): Promise<Response> {
+  if (!(await authorised(req, deps))) {
+    return json(401, { error: "المرور مرفوض — سجّل الدخول كمدير أو تحقّق من رمز الإدارة." });
   }
 
   let body: Record<string, any>;
@@ -169,10 +198,21 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
 }
 
 if (import.meta.main) {
-  const db = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const token = Deno.env.get("ADMIN_OFFER_TOKEN") ?? "";
-  Deno.serve((req) => handler(req, { db, token }));
+
+  // Ask Postgres with the caller's own JWT: `is_admin()` reads auth.uid(), so
+  // the service role must not be the one asking.
+  const isAdmin = async (jwt: string): Promise<boolean> => {
+    const asCaller = createClient(url, anon, {
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+      auth: { persistSession: false },
+    });
+    const { data, error } = await asCaller.rpc("is_admin");
+    return !error && data === true;
+  };
+
+  Deno.serve((req) => handler(req, { db, token, isAdmin }));
 }

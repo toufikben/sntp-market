@@ -180,6 +180,42 @@ Deno.test("list returns the recent campaigns", async () => {
   assertEquals(d.calls.selects.length, 1);
 });
 
+Deno.test("accepts a signed-in admin resolved by is_admin()", async () => {
+  const d = db();
+  const seen: string[] = [];
+  const res = await handler(req(base, "user-jwt"), {
+    db: d as never,
+    token: "admintok",
+    isAdmin: (jwt) => { seen.push(jwt); return Promise.resolve(jwt === "user-jwt"); },
+    now: () => FIXED,
+  });
+  assertEquals(res.status, 201);
+  assertEquals(seen, ["user-jwt"]);
+});
+
+Deno.test("refuses a signed-in non-admin", async () => {
+  const d = db();
+  const res = await handler(req(base, "someone-else"), {
+    db: d as never,
+    token: "admintok",
+    isAdmin: () => Promise.resolve(false),
+    now: () => FIXED,
+  });
+  assertEquals(res.status, 401);
+  assertEquals(d.calls.inserts.length, 0);
+});
+
+Deno.test("the token still works when is_admin() is unavailable", async () => {
+  const d = db();
+  const res = await handler(req(base, "admintok"), {
+    db: d as never,
+    token: "admintok",
+    isAdmin: () => Promise.reject(new Error("rpc missing")),
+    now: () => FIXED,
+  });
+  assertEquals(res.status, 201);
+});
+
 Deno.test("an unknown action is refused", async () => {
   const d = db();
   const res = await handler(req({ action: "drop" }),
