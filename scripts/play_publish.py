@@ -454,13 +454,18 @@ def cmd_readback(args) -> None:
             log(f"  full        ({len(data.get('fullDescription') or '')} chars)")
             for image_type in ("icon", "featureGraphic", "phoneScreenshots"):
                 ir = s.get(
-                    f"{BASE}/{args.package}/edits/{edit_id}/listings/{language}/{image_type}"
+                    f"{BASE}/{args.package}/edits/{edit_id}/listings/{language}/{image_type}",
+                    params={"pageSize": 100},
                 )
+                ids = []
                 if ir.ok:
-                    count = len(check(ir, "images.list").get("images", []))
+                    data = check(ir, "images.list")
+                    images = data.get("images", [])
+                    ids = [i.get("id", "")[:8] for i in images]
+                    count = len(images)
                 else:
                     count = 0
-                log(f"  {image_type:16s} {count} image(s)")
+                log(f"  {image_type:16s} {count} image(s) {ids if ids else ''}")
         logs = s.get(f"{BASE}/{args.package}/edits/{edit_id}/listings")
         if logs.ok:
             langs = [l.get("language") for l in check(logs, "listings.list").get("listings", [])]
