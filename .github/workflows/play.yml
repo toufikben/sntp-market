@@ -27,9 +27,9 @@ on:
         type: choice
         options: [draft, completed]
       locale_map:
-        description: "dir=language، مثال ar=ar-SA,fr=fr"
+        description: "dir=language، مثال ar=ar,fr=fr-FR"
         required: false
-        default: ar=ar,fr=fr
+        default: ar=ar,fr=fr-FR
 
 jobs:
   publish:
@@ -102,13 +102,12 @@ jobs:
         run: ./gradlew bundleRelease --stacktrace
 
       # Fill the listing. Images are deleted then re-uploaded, so re-running is
-      # idempotent: no duplicate icons, no duplicate screenshot sets.
+      # idempotent: no duplicate icons, no duplicate screenshot sets. A locale
+      # Play does not accept for this app is skipped with a warning rather than
+      # discarding the languages that did work.
       - name: Fill store listing and images
         if: ${{ inputs.stage == 'listing' || inputs.stage == 'all' }}
         run: |
-          python scripts/play_publish.py listing --package "$PACKAGE" \
-            --locale-map "${{ inputs.locale_map }}" \
-            --changes-not-sent-for-review || \
           python scripts/play_publish.py listing --package "$PACKAGE" \
             --locale-map "${{ inputs.locale_map }}"
 
@@ -128,19 +127,8 @@ jobs:
             --release-name "0.1.0" \
             --retain-existing \
             --release-notes-file ar=store/listing/ar/whats_new.txt \
-            --release-notes-file fr=store/listing/fr/whats_new.txt \
-            --changes-not-sent-for-review || {
-              echo "::group::commit failed — retrying without changes-not-sent-for-review"
-              python scripts/play_publish.py upload --package "$PACKAGE" \
-                --aab "$AAB" \
-                ${MAPPING:+--mapping "$MAPPING"} \
-                --track "${{ inputs.track }}" \
-                --status "${{ inputs.release_status }}" \
-                --release-name "0.1.0" \
-                --retain-existing \
-                --release-notes-file ar=store/listing/ar/whats_new.txt \
-                --release-notes-file fr=store/listing/fr/whats_new.txt
-            }
+            --release-notes-file fr-FR=store/listing/fr/whats_new.txt \
+            --changes-not-sent-for-review
 
       - name: Summary
         if: always()

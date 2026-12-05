@@ -132,10 +132,27 @@ def validate_edit(s: AuthorizedSession, pkg: str, edit_id: str) -> None:
 def commit_edit(
     s: AuthorizedSession, pkg: str, edit_id: str, changes_not_sent_for_review: bool
 ) -> None:
-    params = {"changesNotSentForReview": "true"} if changes_not_sent_for_review else {}
-    r = s.post(f"{BASE}/{pkg}/edits/{edit_id}:commit", params=params, headers={"Content-Length": "0"})
-    check(r, "edits.commit")
-    log(f"edit {edit_id} committed")
+    """Commit the edit.
+
+    `changesNotSentForReview` is only accepted when Play has pending Console
+    changes; sending it otherwise is rejected just as firmly as omitting it when
+    it is required. So try the preferred form, and fall back to the other one —
+    an edit cannot be committed twice, but a rejected commit leaves it intact.
+    """
+    attempts = [True, False] if changes_not_sent_for_review else [False]
+    last = ""
+    for flag in attempts:
+        params = {"changesNotSentForReview": "true"} if flag else {}
+        r = s.post(f"{BASE}/{pkg}/edits/{edit_id}:commit", params=params,
+                   headers={"Content-Length": "0"})
+        if r.ok:
+            log(f"edit {edit_id} committed"
+                + ("" if flag == changes_not_sent_for_review else " (without changesNotSentForReview)"))
+            return
+        last = f"HTTP {r.status_code}\n{r.text}"
+        log(f"commit attempt (changesNotSentForReview={flag}) failed: HTTP {r.status_code}")
+    sys.stderr.write(f"\nedits.commit failed:\n{last}\n")
+    raise SystemExit(1)
 
 
 # ------------------------------------------------------------------ edit contents
@@ -191,14 +208,17 @@ def update_track(
 
 def update_listing(
     s: AuthorizedSession, pkg: str, edit_id: str, language: str, listing: Dict[str, str]
-) -> None:
+) -> bool:
     payload = {"language": language, **listing}
-    r = s.put(
-        f"{BASE}/{pkg}/edits/{edit_id}/listings/{language}",
-        json=payload,
-    )
+    r = s.put(f"{BASE}/{pkg}/edits/{edit_id}/listings/{language}", json=payload)
+    if r.status_code == 400 and "not currently supported" in r.text:
+        # Play only accepts the locale tags it knows for this app (fr is not one
+        # of them; fr-FR is). Skipping one language must not discard the other.
+        log(f"warning: Play does not accept language '{language}' — skipped")
+        return False
     check(r, f"edits.listings.update ({language})")
     log(f"listing {language} updated (title={payload['title'][:40]!r}...)")
+    return True
 
 
 def replace_image(
@@ -326,7 +346,7 @@ def cmd_listing(args) -> None:
             listing_dir = os.path.join(root, dirname)
             if not os.path.isdir(listing_dir):
                 sys.exit(f"missing listing directory: {listing_dir}")
-            update_listing(
+            ok = update_listing(
                 s,
                 args.package,
                 edit_id,
@@ -337,6 +357,8 @@ def cmd_listing(args) -> None:
                     "fullDescription": read(os.path.join(listing_dir, "full_description.txt")),
                 },
             )
+            if not ok:
+                continue
             images = os.path.join(root, "images")
             for image_type, fname in (("icon", "icon-512.png"),
                                       ("featureGraphic", "feature-graphic-1024x500.png")):
@@ -352,7 +374,7 @@ def cmd_listing(args) -> None:
                 replace_image(s, args.package, edit_id, language, "phoneScreenshots", path)
         validate_edit(s, args.package, edit_id)
         commit_edit(s, args.package, edit_id, args.changes_not_sent_for_review)
-        log(f"\nlisting committed for {', '.join(LOCALES)} (edit {edit_id})")
+        log(f"\nlisting committed for the accepted languages (edit {edit_id})")
     except BaseException:
         delete_edit(s, args.package, edit_id)
         raise
