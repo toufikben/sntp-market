@@ -460,6 +460,8 @@ def cmd_readback(args) -> None:
                 images = check(ir, "images.list").get("images", [])
                 ids = [str(i.get("id", ""))[:10] for i in images]
                 log(f"  {image_type:16s} {len(images)} image(s) {ids}")
+                if args.raw and images:
+                    log(f"    raw: {json.dumps(images)[:400]}")
         logs = s.get(f"{BASE}/{args.package}/edits/{edit_id}/listings")
         if logs.ok:
             langs = [l.get("language") for l in check(logs, "listings.list").get("listings", [])]
@@ -562,6 +564,7 @@ def main() -> None:
     p = sub.add_parser("readback", help="read the committed listing back from Play")
     add_common(p)
     p.add_argument("--locale-map", default="ar=ar,fr=fr-FR")
+    p.add_argument("--raw", action="store_true", help="print the raw API response")
     p.set_defaults(func=cmd_readback)
 
     p = sub.add_parser("promote", help="move an existing versionCode to a track")
