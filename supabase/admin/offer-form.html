@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة العروض — SNTP</title>
+<style>
+  :root { --green:#0d4a2f; --sand:#f4efe4; --amber:#d9a441; --ink:#1c2b24; --err:#9b2c2c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--sand); color:var(--ink); }
+  header { background:var(--green); color:#fff; padding:14px 18px; font-weight:800; font-size:18px; }
+  main { max-width:640px; margin:0 auto; padding:16px; }
+  fieldset { border:1px solid #cfc6b4; border-radius:10px; margin:14px 0; padding:12px; background:#fff; }
+  legend { font-weight:700; color:var(--green); padding:0 6px; }
+  label { display:block; margin:10px 0 4px; font-size:14px; font-weight:600; }
+  input, textarea, select { width:100%; padding:9px; border:1px solid #b9b0a0; border-radius:8px; font-size:15px; background:#fff; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  small { color:#6b6357; display:block; margin-top:3px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; }
+  button { flex:1; padding:11px; border:0; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; }
+  .primary { background:var(--green); color:#fff; }
+  .warn { background:var(--amber); color:#3a2c0c; }
+  .ghost { background:#e4ddcf; color:var(--ink); }
+  #out { white-space:pre-wrap; font-family:ui-monospace,monospace; font-size:13px; background:#fff; border:1px solid #cfc6b4; border-radius:8px; padding:10px; min-height:40px; }
+  #out.ok { border-color:var(--green); }
+  #out.err { border-color:var(--err); color:var(--err); font-family:inherit; }
+  details { margin:14px 0; }
+  summary { cursor:pointer; font-weight:700; color:var(--green); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { border:1px solid #cfc6b4; padding:6px; text-align:right; }
+  .live { color:var(--green); font-weight:700; }
+  .off { color:#9a6b2f; }
+</style>
+</head>
+<body>
+<header>إدارة عروض SNTP — النشر، التفعيل، الإيقاف</header>
+<main>
+
+  <fieldset>
+    <legend>الاتصال</legend>
+    <label>رابط الدالة (Function URL)</label>
+    <input id="url" dir="ltr" placeholder="https://xxxx.supabase.co/functions/v1/admin-offer" value="">
+    <label>رمز الإدارة (ADMIN_OFFER_TOKEN)</label>
+    <input id="tok" dir="ltr" type="password" placeholder="••••" value="">
+    <small>الرابط والرمز لا يُخزَّنان: يبقيا في الذاكرة أثناء هذه الصفحة فقط.</small>
+  </fieldset>
+
+  <details>
+    <summary>الحملات الحالية (مراجعة / إيقاف / تفعيل)</summary>
+    <div class="bar" style="margin-top:8px">
+      <button class="ghost" id="listBtn" type="button">عرض آخر الحملات</button>
+    </div>
+    <div id="list"></div>
+  </details>
+
+  <fieldset>
+    <legend>عرض جديد</legend>
+    <label>عنوان العرض *</label>
+    <input id="title" placeholder="تخفيض 20% على الأحذية">
+    <label>اسم المعلن * (للإدارة فقط)</label>
+    <input id="adv" placeholder="مؤسسة النور">
+    <label>وصف قصير</label>
+    <textarea id="desc" rows="2" placeholder="كل يوم حتى 18:00 — الكمية محدودة."></textarea>
+    <label>مسار الصورة داخل الـ bucket</label>
+    <input id="img" dir="ltr" placeholder="offers/2026-12/promo.webp">
+    <small>ارفع الصورة أولاً من لوحة Supabase: Storage ← shop-images ← offers. لتجربة سريعة اتركه فارغاً (بطاقة نصية).</small>
+    <div class="row">
+      <div><label>هاتف محلي</label><input id="phone" dir="ltr" placeholder="023 12 34 56"></div>
+      <div><label>واتساب دولي بلا +</label><input id="wa" dir="ltr" placeholder="213777766681"></div>
+    </div>
+    <label>رابط الموقع</label>
+    <input id="url2" dir="ltr" placeholder="https://example.com">
+    <div class="row">
+      <div><label>خط العرض Lat</label><input id="lat" dir="ltr" type="number" step="any" placeholder="36.75"></div>
+      <div><label>خط الطول Lng</label><input id="lng" dir="ltr" type="number" step="any" placeholder="3.06"></div>
+    </div>
+    <div class="row">
+      <div><label>المدة بالأيام (1–10)</label><input id="days" type="number" value="10" min="1" max="10"></div>
+      <div><label>حملة قائمة (اختياري)</label><input id="cid" dir="ltr" type="number" placeholder="اتركه لإنشاء حملة جديدة"></div>
+    </div>
+    <div class="bar" style="margin-top:12px">
+      <button class="primary" id="createBtn" type="button">إنشاء العرض (غير مفعّل)</button>
+    </div>
+    <small>الحملة تُنشأ دائماً <b>غير مفعّلة</b>. النشر الفعلي أمام المستخدمين يكون خطوة التفعيل — بعد تأكيد الدفع فقط.</small>
+  </fieldset>
+
+  <div id="out"></div>
+
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+function show(data, status) {
+  const out = $("out");
+  out.classList.remove("ok", "err");
+  if (status >= 200 && status < 300) {
+    out.classList.add("ok");
+    out.textContent = (typeof data === "string" ? data : JSON.stringify(data, null, 2));
+  } else {
+    out.classList.add("err");
+    out.textContent = (data && data.error) || "خطأ " + status;
+  }
+}
+
+async function call(payload) {
+  const url = $("url").value.trim();
+  if (!url) { show({ error: "اكتب رابط الدالة أولاً." }, 400); return null; }
+  if (!$("tok").value.trim()) { show({ error: "اكتب رمز الإدارة أولاً." }, 400); return null; }
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + $("tok").value.trim(),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    let data = null;
+    try { data = await r.json(); } catch { /* empty body */ }
+    show(data, r.status);
+    return r.ok ? data : null;
+  } catch (e) {
+    show({ error: "تعذّر الوصول: " + e.message }, 0);
+    return null;
+  }
+}
+
+$("createBtn").addEventListener("click", async () => {
+  const payload = { action: "create", market_slug: "sntp-el-hamiz" };
+  const t = $("title").value.trim();
+  const a = $("adv").value.trim();
+  if (!t || !a) { show({ error: "العنوان واسم المعلن إلزاميان." }, 400); return; }
+  payload.title = t; payload.advertiser = a;
+  if ($("desc").value.trim()) payload.description = $("desc").value.trim();
+  if ($("img").value.trim()) payload.image_path = $("img").value.trim();
+  if ($("phone").value.trim()) payload.phone = $("phone").value.trim();
+  if ($("wa").value.trim()) payload.whatsapp = $("wa").value.trim();
+  if ($("url2").value.trim()) payload.url = $("url2").value.trim();
+  const lat = $("lat").value, lng = $("lng").value;
+  if (lat !== "" && lng !== "") { payload.lat = parseFloat(lat); payload.lng = parseFloat(lng); }
+  const days = parseInt($("days").value, 10);
+  if (!Number.isNaN(days)) payload.days = days;
+  const cid = $("cid").value.trim();
+  if (cid) payload.campaign_id = parseInt(cid, 10);
+  const data = await call(payload);
+  if (data && data.campaign_id) { $("cid").value = data.campaign_id; loadList(); }
+});
+
+$("listBtn").addEventListener("click", loadList);
+
+async function loadList() {
+  const d = await call({ action: "list", market_slug: "sntp-el-hamiz" });
+  if (!d || !d.campaigns) return;
+  const rows = d.campaigns.map((c) =>
+    `<tr>
+       <td>${c.id}</td>
+       <td>${c.advertiser_name || "-"}</td>
+       <td class="${c.active ? "live" : "off"}">${c.active ? "مفعّلة" : "متوقفة"}</td>
+       <td dir="ltr">${(c.starts_at || "").slice(0, 10)} → ${(c.ends_at || "").slice(0, 10)}</td>
+       <td>
+         <button class="warn" style="flex:none;padding:5px 10px;font-size:12px"
+           onclick="flip(${c.id}, ${c.active ? "false" : "true"})">
+           ${c.active ? "إيقاف" : "تفعيل"}
+         </button>
+       </td>
+     </tr>`).join("");
+  $("list").innerHTML =
+    `<table><thead><tr><th>id</th><th>المعلن</th><th>الحالة</th><th>النافذة</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+async function flip(id, next) {
+  const d = await call({ action: next ? "activate" : "deactivate", campaign_id: id });
+  if (d && d.ok) loadList();
+}
+</script>
+</body>
+</html>

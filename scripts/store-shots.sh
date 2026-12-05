@@ -54,13 +54,21 @@ tap_text() {
       | grep -F "content-desc=\"${target}\"" | head -1 || true)
   fi
   if [ -z "$node" ]; then return 1; fi
+  # Bounds are "[x1,y1][x2,y2]". Deleting the brackets with tr would fuse the
+  # two pairs into one number (1734 and 583 become 1734583) and the tap lands
+  # at half a million pixels off screen — which is exactly what the first runs
+  # did, silently, on every screen.
   local bounds
   bounds=$(echo "$node" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1)
   local x1 y1 x2 y2 cx cy
-  x1=$(echo "$bounds" | tr -d '[]' | tr ',' ' ' | awk '{print $1}')
-  y1=$(echo "$bounds" | tr -d '[]' | tr ',' ' ' | awk '{print $2}')
-  x2=$(echo "$bounds" | tr -d '[]' | tr ',' ' ' | awk '{print $3}')
-  y2=$(echo "$bounds" | tr -d '[]' | tr ',' ' ' | awk '{print $4}')
+  if [[ "$bounds" =~ \[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\] ]]; then
+    x1=${BASH_REMATCH[1]}
+    y1=${BASH_REMATCH[2]}
+    x2=${BASH_REMATCH[3]}
+    y2=${BASH_REMATCH[4]}
+  else
+    return 1
+  fi
   cx=$(( (x1 + x2) / 2 ))
   cy=$(( (y1 + y2) / 2 ))
   adb shell input tap "$cx" "$cy"
