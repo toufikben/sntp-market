@@ -91,9 +91,13 @@ jobs:
             adb uninstall dz.sntp.market.debug || true
 
       - name: Upload screenshots
+        # Always upload: when a capture step fails, the debug-frame.png and
+        # debug-ui.xml it leaves behind are the only way to see which screen the
+        # emulator was stuck on. Hiding them saves nothing.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: store-screenshots
-          path: store-assets/*.png
+          path: store-assets/**
           retention-days: 30
           if-no-files-found: error

@@ -4,13 +4,15 @@
 # المتطلبات: adb، والتطبيق مثبّت، والجهاز 1080x1920 (16:9). إطار 19.5:9 مثل
 # Pixel 5 يُرفض من Play لأن نسبة 2.17 تتجاوز سقف 2:1، فلا يكفي أن يكون عريضاً.
 #
-# المخرجات: store-assets/01-….png.
+# المخرجات: store-assets/01-….png. عند الفشل يُحفظ دليل تشخيصي في نفس المجلد
+# (debug-frame.png + debug-ui.xml) ويُحمَّل مع الأرتِفَك لتُقرأ حالت الشاشة.
 #
 # لا يكبر أي لقطة ولا يقصّها: اللقطة تُلتقط بالمقاس الصحيح من الجهاز نفسه.
 set -euo pipefail
 
 PKG="dz.sntp.market.debug"
 OUT="${OUT_DIR:-store-assets}"
+TMPUI="${TMPDIR:-/tmp}/ui.xml"
 mkdir -p "$OUT"
 
 # MD5 of the previous accepted frame, so a tab that never opened is caught.
@@ -27,24 +29,28 @@ fi
 # ---- uiautomator helpers -----------------------------------------------------
 # uiautomator writes the whole tree on one long line. Every node we want to press
 # is identified by a label, never by a coordinate, so the script survives RTL and
-# LTR alike.
+# LTR alike. `timeout` matters: on the first run the app sits on the loading
+# screen whose spinner animates forever, and uiautomator dump then waits for idle
+# until it gives up — silently, because of `|| return 1`. A dump that times out
+# is treated like any other failure, but it no longer stalls the script for
+# minutes.
 dump() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
-  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || return 1
+  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
+  timeout 20 adb shell cat /sdcard/ui.xml > "$TMPUI" 2>/dev/null || return 1
 }
 
 # Tap the centre of the first node that names itself `target`, as visible text or
 # as a content-description. The bottom bar is hand-built and labels its tabs with
-# `semantics { contentDescription = … }`, which uiautomator emits as `content-desc`
-# and never as `text` — matching only `text` is why every tab tap silently missed.
+# `semantics { contentDescription = … }`, which uiautomator emits as content-desc
+# and never as text — matching only `text` is why every tab tap silently missed.
 tap_text() {
   local target="$1"
   dump || return 1
   local node
-  node=$(grep -oE "text=\"[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" /tmp/ui.xml \
+  node=$(grep -oE "text=\"[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" "$TMPUI" \
     | grep -F "text=\"${target}\"" | head -1 || true)
   if [ -z "$node" ]; then
-    node=$(grep -oE "content-desc=\"[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" /tmp/ui.xml \
+    node=$(grep -oE "content-desc=\"[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" "$TMPUI" \
       | grep -F "content-desc=\"${target}\"" | head -1 || true)
   fi
   if [ -z "$node" ]; then return 1; fi
@@ -62,31 +68,71 @@ tap_text() {
   sleep 3
 }
 
-# True when the bottom bar is on screen, i.e. onboarding is gone.
+# True when the bottom bar is on screen, i.e. onboarding is gone. Matches the
+# full tab labels in both languages (the app's default is Arabic). Operates on
+# the most recent dump; callers that need a fresh tree call dump() first.
 main_visible() {
-  dump || return 1
-  grep -Fq 'اليوم' /tmp/ui.xml && return 0
-  grep -Fq "Aujourd" /tmp/ui.xml && return 0
+  [ -f "$TMPUI" ] || return 1
+  for label in 'اليوم' 'الأسبوع' 'المحلات' 'السجل' 'العروض' "Aujourd" "Semaine" "Commerces" "Historique"; do
+    grep -Fq "$label" "$TMPUI" && return 0
+  done
   return 1
 }
 
-# ---- onboarding --------------------------------------------------------------
-# The pager is three pages; the primary button changes from «التالي / Suivant»
-# to «ابدأ / Commencer» on the last one, and that last one is what really leaves.
-# A coordinate tap on the pager only moves it a page — which is how the first
-# capture ended up still showing onboarding, only on page 3.
-dismiss_onboarding() {
-  if main_visible; then return 0; fi
-  for _ in $(seq 1 12); do
-    if main_visible; then return 0; fi
-    if tap_text "ابدأ" >/dev/null 2>&1; then sleep 3; continue; fi
-    if tap_text "Commencer" >/dev/null 2>&1; then sleep 3; continue; fi
-    if tap_text "التالي" >/dev/null 2>&1; then continue; fi
-    if tap_text "Suivant" >/dev/null 2>&1; then continue; fi
-    # No recognised button: nothing to reach for, so stop rather than spin.
-    return 0
+# True when any onboarding control is on screen. Same dump convention.
+onboard_visible() {
+  [ -f "$TMPUI" ] || return 1
+  for label in 'التالي' 'Suivant' 'ابدأ' 'Commencer' 'تخطي' 'Passer'; do
+    grep -Fq "$label" "$TMPUI" && return 0
   done
-  return 0
+  return 1
+}
+
+# Fail loudly with evidence: whoever looks at the artifact can see exactly which
+# screen the emulator was stuck on, instead of guessing again.
+die_with_evidence() {
+  local name="$1"
+  echo "::error::$name"
+  adb shell screencap -p /sdcard/debug-frame.png >/dev/null 2>&1 || true
+  adb pull /sdcard/debug-frame.png "$OUT/debug-frame.png" >/dev/null 2>&1 || true
+  if [ -f "$TMPUI" ]; then cp "$TMPUI" "$OUT/debug-ui.xml"; fi
+  adb logcat -d -t 400 > "$OUT/debug-logcat.txt" 2>/dev/null || true
+  ls -la "$OUT"
+  exit 1
+}
+
+# ---- bring the app to the main screen ----------------------------------------
+# The first run of a fresh install shows the pager first; the primary button
+# changes from «التالي / Suivant» to «ابدأ / Commencer» on the last page, and
+# that last one is what really leaves. The loading screen (an infinite spinner)
+# can appear beforehand — uiautomator dump waits for idle and a spinner never
+# idles, so while it is up every dump burns its full timeout. The loop therefore
+# dumps at most once per step, and only retries slowly while nothing recognises
+# the screen.
+# A coordinate tap on the pager only moves it a page — which is how the first
+# capture attempt ended up still showing onboarding, only on page 3.
+dismiss_onboarding() {
+  local tries=0
+  while [ "$tries" -lt 30 ]; do
+    tries=$((tries + 1))
+    if ! dump; then
+      # Spinner (or boot) keeping uiautomator from idle; give it a moment.
+      sleep 3
+      continue
+    fi
+    if main_visible; then return 0; fi
+    if onboard_visible; then
+      for btn in 'ابدأ' 'Commencer' 'التالي' 'Suivant' 'تخطي' 'Passer'; do
+        if tap_text "$btn" >/dev/null 2>&1; then break; fi
+      done
+      continue
+    fi
+    # Nobody home: launcher? stuck loading? Report what the tree shows so the
+    # next cycle is not another guess.
+    echo "debug: unrecognised screen (attempt $tries): $(grep -oE 'text=\"[^\"]{1,40}\"' "$TMPUI" | head -3 | tr '\n' ' ')"
+    sleep 5
+  done
+  die_with_evidence "main screen never appeared after $tries attempts"
 }
 
 # ---- screens ----------------------------------------------------------------
@@ -132,9 +178,8 @@ start_app() {
 
 start_app
 dismiss_onboarding
-sleep 2
 
-# Bottom bar: five tabs, found by their accessibility label.
+# Bottom bar: five tabs, found by their accessibility label (text or content-desc).
 tab() {
   if tap_text "$1" >/dev/null 2>&1; then return 0; fi
   tap_text "$2" >/dev/null 2>&1 || true
@@ -159,9 +204,12 @@ if [ "${INCLUDE_OFFERS:-false}" = "true" ]; then
   shot 05-offers
 fi
 
-# Settings: the gear at the header's start corner.
-adb shell input tap $(( PW * 9 / 100 )) $(( PH * 8 / 100 ))
-sleep 3
+# Settings: the gear carries a content-desc, so find it instead of guessing that
+# a start-corner coordinate stays put across RTL and header heights.
+if ! tap_text "الإعدادات" >/dev/null 2>&1 && ! tap_text "Réglages" >/dev/null 2>&1; then
+  adb shell input tap $(( PW * 9 / 100 )) $(( PH * 8 / 100 ))
+  sleep 3
+fi
 shot 06-settings
 
 ls -la "$OUT"
