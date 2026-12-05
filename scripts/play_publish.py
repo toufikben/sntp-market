@@ -265,16 +265,25 @@ def update_listing(
     return True
 
 
+def clear_images(
+    s: AuthorizedSession, pkg: str, edit_id: str, language: str, image_type: str
+) -> None:
+    """Empty one image type. Must run ONCE per type, before the uploads.
+
+    Calling it per file is catastrophic and silent: each upload appends, each
+    deleteall wipes what the previous file added, and the listing ends up with
+    one screenshot out of five while every call returns HTTP 200.
+    """
+    r = s.delete(f"{BASE}/{pkg}/edits/{edit_id}/listings/{language}/{image_type}")
+    if not r.ok and r.status_code != 404:
+        check(r, f"edits.images.deleteall ({language}/{image_type})")
+
+
 def replace_image(
     s: AuthorizedSession, pkg: str, edit_id: str, language: str, image_type: str, path: str
 ) -> None:
     if os.path.getsize(path) > IMAGE_CAP:
         sys.exit(f"{path} exceeds the 15 MiB edits.images.upload cap")
-    # deleteall first: re-uploading the same image type appends, so a second run
-    # would leave two icons on the listing and Play would keep the older one.
-    r = s.delete(f"{BASE}/{pkg}/edits/{edit_id}/listings/{language}/{image_type}")
-    if not r.ok and r.status_code != 404:
-        check(r, f"edits.images.deleteall ({language}/{image_type})")
     with open(path, "rb") as fh:
         r = s.post(
             f"{UPLOAD}/{pkg}/edits/{edit_id}/listings/{language}/{image_type}",
@@ -420,18 +429,27 @@ def cmd_listing(args) -> None:
             if not ok:
                 continue
             images = os.path.join(root, "images")
-            for image_type, fname in (("icon", "icon-512.png"),
-                                      ("featureGraphic", "feature-graphic-1024x500.png")):
-                path = os.path.join(images, fname)
-                if os.path.exists(path):
-                    replace_image(s, args.package, edit_id, language, image_type, path)
             screens = sorted(
                 os.path.join(args.screens, f)
                 for f in os.listdir(args.screens)
                 if f.endswith(".png")
             )
-            for path in screens:
-                replace_image(s, args.package, edit_id, language, "phoneScreenshots", path)
+            for image_type, paths in (
+                ("icon", [os.path.join(images, "icon-512.png")]),
+                ("featureGraphic", [os.path.join(images, "feature-graphic-1024x500.png")]),
+                # Every phone screenshot in one batch, cleared once.
+                ("phoneScreenshots", screens),
+            ):
+                paths = [p for p in paths if os.path.exists(p)]
+                if not paths:
+                    continue
+                clear_images(s, args.package, edit_id, language, image_type)
+                for path in paths:
+                    replace_image(s, args.package, edit_id, language, image_type, path)
+                log(f"{image_type}: {len(paths)} file(s) for {language}")
+            if len(screens) < 4:
+                log("warning: Play needs at least 2 phone screenshots, and 4 at "
+                    "1080 px for promotional eligibility")
         validate_edit(s, args.package, edit_id)
         commit_edit(s, args.package, edit_id, args.changes_not_sent_for_review)
         log(f"\nlisting committed for the accepted languages (edit {edit_id})")
