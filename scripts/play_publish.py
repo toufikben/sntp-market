@@ -340,7 +340,17 @@ def cmd_listing(args) -> None:
     edit_id = insert_edit(s, args.package)
     try:
         default_language = lmap.get(args.default_language) or args.default_language
-        update_details(s, args.package, edit_id, {"defaultLanguage": default_language})
+        details: Dict[str, str] = {"defaultLanguage": default_language}
+        # validate (and therefore commit) refuses the whole edit with
+        # "This app does not have a contact email address set", so it is not an
+        # optional nicety — it is a precondition of publishing anything.
+        email = args.contact_email or os.environ.get("CONTACT_EMAIL", "")
+        website = args.contact_website or os.environ.get("CONTACT_WEBSITE", "")
+        if email:
+            details["contactEmail"] = email
+        if website:
+            details["contactWebsite"] = website
+        update_details(s, args.package, edit_id, details)
         for dirname in LOCALES:
             language = lmap.get(dirname) or dirname
             listing_dir = os.path.join(root, dirname)
@@ -462,6 +472,8 @@ def main() -> None:
     p.add_argument("--locale-map", default="ar=ar,fr=fr",
                    help="dir=language, e.g. ar=ar,fr=fr")
     p.add_argument("--default-language", default="ar")
+    p.add_argument("--contact-email", help="support email Play requires before anything can be published")
+    p.add_argument("--contact-website", help="support website")
     p.set_defaults(func=cmd_listing)
 
     p = sub.add_parser("promote", help="move an existing versionCode to a track")

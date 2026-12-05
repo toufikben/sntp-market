@@ -107,6 +107,9 @@ jobs:
       # discarding the languages that did work.
       - name: Fill store listing and images
         if: ${{ inputs.stage == 'listing' || inputs.stage == 'all' }}
+        env:
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          CONTACT_WEBSITE: ${{ vars.CONTACT_WEBSITE }}
         run: |
           python scripts/play_publish.py listing --package "$PACKAGE" \
             --locale-map "${{ inputs.locale_map }}"
