@@ -114,6 +114,12 @@ jobs:
           python scripts/play_publish.py listing --package "$PACKAGE" \
             --locale-map "${{ inputs.locale_map }}"
 
+      - name: Read the listing back from Play
+        if: ${{ inputs.stage == 'listing' || inputs.stage == 'all' }}
+        run: |
+          python scripts/play_publish.py readback --package "$PACKAGE" \
+            --locale-map "${{ inputs.locale_map }}"
+
       # A brand-new app on Play only accepts a draft release; everything else
       # ("Only releases with status draft may be created on draft app") is
       # rejected until the app has a live release.
