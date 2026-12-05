@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+r"""SNTP Market — Google Play publishing (Publishing API v3, no fastlane).
+
+Dependencies:
+    pip install google-auth requests
+
+Credentials: a service-account JSON key, read from `--key`, or from
+`SERVICE_ACCOUNT_JSON` (raw body, as kept in the GitHub secret), or
+`GOOGLE_APPLICATION_CREDENTIALS`. OAuth scope is the only one there is:
+`https://www.googleapis.com/auth/androidpublisher`.
+
+Reads the listing from `store/listing/<locale>/`:
+
+    store/listing/ar/title.txt
+    store/listing/ar/short_description.txt
+    store/listing/ar/full_description.txt
+    store/listing/ar/whats_new.txt
+    store/listing/images/icon-512.png                  -> icon
+    store/listing/images/feature-graphic-1024x500.png -> featureGraphic
+    store/listing/screens/*.png                       -> phoneScreenshots
+
+Examples:
+    # did the service account get invited, and does the app exist?
+    ./play_publish.py whoami --package dz.sntp.market
+
+    # fill the listing only (idempotent: images are deleted then re-uploaded)
+    ./play_publish.py listing --package dz.sntp.market --locale-map ar=ar-SA,fr=fr
+
+    # build the AAB in CI, then upload it as a draft release on internal testing
+    ./play_publish.py upload --package dz.sntp.market \
+        --aab app/build/outputs/bundle/release/app-release.aab \
+        --mapping app/build/outputs/mapping/release/mapping.txt \
+        --track internal --status draft --retain-existing \
+        --release-notes-file ar-DZ=store/listing/ar/whats_new.txt \
+        --release-notes-file fr-FR=store/listing/fr/whats_new.txt
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from typing import Any, Dict, List
+
+try:
+    import requests
+    from google.auth.transport.requests import AuthorizedSession
+    from google.oauth2 import service_account
+except ImportError:  # pragma: no cover
+    sys.exit("Missing dependencies. Run: pip install google-auth requests")
+
+SCOPE = "https://www.googleapis.com/auth/androidpublisher"
+HOST = "https://androidpublisher.googleapis.com"
+BASE = f"{HOST}/androidpublisher/v3/applications"
+UPLOAD = f"{HOST}/upload/androidpublisher/v3/applications"
+
+PACKAGE = "dz.sntp.market"
+VALID_STATUSES = ("draft", "inProgress", "halted", "completed")
+LOCALES = ("ar", "fr")
+IMAGE_CAP = 15 * 1024 * 1024  # edits.images.upload maxSize, verified
+
+
+# ----------------------------------------------------------------------- helpers
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def make_session(key_path: str | None) -> AuthorizedSession:
+    raw = os.environ.get("SERVICE_ACCOUNT_JSON")
+    if key_path:
+        creds = service_account.Credentials.from_service_account_file(key_path, scopes=[SCOPE])
+    elif raw:
+        creds = service_account.Credentials.from_service_account_info(json.loads(raw), scopes=[SCOPE])
+    elif os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+        creds = service_account.Credentials.from_service_account_file(
+            os.environ["GOOGLE_APPLICATION_CREDENTIALS"], scopes=[SCOPE]
+        )
+    else:
+        sys.exit("No credentials: pass --key or set SERVICE_ACCOUNT_JSON")
+    return AuthorizedSession(creds)
+
+
+def check(resp: requests.Response, what: str) -> Dict[str, Any]:
+    if not resp.ok:
+        sys.stderr.write(f"\n{what} failed: HTTP {resp.status_code}\n{resp.text}\n")
+        raise SystemExit(1)
+    body = resp.json() if resp.content else {}
+    return body if isinstance(body, dict) else {}
+
+
+def read(path: str) -> str:
+    with open(path, encoding="utf-8") as fh:
+        return fh.read().strip()
+
+
+def locale_map(arg: str | None) -> Dict[str, str]:
+    """`ar=ar-DZ,fr=fr` -> {'ar': 'ar-DZ', 'fr': 'fr'}"""
+    out: Dict[str, str] = {}
+    for pair in (arg or "").split(","):
+        pair = pair.strip()
+        if pair:
+            src, _, dst = pair.partition("=")
+            out[src.strip()] = dst.strip()
+    return out
+
+
+# ------------------------------------------------------------------ edit plumbing
+
+
+def insert_edit(s: AuthorizedSession, pkg: str) -> str:
+    r = s.post(f"{BASE}/{pkg}/edits", headers={"Content-Length": "0"})
+    edit = check(r, "edits.insert")
+    log(f"edit inserted: {edit['id']}")
+    return str(edit["id"])
+
+
+def delete_edit(s: AuthorizedSession, pkg: str, edit_id: str) -> None:
+    r = s.delete(f"{BASE}/{pkg}/edits/{edit_id}")
+    if not r.ok:
+        log(f"warning: edit {edit_id} not discarded (HTTP {r.status_code})")
+
+
+def validate_edit(s: AuthorizedSession, pkg: str, edit_id: str) -> None:
+    r = s.post(f"{BASE}/{pkg}/edits/{edit_id}:validate", headers={"Content-Length": "0"})
+    check(r, "edits.validate")
+    log("edit validated")
+
+
+def commit_edit(
+    s: AuthorizedSession, pkg: str, edit_id: str, changes_not_sent_for_review: bool
+) -> None:
+    params = {"changesNotSentForReview": "true"} if changes_not_sent_for_review else {}
+    r = s.post(f"{BASE}/{pkg}/edits/{edit_id}:commit", params=params, headers={"Content-Length": "0"})
+    check(r, "edits.commit")
+    log(f"edit {edit_id} committed")
+
+
+# ------------------------------------------------------------------ edit contents
+
+
+def upload_bundle(s: AuthorizedSession, pkg: str, edit_id: str, aab: str) -> int:
+    size = os.path.getsize(aab)
+    log(f"uploading {aab} ({size / 1e6:.1f} MB) ...")
+    with open(aab, "rb") as fh:
+        r = s.post(
+            f"{UPLOAD}/{pkg}/edits/{edit_id}/bundles",
+            params={"uploadType": "media"},
+            headers={"Content-Type": "application/octet-stream"},
+            data=fh,
+        )
+    bundle = check(r, "edits.bundles.upload")
+    log(f"uploaded versionCode {bundle['versionCode']}")
+    return int(bundle["versionCode"])
+
+
+def upload_deobfuscation(
+    s: AuthorizedSession, pkg: str, edit_id: str, code: int, path: str, kind: str
+) -> None:
+    log(f"uploading {kind} file {path} for versionCode {code} ...")
+    with open(path, "rb") as fh:
+        r = s.post(
+            f"{UPLOAD}/{pkg}/edits/{edit_id}/apks/{code}/deobfuscationFiles/{kind}",
+            params={"uploadType": "media"},
+            headers={"Content-Type": "application/octet-stream"},
+            data=fh,
+        )
+    check(r, f"edits.deobfuscationfiles.upload ({kind})")
+
+
+def existing_version_codes(s: AuthorizedSession, pkg: str, edit_id: str, track: str) -> List[int]:
+    r = s.get(f"{BASE}/{pkg}/edits/{edit_id}/tracks/{track}")
+    if r.status_code == 404:
+        return []
+    data = check(r, f"edits.tracks.get ({track})")
+    return [int(c) for rel in data.get("releases", []) for c in rel.get("versionCodes", [])]
+
+
+def update_track(
+    s: AuthorizedSession, pkg: str, edit_id: str, track: str, release: Dict[str, Any]
+) -> None:
+    r = s.put(
+        f"{BASE}/{pkg}/edits/{edit_id}/tracks/{track}",
+        json={"track": track, "releases": [release]},
+    )
+    check(r, f"edits.tracks.update ({track})")
+    log(f"track {track} set to {release['status']}")
+
+
+def update_listing(
+    s: AuthorizedSession, pkg: str, edit_id: str, language: str, listing: Dict[str, str]
+) -> None:
+    payload = {"language": language, **listing}
+    r = s.put(
+        f"{BASE}/{pkg}/edits/{edit_id}/listings/{language}",
+        json=payload,
+    )
+    check(r, f"edits.listings.update ({language})")
+    log(f"listing {language} updated (title={payload['title'][:40]!r}...)")
+
+
+def replace_image(
+    s: AuthorizedSession, pkg: str, edit_id: str, language: str, image_type: str, path: str
+) -> None:
+    if os.path.getsize(path) > IMAGE_CAP:
+        sys.exit(f"{path} exceeds the 15 MiB edits.images.upload cap")
+    # deleteall first: re-uploading the same image type appends, so a second run
+    # would leave two icons on the listing and Play would keep the older one.
+    r = s.delete(f"{BASE}/{pkg}/edits/{edit_id}/listings/{language}/{image_type}")
+    if not r.ok and r.status_code != 404:
+        check(r, f"edits.images.deleteall ({language}/{image_type})")
+    with open(path, "rb") as fh:
+        r = s.post(
+            f"{UPLOAD}/{pkg}/edits/{edit_id}/listings/{language}/{image_type}",
+            params={"uploadType": "media"},
+            headers={"Content-Type": "image/png"},
+            data=fh,
+        )
+    check(r, f"edits.images.upload ({language}/{image_type})")
+    log(f"image {language}/{image_type} <- {path}")
+
+
+def update_details(
+    s: AuthorizedSession, pkg: str, edit_id: str, details: Dict[str, str]
+) -> None:
+    r = s.put(f"{BASE}/{pkg}/edits/{edit_id}/details", json=details)
+    check(r, "edits.details.update")
+    log(f"details updated: {details}")
+
+
+# ------------------------------------------------------------------ release builder
+
+
+def build_release(args, version_codes: List[int]) -> Dict[str, Any]:
+    release: Dict[str, Any] = {
+        "status": args.status,
+        # int64 fields are strings on the wire, and must list every code to
+        # RETAIN — omitting older codes de-lists them.
+        "versionCodes": [str(c) for c in version_codes],
+    }
+    if args.release_name:
+        release["name"] = args.release_name
+    if getattr(args, "user_fraction", None) is not None:
+        release["userFraction"] = args.user_fraction
+    if getattr(args, "in_app_update_priority", None) is not None:
+        release["inAppUpdatePriority"] = args.in_app_update_priority
+    notes = []
+    for pair in getattr(args, "release_notes", None) or []:
+        lang, _, text = pair.partition("=")
+        if not text:
+            sys.exit(f"--release-notes expects LOCALE=TEXT, got: {pair}")
+        notes.append({"language": lang, "text": text})
+    for pair in getattr(args, "release_notes_file", None) or []:
+        lang, _, fp = pair.partition("=")
+        notes.append({"language": lang, "text": read(fp)})
+    if notes:
+        release["releaseNotes"] = notes
+    return release
+
+
+def validate_release_args(args) -> None:
+    if args.status not in VALID_STATUSES:
+        sys.exit(f"--status must be one of {', '.join(VALID_STATUSES)}")
+    frac = getattr(args, "user_fraction", None)
+    if frac is not None:
+        if not 0 < frac < 1:
+            sys.exit("--user-fraction must satisfy 0 < fraction < 1 (0.1 means 10%)")
+        if args.status not in ("inProgress", "halted"):
+            sys.exit("--user-fraction only applies to inProgress or halted")
+
+
+# --------------------------------------------------------------------- subcommands
+
+
+def cmd_whoami(args) -> None:
+    s = make_session(args.key)
+    edit_id = insert_edit(s, args.package)
+    try:
+        tracks = check(s.get(f"{BASE}/{args.package}/edits/{edit_id}/tracks"), "edits.tracks.list")
+        for t in tracks.get("tracks", []):
+            rels = t.get("releases", [])
+            codes = [c for r in rels for c in r.get("versionCodes", [])]
+            log(f"track {t.get('track')}: {len(rels)} release(s), codes={codes}")
+    finally:
+        delete_edit(s, args.package, edit_id)
+    log(f"OK — authenticated and authorised for {args.package}")
+
+
+def cmd_upload(args) -> None:
+    validate_release_args(args)
+    s = make_session(args.key)
+    edit_id = insert_edit(s, args.package)
+    try:
+        code = upload_bundle(s, args.package, edit_id, args.aab)
+        if args.mapping:
+            upload_deobfuscation(s, args.package, edit_id, code, args.mapping, "proguard")
+        codes = sorted({code, *(args.retain or [])})
+        if args.retain_existing:
+            codes += existing_version_codes(s, args.package, edit_id, args.track)
+            codes = sorted(set(codes))
+        update_track(s, args.package, edit_id, args.track, build_release(args, codes))
+        validate_edit(s, args.package, edit_id)
+        if args.validate_only:
+            delete_edit(s, args.package, edit_id)
+            log("validate-only: edit discarded, nothing published")
+            return
+        commit_edit(s, args.package, edit_id, args.changes_not_sent_for_review)
+        log(f"\ndone: versionCode {code} on track {args.track} ({args.status})")
+    except BaseException:
+        delete_edit(s, args.package, edit_id)
+        raise
+
+
+def cmd_listing(args) -> None:
+    s = make_session(args.key)
+    root = args.root
+    lmap = locale_map(args.locale_map)
+    edit_id = insert_edit(s, args.package)
+    try:
+        default_language = lmap.get(args.default_language) or args.default_language
+        update_details(s, args.package, edit_id, {"defaultLanguage": default_language})
+        for dirname in LOCALES:
+            language = lmap.get(dirname) or dirname
+            listing_dir = os.path.join(root, dirname)
+            if not os.path.isdir(listing_dir):
+                sys.exit(f"missing listing directory: {listing_dir}")
+            update_listing(
+                s,
+                args.package,
+                edit_id,
+                language,
+                {
+                    "title": read(os.path.join(listing_dir, "title.txt")),
+                    "shortDescription": read(os.path.join(listing_dir, "short_description.txt")),
+                    "fullDescription": read(os.path.join(listing_dir, "full_description.txt")),
+                },
+            )
+            images = os.path.join(root, "images")
+            for image_type, fname in (("icon", "icon-512.png"),
+                                      ("featureGraphic", "feature-graphic-1024x500.png")):
+                path = os.path.join(images, fname)
+                if os.path.exists(path):
+                    replace_image(s, args.package, edit_id, language, image_type, path)
+            screens = sorted(
+                os.path.join(args.screens, f)
+                for f in os.listdir(args.screens)
+                if f.endswith(".png")
+            )
+            for path in screens:
+                replace_image(s, args.package, edit_id, language, "phoneScreenshots", path)
+        validate_edit(s, args.package, edit_id)
+        commit_edit(s, args.package, edit_id, args.changes_not_sent_for_review)
+        log(f"\nlisting committed for {', '.join(LOCALES)} (edit {edit_id})")
+    except BaseException:
+        delete_edit(s, args.package, edit_id)
+        raise
+
+
+def cmd_promote(args) -> None:
+    validate_release_args(args)
+    s = make_session(args.key)
+    edit_id = insert_edit(s, args.package)
+    try:
+        codes = sorted({args.version_code, *(args.retain or [])})
+        if args.retain_existing:
+            codes = sorted(set(codes + existing_version_codes(s, args.package, edit_id, args.track)))
+        update_track(s, args.package, edit_id, args.track, build_release(args, codes))
+        validate_edit(s, args.package, edit_id)
+        if args.validate_only:
+            delete_edit(s, args.package, edit_id)
+            log("validate-only: edit discarded")
+            return
+        commit_edit(s, args.package, edit_id, args.changes_not_sent_for_review)
+        log(f"\ndone: versionCode {args.version_code} on track {args.track} ({args.status})")
+    except BaseException:
+        delete_edit(s, args.package, edit_id)
+        raise
+
+
+def cmd_rollout(args) -> None:
+    args.status = "completed" if args.complete else "inProgress"
+    if not args.complete and args.user_fraction is None:
+        sys.exit("pass --user-fraction, or --complete")
+    if args.complete:
+        args.user_fraction = None
+    cmd_promote(args)
+
+
+def cmd_halt(args) -> None:
+    args.status = "halted"
+    args.user_fraction = None
+    cmd_promote(args)
+
+
+# --------------------------------------------------------------------------- CLI
+
+
+def add_common(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--package", default=PACKAGE, help="applicationId")
+    p.add_argument("--key", help="service-account JSON key path")
+    p.add_argument("--changes-not-sent-for-review", action="store_true",
+                   help="commit without auto-submitting for review")
+
+
+def add_release_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--track", default="internal")
+    p.add_argument("--status", default="draft", choices=VALID_STATUSES)
+    p.add_argument("--user-fraction", type=float)
+    p.add_argument("--in-app-update-priority", type=int, choices=range(0, 6))
+    p.add_argument("--release-name")
+    p.add_argument("--release-notes", action="append", metavar="LOCALE=TEXT")
+    p.add_argument("--release-notes-file", action="append", metavar="LOCALE=PATH")
+    p.add_argument("--retain", action="append", type=int, default=[])
+    p.add_argument("--retain-existing", action="store_true")
+    p.add_argument("--validate-only", action="store_true")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("whoami", help="verify credentials and list the tracks")
+    add_common(p)
+    p.set_defaults(func=cmd_whoami)
+
+    p = sub.add_parser("upload", help="upload an AAB (and mapping) to a track")
+    add_common(p)
+    p.add_argument("--aab", required=True)
+    p.add_argument("--mapping")
+    add_release_args(p)
+    p.set_defaults(func=cmd_upload)
+
+    p = sub.add_parser("listing", help="fill the store listing + images")
+    add_common(p)
+    p.add_argument("--root", default="store/listing")
+    p.add_argument("--screens", default="store/listing/screens")
+    p.add_argument("--locale-map", default="ar=ar,fr=fr",
+                   help="dir=language, e.g. ar=ar,fr=fr")
+    p.add_argument("--default-language", default="ar")
+    p.set_defaults(func=cmd_listing)
+
+    p = sub.add_parser("promote", help="move an existing versionCode to a track")
+    add_common(p)
+    p.add_argument("--version-code", required=True, type=int)
+    add_release_args(p)
+    p.set_defaults(func=cmd_promote)
+
+    p = sub.add_parser("rollout", help="widen or complete a staged rollout")
+    add_common(p)
+    p.add_argument("--version-code", required=True, type=int)
+    p.add_argument("--complete", action="store_true")
+    add_release_args(p)
+    p.set_defaults(func=cmd_rollout)
+
+    p = sub.add_parser("halt", help="halt a rollout")
+    add_common(p)
+    p.add_argument("--version-code", required=True, type=int)
+    add_release_args(p)
+    p.set_defaults(func=cmd_halt)
+
+    args = ap.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

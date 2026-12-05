@@ -1,0 +1,31 @@
+Le marché de gros SNTP (El Hamiz) ne publie pas ses horaires. Résultat : vous chargez le camion, vous roulez des centaines de kilomètres au hasard, et vous trouvez porte close.
+
+Cette application remplace le hasard par une information — et dit clairement quand elle ne sait pas.
+
+■ Un seul écran, une seule réponse
+• Ouvert, fermé, incertain ou pas de données — sans couleurs trompeuses.
+• L'heure d'ouverture ou de fermeture, la raison, et le nombre de commerçants qui confirment.
+• Un indice de fiabilité et l'heure de la dernière mise à jour.
+
+■ Ce sont les commerçants qui informent
+• Appuyez sur « ouvert » ou « fermé » à proximité du marché ; la position est vérifiée.
+• Un seul avis ne suffit pas : 3 appareils différents et une majorité nette sont exigés, sinon l'état reste « incertain ».
+• La réputation de chaque contributeur progresse quand il suit le consensus.
+
+■ Fonctionne là où le réseau ne passe pas
+• La dernière information connue s'affiche avec la mention « non confirmée ».
+• Votre vote est conservé sur l'appareil et envoyé à la première connexion.
+
+■ Aussi
+• L'horaire habituel de la semaine, avec le jour en cours.
+• L'historique du mois : combien de fois le marché était réellement fermé.
+• L'annuaire des boutiques et leurs numéros.
+• Une notification chaque matin, et une alerte si l'état change dans la journée.
+
+■ Sans compte
+Pas d'inscription, pas de numéro, pas d'e-mail. Un identifiant aléatoire sur votre appareil.
+
+■ Confidentialité
+La position n'est lue qu'au moment du vote. Les votes bruts sont supprimés après 30 jours. Aucun réseau publicitaire, aucun traçage.
+
+Avertissement : application indépendante. Informations non officielles collectées par les commerçants ; elle ne représente ni la direction du marché ni une autorité publique. Vérifiez avant de vous déplacer.

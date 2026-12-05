@@ -1,0 +1,153 @@
+name: Play publish
+
+# ينشر AAB موقَّعاً إلى مسار Play، و/أو يملأ صفحة المتجر، عبر Publishing API v3.
+# التشغيل: Actions → Play publish → Run workflow.
+#
+# لا يوجد APK هنا: التطبيق جديد على Play فيتطلب AAB (إلزامي منذ 2021)، والتوقيع
+# بمفتاح الرفع من الأسرار فقط. لا يُكتَب أي مفتاح داخل المستودع.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "probe = تحقق المصادقة فقط · listing = تعبئة الصفحة · upload = رفع AAB · all = الكل"
+        required: true
+        default: all
+        type: choice
+        options: [probe, listing, upload, all]
+      track:
+        description: "مسار الرفع (internal = الاختبار الداخلي)"
+        required: true
+        default: internal
+        type: choice
+        options: [internal, alpha, beta, production]
+      release_status:
+        description: "حالة الإصدار: draft لتطبيق لم يُنشر بعد، completed بعده"
+        required: true
+        default: draft
+        type: choice
+        options: [draft, completed]
+      locale_map:
+        description: "dir=language، مثال ar=ar-SA,fr=fr"
+        required: false
+        default: ar=ar,fr=fr
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      PACKAGE: dz.sntp.market
+      PYTHONUTF8: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Play tooling
+        run: pip install --quiet google-auth requests
+
+      # Auth first: an uninvited service account fails every later call with a
+      # misleading error, and "the app does not exist in Play Console" looks the
+      # same. One insert+delete edit settles both.
+      - name: Probe credentials and tracks
+        run: python scripts/play_publish.py whoami --package "$PACKAGE"
+
+      - name: Set up JDK 17
+        if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
+        run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
+      - name: Write secrets.properties
+        if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PLAY_INTEGRITY_PROJECT_NUMBER: ${{ secrets.PLAY_INTEGRITY_PROJECT_NUMBER }}
+        run: |
+          {
+            echo "SUPABASE_URL=${SUPABASE_URL}"
+            echo "SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "MARKET_SLUG=sntp-el-hamiz"
+            echo "PLAY_INTEGRITY_PROJECT_NUMBER=${PLAY_INTEGRITY_PROJECT_NUMBER:-0}"
+          } > secrets.properties
+
+      - name: Write release signing config
+        if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > release.jks
+          cat > keystore.properties <<EOF
+          storeFile=release.jks
+          storePassword=$UPLOAD_KEYSTORE_PASSWORD
+          keyAlias=$UPLOAD_KEY_ALIAS
+          keyPassword=$UPLOAD_KEY_PASSWORD
+          EOF
+
+      - name: Assemble signed release AAB
+        if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
+        run: ./gradlew bundleRelease --stacktrace
+
+      # Fill the listing. Images are deleted then re-uploaded, so re-running is
+      # idempotent: no duplicate icons, no duplicate screenshot sets.
+      - name: Fill store listing and images
+        if: ${{ inputs.stage == 'listing' || inputs.stage == 'all' }}
+        run: |
+          python scripts/play_publish.py listing --package "$PACKAGE" \
+            --locale-map "${{ inputs.locale_map }}" \
+            --changes-not-sent-for-review || \
+          python scripts/play_publish.py listing --package "$PACKAGE" \
+            --locale-map "${{ inputs.locale_map }}"
+
+      # A brand-new app on Play only accepts a draft release; everything else
+      # ("Only releases with status draft may be created on draft app") is
+      # rejected until the app has a live release.
+      - name: Upload bundle to the track
+        if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
+        run: |
+          AAB=$(ls app/build/outputs/bundle/release/*.aab | head -1)
+          MAPPING=app/build/outputs/mapping/release/mapping.txt
+          python scripts/play_publish.py upload --package "$PACKAGE" \
+            --aab "$AAB" \
+            ${MAPPING:+--mapping "$MAPPING"} \
+            --track "${{ inputs.track }}" \
+            --status "${{ inputs.release_status }}" \
+            --release-name "0.1.0" \
+            --retain-existing \
+            --release-notes-file ar=store/listing/ar/whats_new.txt \
+            --release-notes-file fr=store/listing/fr/whats_new.txt \
+            --changes-not-sent-for-review || {
+              echo "::group::commit failed — retrying without changes-not-sent-for-review"
+              python scripts/play_publish.py upload --package "$PACKAGE" \
+                --aab "$AAB" \
+                ${MAPPING:+--mapping "$MAPPING"} \
+                --track "${{ inputs.track }}" \
+                --status "${{ inputs.release_status }}" \
+                --release-name "0.1.0" \
+                --retain-existing \
+                --release-notes-file ar=store/listing/ar/whats_new.txt \
+                --release-notes-file fr=store/listing/fr/whats_new.txt
+            }
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "package: $PACKAGE"
+            echo "track  : ${{ inputs.track }}"
+            echo "status : ${{ inputs.release_status }}"
+            echo "stage  : ${{ inputs.stage }}"
+          } >> "$GITHUB_STEP_SUMMARY"

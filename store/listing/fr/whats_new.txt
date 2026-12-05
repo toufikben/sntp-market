@@ -1,0 +1,1 @@
+Première version : état du marché, vote, horaire, historique, annuaire, mode sombre, notification du matin et alerte de changement.
