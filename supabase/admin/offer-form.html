@@ -40,9 +40,21 @@
     <legend>الاتصال</legend>
     <label>رابط الدالة (Function URL)</label>
     <input id="url" dir="ltr" placeholder="https://xxxx.supabase.co/functions/v1/admin-offer" value="">
-    <label>رمز الإدارة (ADMIN_OFFER_TOKEN)</label>
+    <label>رابط المشروع (Project URL)</label>
+    <input id="proj" dir="ltr" placeholder="https://xxxx.supabase.co" value="">
+    <label>مفتاح anon (عام، موجود في التطبيق)</label>
+    <input id="anon" dir="ltr" type="password" placeholder="eyJhbGciOi...">
+    <hr style="border:0;border-top:1px solid #e0d8c8;margin:14px 0">
+    <label>تسجيل دخول المدير — البريد</label>
+    <input id="email" dir="ltr" type="email" placeholder="you@example.com" autocomplete="username">
+    <label>كلمة المرور</label>
+    <input id="pass" dir="ltr" type="password" autocomplete="current-password">
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="loginBtn" type="button">تسجيل الدخول</button>
+    </div>
+    <label style="margin-top:14px">أو رمز الإدارة (ADMIN_OFFER_TOKEN) — بديل احتياطي</label>
     <input id="tok" dir="ltr" type="password" placeholder="••••" value="">
-    <small>الرابط والرمز لا يُخزَّنان: يبقيا في الذاكرة أثناء هذه الصفحة فقط.</small>
+    <small>تسجيل الدخول أفضل: لا سرّ ثابت، وإبطال الصلاحية يكفي (profiles.role). الجلسة تنتهي وحدها. لا شيء يُخزَّن في المتصفح.</small>
   </fieldset>
 
   <details>
@@ -90,6 +102,8 @@
 <script>
 const $ = (id) => document.getElementById(id);
 
+let jwt = null; // populated by the admin sign-in below, never persisted
+
 function show(data, status) {
   const out = $("out");
   out.classList.remove("ok", "err");
@@ -98,32 +112,67 @@ function show(data, status) {
     out.textContent = (typeof data === "string" ? data : JSON.stringify(data, null, 2));
   } else {
     out.classList.add("err");
-    out.textContent = (data && data.error) || "خطأ " + status;
+    out.textContent = (data && (data.error || data.error_description || data.msg)) || "خطأ " + status;
+  }
+}
+
+/** Whichever credential the operator supplied: a session JWT, or the token. */
+function credential() {
+  if (jwt) return jwt;
+  return $("tok").value.trim();
+}
+
+async function login() {
+  const proj = $("proj").value.trim().replace(/\/$/, "");
+  const anon = $("anon").value.trim();
+  const email = $("email").value.trim();
+  const pass = $("pass").value;
+  if (!proj || !anon) { show({ error: "اكتب رابط المشروع ومفتاح anon أولاً." }, 400); return; }
+  if (!email || !pass) { show({ error: "اكتب بريد المدير وكلمة المرور." }, 400); return; }
+  try {
+    const r = await fetch(proj + "/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: { apikey: anon, "content-type": "application/json" },
+      body: JSON.stringify({ email, password: pass }),
+    });
+    const data = await r.json().catch(() => null);
+    if (!r.ok || !data || !data.access_token) {
+      show({ error: (data && (data.error_description || data.msg)) || "فشل تسجيل الدخول." }, r.status);
+      return;
+    }
+    jwt = data.access_token;
+    $("pass").value = "";
+    show({ ok: true, signed_in: (data.user && data.user.email) || email,
+           note: "تحقّق من أن لهذا الحساب profiles.role = 'admin'." }, 200);
+    loadList();
+  } catch (e) {
+    show({ error: "تعذّر الوصول: " + e.message }, 0);
   }
 }
 
 async function call(payload) {
   const url = $("url").value.trim();
   if (!url) { show({ error: "اكتب رابط الدالة أولاً." }, 400); return null; }
-  if (!$("tok").value.trim()) { show({ error: "اكتب رمز الإدارة أولاً." }, 400); return null; }
+  const cred = credential();
+  if (!cred) { show({ error: "سجّل الدخول كمدير، أو اكتب رمز الإدارة." }, 400); return null; }
   try {
     const r = await fetch(url, {
       method: "POST",
-      headers: {
-        authorization: "Bearer " + $("tok").value.trim(),
-        "content-type": "application/json",
-      },
+      headers: { authorization: "Bearer " + cred, "content-type": "application/json" },
       body: JSON.stringify(payload),
     });
     let data = null;
     try { data = await r.json(); } catch { /* empty body */ }
     show(data, r.status);
+    if (r.status === 401) jwt = null;
     return r.ok ? data : null;
   } catch (e) {
     show({ error: "تعذّر الوصول: " + e.message }, 0);
     return null;
   }
 }
+
+$("loginBtn").addEventListener("click", login);
 
 $("createBtn").addEventListener("click", async () => {
   const payload = { action: "create", market_slug: "sntp-el-hamiz" };

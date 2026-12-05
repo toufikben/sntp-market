@@ -638,3 +638,22 @@
 الزوجين (497,1734)+(583,1791) في (1144, 867291) — كل نقرات المسار السابقة كانت خارج
 الشاشة، ومنح صلاحية الإشعارات مسبقاً كي لا يغطي النظام الحوارَ الشاشة.
 التفاصيل في `plans/store-assets.md`.
+
+## الجولة 24 — صفحة المتجر، internal test، وسؤال «هل النموذج أفضل ما يكون؟» (2026-12-05)
+
+| # | الملاحظة | الخطورة | الحل | الملف |
+|---|---|---:|---|---|
+| 128 | لم يكن هناك أي مسار آلي لرفع AAB إلى Play: التوقيع والبناء فقط. | P1 | `play_publish.py` (whoami/upload/listing/promote/rollout/halt) + `play.yml` (probe/listing/upload/all). Publishing API v3 مباشرة، بلا fastlane ولا Ruby. | scripts/play_publish.py, .github/workflows/play.yml |
+| 129 | `versionCode=3` كان مستهلكاً على مسار internal من محاولة سابقة. Play لا يعيد استعمال رمز نسخة أبداً. | P1 | رُفع إلى 4. | app/build.gradle.kts |
+| 130 | Play يرفض لغة `fr` («The requested language is not currently supported») ويقبل `fr-FR`، ويرفض `ar-SA`. | P2 | `--locale-map ar=ar,fr=fr-FR`، ولغة يرفضها Play تُتخطّى بتحذير بدل إسقاط كل التعديل. | scripts/play_publish.py |
+| 131 | `validate` يرجع 403 «This app does not have a contact email address set» — وهو شرط مسبق للنشر كله، لا تحسين. | P1 | `edits.details.update` ببريد وموقع من متغيّرات المستودع. | play.yml, play_publish.py |
+| 132 | إبقاء `versionCode 3` مع 4 في نفس المسار يرفض التعديل: «cannot be downloaded by any devices as they will all receive APKs with higher version codes». | P2 | الرموز الأدنى من الجديد تُسقَط تلقائياً ويُعاد المحاولة؛ لا يمكن تقديمها أصلاً. | play_publish.py |
+| 133 | `changesNotSentForReview` يرفضه Play في الاتجاهين حسب وجود تعديلات معلّقة في Console. | P2 | محاولة بالعلم ثم بدونه. | play_publish.py |
+| 134 | الرمز الإداري المشترك `ADMIN_OFFER_TOKEN` سرٌّ يجب تدويره ويُحمَل في صفحة ويب. | P2 | `admin-offer` صار يقبل جلسة مدير: يمرّر JWT المتصل إلى `is_admin()` بصلاحيات المتصل نفسه، فالقاعدة تقرر. الرمز بقي احتياطاً للسكربتات. 60 اختباراً أخضر. | supabase/functions/admin-offer/ |
+| 135 | اختبار حملة «10 أيام» كان يتوقّع `...09:00:00Z` بينما المساعد يُخرج `...09:00:00.000Z` — كان سيسقط عند أول تشغيل حقيقي. | P2 | صُحّح التوقّع. | index.test.ts |
+
+**النتيجة المحققة:** النسخة 4 على مسار **internal** بحالة `completed` (تشغيل 47491979112)، مع `mapping.txt` مرفوعاً. الصفحة مُلئت فعلياً بالعربية والفرنسية (fr-FR) مع الأيقونة والصورة المميزة و5 لقطات 1080×1920 لكل لغة (تشغيل 47488778250).
+
+**القاعدة المستخلصة:** بيانات التواصل ليست حاشية في صفحة المتجر — بدونها لا يُقبل أي نشر إطلاقاً، ويظهر ذلك كـ403 مضلّل على `validate` لا على الصفحة.
+
+**المتبقي:** بريد تواصل صالح (المشتق من تاريخ git مرفوض: «Invalid contact email address»)، ثم إكمال `listing`، ثم بيانات المحتوى في Console (Data safety، تصنيف المحتوى، الجمهور المستهدف)، ثم الاختبار المغلق 12×14 يوماً. الطرح إلى production معلّق بقرار المالك.
