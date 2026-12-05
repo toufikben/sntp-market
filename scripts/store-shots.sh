@@ -188,9 +188,10 @@ start_app
 dismiss_onboarding
 
 # Bottom bar: five tabs, found by their accessibility label (text or content-desc).
+# Tap echoes stay in the log: they are the cheapest proof of which tab was
+# pressed and where, and they once would have saved three CI cycles.
 tab() {
-  if tap_text "$1" >/dev/null 2>&1; then return 0; fi
-  tap_text "$2" >/dev/null 2>&1 || true
+  tap_text "$1" || tap_text "$2" || true
 }
 
 tab "اليوم" "Aujourd'hui"
