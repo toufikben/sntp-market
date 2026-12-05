@@ -100,6 +100,11 @@ def read(path: str) -> str:
         return fh.read().strip()
 
 
+def locale_list(arg: str | None) -> List[str]:
+    """`ar=ar,fr=fr-FR` -> ['ar', 'fr-FR']"""
+    return [v for v in locale_map(arg).values()] or list(LOCALES)
+
+
 def locale_map(arg: str | None) -> Dict[str, str]:
     """`ar=ar-DZ,fr=fr` -> {'ar': 'ar-DZ', 'fr': 'fr'}"""
     out: Dict[str, str] = {}
@@ -432,6 +437,43 @@ def cmd_listing(args) -> None:
         raise
 
 
+def cmd_readback(args) -> None:
+    """Read the committed listing back from Play — proof, not a log line."""
+    s = make_session(args.key)
+    edit_id = insert_edit(s, args.package)
+    try:
+        for language in locale_list(args.locale_map):
+            r = s.get(f"{BASE}/{args.package}/edits/{edit_id}/listings/{language}")
+            if r.status_code == 404:
+                log(f"listing {language}: absent")
+                continue
+            data = check(r, f"edits.listings.get ({language})")
+            log(f"listing {language}:")
+            log(f"  title       ({len(data.get('title') or ''):2d}) {data.get('title')!r}")
+            log(f"  short       ({len(data.get('shortDescription') or ''):2d}) {data.get('shortDescription')!r}")
+            log(f"  full        ({len(data.get('fullDescription') or '')} chars)")
+            for image_type in ("icon", "featureGraphic", "phoneScreenshots"):
+                ir = s.get(
+                    f"{BASE}/{args.package}/edits/{edit_id}/listings/{language}/{image_type}"
+                )
+                if ir.ok:
+                    count = len(check(ir, "images.list").get("images", []))
+                else:
+                    count = 0
+                log(f"  {image_type:16s} {count} image(s)")
+        logs = s.get(f"{BASE}/{args.package}/edits/{edit_id}/listings")
+        if logs.ok:
+            langs = [l.get("language") for l in check(logs, "listings.list").get("listings", [])]
+            log(f"languages present: {langs}")
+        details = s.get(f"{BASE}/{args.package}/edits/{edit_id}/details")
+        if details.ok:
+            d = check(details, "details.get")
+            log(f"details: defaultLanguage={d.get('defaultLanguage')} "
+                f"contactEmail={d.get('contactEmail')} contactWebsite={d.get('contactWebsite')}")
+    finally:
+        delete_edit(s, args.package, edit_id)
+
+
 def cmd_promote(args) -> None:
     validate_release_args(args)
     s = make_session(args.key)
@@ -517,6 +559,11 @@ def main() -> None:
     p.add_argument("--contact-email", help="support email Play requires before anything can be published")
     p.add_argument("--contact-website", help="support website")
     p.set_defaults(func=cmd_listing)
+
+    p = sub.add_parser("readback", help="read the committed listing back from Play")
+    add_common(p)
+    p.add_argument("--locale-map", default="ar=ar,fr=fr-FR")
+    p.set_defaults(func=cmd_readback)
 
     p = sub.add_parser("promote", help="move an existing versionCode to a track")
     add_common(p)
