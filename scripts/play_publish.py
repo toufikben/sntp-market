@@ -221,6 +221,30 @@ def update_track(
     log(f"track {track} set to {release['status']}")
 
 
+def read_listing(listing_dir: str) -> Dict[str, str]:
+    """Read one locale, enforcing Play's limits before anything is uploaded.
+
+    Play does not reject a long title or short description at upload time — the
+    PUT succeeds and the failure only surfaces at validate as a 403
+    ("The short description (promotional text) for the app is too long"), after
+    every image has been transferred. Failing here costs nothing.
+    """
+    title = read(os.path.join(listing_dir, "title.txt"))
+    short = read(os.path.join(listing_dir, "short_description.txt"))
+    full = read(os.path.join(listing_dir, "full_description.txt"))
+    for label, value, cap in (
+        ("title", title, 30),
+        ("short description", short, 80),
+        ("full description", full, 4000),
+    ):
+        if len(value) > cap:
+            sys.exit(
+                f"{listing_dir}/{label}: {len(value)} characters, Play allows {cap}.\n"
+                f"  {value!r}"
+            )
+    return {"title": title, "shortDescription": short, "fullDescription": full}
+
+
 def update_listing(
     s: AuthorizedSession, pkg: str, edit_id: str, language: str, listing: Dict[str, str]
 ) -> bool:
@@ -383,11 +407,7 @@ def cmd_listing(args) -> None:
                 args.package,
                 edit_id,
                 language,
-                {
-                    "title": read(os.path.join(listing_dir, "title.txt")),
-                    "shortDescription": read(os.path.join(listing_dir, "short_description.txt")),
-                    "fullDescription": read(os.path.join(listing_dir, "full_description.txt")),
-                },
+                read_listing(listing_dir),
             )
             if not ok:
                 continue
