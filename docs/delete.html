@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حذف البيانات — SNTP سوق سانتيبي</title>
+<style>
+  :root { --bg:#f6f1e7; --ink:#1a1a1a; --muted:#5a5a5a; --green:#0f3d3e; --line:#dcd3c4; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.7 system-ui, "Segoe UI", Tahoma, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { color: var(--green); font-size: 30px; margin: 0 0 6px; }
+  h2 { color: var(--green); font-size: 21px; margin: 28px 0 8px; }
+  p, li { color: var(--ink); }
+  .muted { color: var(--muted); font-size: 14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:16px 0; }
+  a { color: #0b5f61; }
+  hr { border:0; border-top:1px solid var(--line); margin:36px 0; }
+  ol, ul { padding-inline-start: 22px; }
+  code { background:#efe9dd; border-radius:6px; padding:1px 6px; font-size:15px; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; background:#fff; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:start; font-size:15px; }
+  th { background:#f1ebdf; }
+  [dir="ltr"] { text-align:left; }
+</style>
+</head>
+<body>
+<main>
+  <h1>حذف البيانات</h1>
+  <p class="muted">تطبيق SNTP · سوق سانتيبي (<strong>dz.sntp.market</strong>) — آخر تحديث: 5 ديسمبر 2026</p>
+
+  <div class="card">
+    <strong>الأسرع:</strong> من داخل التطبيق مباشرة — الإعدادات ← «حذف حسابي وبياناتي».
+    يتم الحذف فوراً ولا يمكن التراجع.
+  </div>
+
+  <h2>1. ما يُحذف ومتى</h2>
+  <p>التطبيق يستخدم هوية مجهولة (Anonymous Auth): لا اسم، لا بريد، لا رقم هاتف.
+     البيانات المرتبطة بك هي معرّف مجهول مربوط بمعرّف الجهاز. عند طلب الحذف:</p>
+  <table>
+    <tr><th>البيانات</th><th>الإجراء</th><th>المدة</th></tr>
+    <tr><td>الملف الشخصي (سمعة، نقاط، مستوى)</td><td>حذف نهائي</td><td>فوراً</td></tr>
+    <tr><td>التصويتات والتوقعات والمنح</td><td>حذف نهائي</td><td>فوراً</td></tr>
+    <tr><td>الإشعارات وسجلّها</td><td>حذف نهائي</td><td>فوراً</td></tr>
+    <tr><td>سجلّ الشراء ورمز الاشتراك</td><td>حذف نهائي</td><td>فوراً</td></tr>
+    <tr><td>الهوية المجهولة على الخادم</td><td>إلغاء نهائي</td><td>فوراً</td></tr>
+    <tr><td>الرمز المحلي على الجهاز</td><td>حذف نهائي</td><td>فوراً</td></tr>
+    <tr><td>صور المحلات والبلاغات التي أرسلتها</td><td>حذف نهائي</td><td>فوراً</td></tr>
+    <tr><td>التصويتات الخام المجهولة (بلا هوية)</td><td>حذف تلقائي</td><td>خلال 30 يوماً</td></tr>
+  </table>
+  <p>سجلّات مجمّعة لا تُنسب إلى شخص (مثل «السوق مفتوح الآن») تبقى لأنها لا تحتوي
+     أي بيانات شخصية.</p>
+
+  <h2>2. طريقة الحذف داخل التطبيق</h2>
+  <ol>
+    <li>افتح تطبيق <strong>SNTP سوق سانتيبي</strong>.</li>
+    <li>اذهب إلى <strong>الإعدادات</strong>.</li>
+    <li>اختر <strong>«حذف حسابي وبياناتي»</strong>.</li>
+    <li>أكّد. يحذف الخادم كل ما في الجدول أعلاه ويُلغي الهوية فوراً.</li>
+  </ol>
+
+  <h2>3. إن لم يعد التطبيق مثبّتاً عندك</h2>
+  <p>راسلنا من <a href="https://github.com/toufikben/sntp-market/issues">صفحة الدعم</a>
+     واذكر معرّف الجهاز إن كان متاحاً (يظهر في الإعدادات ← «حول») أو تاريخ آخر استخدام
+     تقريبي. سنحذف الصفوف المرتبطة خلال <strong>30 يوماً</strong> كحد أقصى، ونؤكّد لك
+     بالرد. لا نطلب أي وثيقة هوية لأننا لا نحتفظ باسم أو بريد.</p>
+
+  <h2>4. بيانات الدفع</h2>
+  <p>المشتريات تمرّ عبر Google Play. حذف الحساب يحذف سجلّ الشراء من خادمنا، لكن
+     <strong>Google Play يحتفظ بسجلّ الفواتير</strong> لدى Google بحسب سياساتها.
+     لإدارة ذلك: <a href="https://play.google.com/store/account">حساب Google Play</a>.
+     إلغاء الاشتراك يتم من متجر Play، لا من التطبيق.</p>
+
+  <h2>5. ملاحظة</h2>
+  <p>الحذف نهائي. لا يمكن استرجاع السمعة أو التوقعات بعد التأكيد. إن أردت الاحتفاظ
+     بسمعتك، لا تحذف الحساب — يكفي ألّا تصوّت.</p>
+
+  <p class="muted"><a href="./privacy.html">سياسة الخصوصية</a></p>
+
+  <hr>
+
+  <div dir="ltr" lang="fr">
+    <h1>Suppression des données</h1>
+    <p class="muted">Application SNTP · Marché Santébi (<strong>dz.sntp.market</strong>) — dernière mise à jour : 5 décembre 2026</p>
+
+    <div class="card">
+      <strong>Le plus simple :</strong> depuis l'application — Réglages →
+      « Supprimer mon compte et mes données ». Suppression immédiate et définitive.
+    </div>
+
+    <h2>1. Ce qui est supprimé</h2>
+    <p>L'application utilise une identité anonyme : aucun nom, aucun e-mail, aucun téléphone.
+      La suppression retire immédiatement le profil (réputation, points, niveau), les votes,
+      les prévisions, les récompenses, les notifications, l'historique d'achat et le jeton
+      d'achat, les photos de magasins et les signalements envoyés, puis révoque l'identité
+      anonyme côté serveur et efface le jeton local. Les votes bruts non rattachés à une
+      identité sont effacés automatiquement sous <strong>30 jours</strong>.</p>
+
+    <h2>2. Si l'application n'est plus installée</h2>
+    <p>Écrivez-nous via la <a href="https://github.com/toufikben/sntp-market/issues">page de support</a>
+      en indiquant l'identifiant d'appareil s'il est disponible (Réglages → « À propos »)
+      ou une date approximative de dernière utilisation. Nous supprimons les lignes
+      concernées sous <strong>30 jours</strong> au maximum et confirmons par réponse.
+      Aucun justificatif d'identité n'est demandé, car nous ne conservons ni nom ni e-mail.</p>
+
+    <h2>3. Paiements</h2>
+    <p>Les achats passent par Google Play. La suppression retire l'historique d'achat de
+      notre serveur, mais <strong>Google conserve les factures</strong> selon ses propres
+      politiques. Pour les gérer : <a href="https://play.google.com/store/account">compte Google Play</a>.
+      L'annulation d'un abonnement se fait depuis le Play Store, pas dans l'application.</p>
+
+    <h2>4. Remarque</h2>
+    <p>La suppression est définitive : la réputation et les prévisions ne peuvent pas être
+      restaurées. Pour conserver sa réputation, il suffit de ne plus voter.</p>
+
+    <p class="muted"><a href="./privacy.html">Politique de confidentialité</a></p>
+  </div>
+</main>
+</body>
+</html>
