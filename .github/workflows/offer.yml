@@ -15,7 +15,10 @@ on:
         description: 'وصف قصير'
         required: false
       image_path:
-        description: 'مسار صورة داخل المستودع، مثال qa/fixtures/offer-demo.png'
+        description: 'مسار صورة داخل المستودع، مثال qa/fixtures/offer-demo.png (اتركه فارغاً واستعمل image_url بدلاً منه)'
+        required: false
+      image_url:
+        description: 'رابط صورة مباشر (https). يُنزَّل ويُرفع تلقائياً — الأسهل من الهاتف'
         required: false
       phone:
         description: 'هاتف محلي'
@@ -70,6 +73,8 @@ jobs:
           DAYS: ${{ inputs.days }}
           WA: ${{ inputs.whatsapp }}
           URL: ${{ inputs.url }}
+          IMAGE_URL: ${{ inputs.image_url }}
+          IPATH: ${{ inputs.image_path }}
           LAT: ${{ inputs.lat }}
           LNG: ${{ inputs.lng }}
           ACTIVATE_ONLY: ${{ inputs.activate_only }}
@@ -113,28 +118,54 @@ jobs:
           if { [ -n "$LAT" ] && [ -z "$LNG" ]; } || { [ -z "$LAT" ] && [ -n "$LNG" ]; }; then
             echo "::error::مرّر الإحداثيين معاً"; exit 1
           fi
+          if [ -n "$IMAGE_URL" ] && ! printf '%s' "$IMAGE_URL" | grep -Eq '^https://'; then
+            echo "::error::image_url يجب أن يبدأ بـ https://"; exit 1
+          fi
+          if [ -n "$IMAGE_URL" ] && [ -n "$IPATH" ]; then
+            echo "::error::اختر صورة واحدة: image_path أو image_url، لا الاثنين"; exit 1
+          fi
 
       - name: Upload photo
         id: photo
         if: ${{ inputs.activate_only != 'true' && inputs.deactivate_only != 'true' }}
         env:
           IMAGE: ${{ inputs.image_path }}
+          IMAGE_URL: ${{ inputs.image_url }}
         run: |
           set -euo pipefail
-          if [ -z "$IMAGE" ]; then
+          if [ -z "$IMAGE" ] && [ -z "$IMAGE_URL" ]; then
             echo "path=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ ! -f "$IMAGE" ]; then
-            echo "::error::الصورة غير موجودة في المستودع: $IMAGE"; exit 1
+          if [ -n "$IMAGE_URL" ]; then
+            # The owner publishes from a phone, where there is no repo checkout
+            # and no local file to point at. Download the picture instead.
+            IMAGE="/tmp/offer-image"
+            curl -sSL --fail --max-time 120 -o "$IMAGE" "$IMAGE_URL" \
+              || { echo "::error::تعذّر تنزيل الصورة من image_url"; exit 1; }
+            if [ ! -s "$IMAGE" ]; then
+              echo "::error::الصورة المنزّلة فارغة"; exit 1
+            fi
+            # The extension decides the Content-Type; a link with no .jpg suffix
+            # (typical of share links) is sniffed from the bytes.
+            case "$(file -b --mime-type "$IMAGE")" in
+              image/jpeg) ext=jpg; ct=image/jpeg ;;
+              image/png) ext=png; ct=image/png ;;
+              image/webp) ext=webp; ct=image/webp ;;
+              *) echo "::error::صيغة الصورة غير مدعومة (jpg/png/webp فقط): $(file -b --mime-type "$IMAGE")"; exit 1 ;;
+            esac
+          else
+            if [ ! -f "$IMAGE" ]; then
+              echo "::error::الصورة غير موجودة في المستودع: $IMAGE"; exit 1
+            fi
+            ext="${IMAGE##*.}"
+            case "$ext" in
+              jpg|jpeg) ct=image/jpeg ;;
+              png) ct=image/png ;;
+              webp) ct=image/webp ;;
+              *) echo "::error::صيغة غير مدعومة: $ext"; exit 1 ;;
+            esac
           fi
-          ext="${IMAGE##*.}"
-          case "$ext" in
-            jpg|jpeg) ct=image/jpeg ;;
-            png) ct=image/png ;;
-            webp) ct=image/webp ;;
-            *) echo "::error::صيغة غير مدعومة: $ext"; exit 1 ;;
-          esac
           key="offers/$(date -u +%Y%m%d-%H%M%S)-${RANDOM}.${ext}"
           code=$(curl -sS -o /tmp/up.txt -w '%{http_code}' -X POST \
             -H "Authorization: Bearer ${KEY}" -H "apikey: ${KEY}" \
