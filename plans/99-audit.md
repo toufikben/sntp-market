@@ -657,3 +657,19 @@
 **القاعدة المستخلصة:** بيانات التواصل ليست حاشية في صفحة المتجر — بدونها لا يُقبل أي نشر إطلاقاً، ويظهر ذلك كـ403 مضلّل على `validate` لا على الصفحة.
 
 **المتبقي:** بريد تواصل صالح (المشتق من تاريخ git مرفوض: «Invalid contact email address»)، ثم إكمال `listing`، ثم بيانات المحتوى في Console (Data safety، تصنيف المحتوى، الجمهور المستهدف)، ثم الاختبار المغلق 12×14 يوماً. الطرح إلى production معلّق بقرار المالك.
+
+## Session 25 — all Play app-content declarations complete (2026-12-07)
+
+| # | Item | Sev | Fix | Files |
+|---|---|---:|---|---|
+| 136 | Dashboard showed 10 of 12 setup tasks complete: app category unselected and store listing not counted. | P1 | Set App category = **Shopping** (label click, not inner input) and saved. | Console |
+| 137 | en-US store listing had empty short + full description (0/80, 0/4000) and blocked the listing task with "Some languages have errors". | P1 | Wrote EN copy from the FR text: short 75/80, full 1748/4000. Listing reported "Ready to send for review". | store/listing/en/*.txt |
+| 138 | Store listing Review step required an AI asset declaration before Save. | P2 | Selected "Don't label assets" (all screenshots are real captures, no AI), then Save. | Console |
+| 139 | After the listing fix the setup section disappeared entirely: **12 of 12 complete**, app now a Draft app awaiting a release. | INFO | No action. | — |
+| 140 | Promo code creation for reviewer PRO access fails: the subscription product picker renders an **empty Base Plan column** for all three products (boutique_monthly, pro_monthly, pro_yearly), so no selectable row exists and Save stays disabled with "Your changes couldn't be saved". | P1 | Google-side console defect. Subscription detail pages also render blank (155 chars, previously error 55089D52). Blocked; retry later or request the promo code via Play Console support. | — |
+
+**App content:** 12 actioned declarations (Data safety, Target audience and content, Sign in details, Location permissions, App-level trader status, Government apps, Health apps, Financial features, Advertising ID, Content ratings, Ads, Privacy policy). Overview reads "You're all caught up."
+
+**Releases:** only Internal testing, versionCode 4, 0.1.0, full rollout, available to internal testers. Production / beta / alpha still have zero releases.
+
+**Remaining before production:** closed testing requires 12 testers for 14 continuous days; production rollout is owner's decision. Us+Today 12–14 days.
