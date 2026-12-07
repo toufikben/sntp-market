@@ -90,6 +90,10 @@
       <div><label>المدة بالأيام (1–10)</label><input id="days" type="number" value="10" min="1" max="10"></div>
       <div><label>حملة قائمة (اختياري)</label><input id="cid" dir="ltr" type="number" placeholder="اتركه لإنشاء حملة جديدة"></div>
     </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px">
+      <input id="nationwide" type="checkbox" style="width:auto">
+      <span>باقة VIP وطنية — يظهر العرض في تبويب «العروض» لكل مستخدمي التطبيق</span>
+    </label>
     <div class="bar" style="margin-top:12px">
       <button class="primary" id="createBtn" type="button">إنشاء العرض (غير مفعّل)</button>
     </div>
@@ -191,6 +195,7 @@ $("createBtn").addEventListener("click", async () => {
   if (!Number.isNaN(days)) payload.days = days;
   const cid = $("cid").value.trim();
   if (cid) payload.campaign_id = parseInt(cid, 10);
+  if ($("nationwide").checked) payload.nationwide = true;
   const data = await call(payload);
   if (data && data.campaign_id) { $("cid").value = data.campaign_id; loadList(); }
 });

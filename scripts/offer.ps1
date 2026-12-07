@@ -42,6 +42,10 @@
 .PARAMETER Days
     مدة الباقة. الافتراضي 10، وهو سقف باقة ten_shops_10d.
 
+.PARAMETER Nationwide
+    باقة VIP وطنية: يظهر العرض في تبويب «العروض» لكل مستخدمي التطبيق، لا في سوق
+    واحد فقط. يتطلب تشغيل supabase/admin/add-nationwide-ads.sql مرة واحدة.
+
 .PARAMETER Activate
     فعّل الحملة فوراً. لا تستعمله قبل تأكيد الدفع.
 
@@ -78,6 +82,7 @@ param(
     [long]$CampaignId = 0,
     [int]$Days = 10,
     [string]$MarketSlug = 'sntp-el-hamiz',
+    [switch]$Nationwide,
     [switch]$Activate,
     [switch]$ActivateOnly,
     [switch]$DeactivateOnly
@@ -198,6 +203,7 @@ if ($targetCampaign -eq 0) {
         starts_at       = $now.ToString('yyyy-MM-ddTHH:mm:ssZ')
         ends_at         = $now.AddDays($Days).ToString('yyyy-MM-ddTHH:mm:ssZ')
         active          = $false
+        nationwide      = [bool]$Nationwide
     } -Extra @{ Prefer = 'return=representation' }
     $targetCampaign = [long]($campaign | Select-Object -First 1).id
     Write-Host "الحملة: $targetCampaign (غير مفعّلة)" -ForegroundColor DarkGray

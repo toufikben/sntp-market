@@ -673,3 +673,16 @@
 **Releases:** only Internal testing, versionCode 4, 0.1.0, full rollout, available to internal testers. Production / beta / alpha still have zero releases.
 
 **Remaining before production:** closed testing requires 12 testers for 14 continuous days; production rollout is owner's decision. Us+Today 12–14 days.
+
+## Session 26 — onboarding reached 5 pages + nationwide VIP (2026-12-07)
+
+| # | Item | Sev | Fix | Files |
+|---|---|---:|---|---|
+| 141 | First-launch onboarding stopped at 3 pages and never explained the paid offer, so a boutique owner could not learn from the app itself that a campaign can run nationally. | P1 | Added pages 4 (national VIP offer, labeled paid, honest 10 shops / 10 days) and 5 (no account, no tracking, location read only at vote, raw votes deleted after 30 days). Arabic default + French. | ui/Onboarding.kt, res/values*/strings.xml |
+| 142 | An ad campaign was pinned to the market it was created under, so a boutique paying for VIP stayed invisible to anyone browsing another market. | P1 | `ad_campaigns.nationwide` + client-side scope filter in `filterLiveAds`; the REST query no longer pins `campaigns.market_slug`. Owner runs `supabase/admin/add-nationwide-ads.sql` once. | data/model/AdItem.kt, data/repo/MarketRepository.kt, schema.sql, admin/add-nationwide-ads.sql |
+| 143 | Every publish path needed the new flag: CLI, GitHub workflow, self-service form, Edge Function. | P2 | `-Nationwide` switch, `nationwide` workflow input (jq `--argjson`), form checkbox, insert `nationwide: body.nationwide === true` so a string "true" can never widen reach. | scripts/offer.ps1, .github/workflows/offer.yml, supabase/admin/offer-form.html, functions/admin-offer/index.ts |
+| 144 | `versionCode 4` is already live on Internal testing, so a new bundle could not be uploaded over it. | P2 | Bumped to 5. | app/build.gradle.kts |
+
+**Tests added:** nationwide campaign visible in every market while a local one stays home (AdRepoTest); `nationwide` defaults false, `true` is stored, and a non-boolean `"true"` is rejected (admin-offer/index.test.ts).
+
+**Verification:** pushed; Android CI and Edge CI are the only gate (no local builds).

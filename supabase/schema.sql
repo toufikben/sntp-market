@@ -263,6 +263,8 @@ create table if not exists public.ad_campaigns (
     starts_at timestamptz not null,
     ends_at timestamptz not null,
     active boolean not null default false,
+    -- VIP national reach: shown in every market, not only market_slug.
+    nationwide boolean not null default false,
     payment_ref text,
     created_at timestamptz not null default now(),
     check (ends_at > starts_at)

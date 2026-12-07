@@ -289,6 +289,10 @@
     <string name="onboard_body_2">ثلاثة تجار مختلفون على الأقل، و60٪ موافقة، مع تحقق من الموقع. التقدير يُوسم دائماً «غير مؤكد» حتى يصدر الإجماع.</string>
     <string name="onboard_title_3">أسواق أكثر في التطبيق</string>
     <string name="onboard_body_3">تصفّح سوق باب الزوار للأحذية بالجملة، وأضف محلك أو ادّعِ ملكيته؛ كل إضافة تُراجع قبل النشر.</string>
+    <string name="onboard_title_4">محلّك يراه كل الجزائر</string>
+    <string name="onboard_body_4">باقة VIP تعرض محلك في تبويب «العروض» لكل من يفتح التطبيق، لا داخل سوق واحد فقط: حتى 10 محلات لمدة 10 أيام، بصورة ورقم هاتف وواتساب وزر اتجاهات. كل عرض موسوم «إعلان مدفوع» ويُراجع قبل النشر.</string>
+    <string name="onboard_title_5">بلا حساب، وبلا تتبّع</string>
+    <string name="onboard_body_5">لا تسجيل ولا رقم هاتف ولا بريد: معرّف عشوائي على جهازك فقط. الموقع يُقرأ لحظة التصويت وحده، والتصويتات الخام تُحذف بعد 30 يوماً. لا شبكة إعلانات ولا تتبّع.</string>
     <string name="onboard_next">التالي</string>
     <string name="onboard_start">ابدأ</string>
     <string name="onboard_skip">تخطي</string>

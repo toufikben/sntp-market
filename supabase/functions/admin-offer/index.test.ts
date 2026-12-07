@@ -140,6 +140,24 @@ Deno.test("creates an inactive campaign and an item, never activating", async ()
   assertEquals(item["lng"], 3.06);
 });
 
+Deno.test("nationwide is off unless explicitly requested, and stored when it is", async () => {
+  const plain = db();
+  await handler(req({ ...base, days: 10 }),
+    { db: plain as never, token: "admintok", now: () => FIXED });
+  assertEquals(plain.calls.inserts[0]!["nationwide"], false);
+
+  const vip = db();
+  await handler(req({ ...base, days: 10, nationwide: true }),
+    { db: vip as never, token: "admintok", now: () => FIXED });
+  assertEquals(vip.calls.inserts[0]!["nationwide"], true);
+
+  // Anything other than a real boolean must never widen a campaign's reach.
+  const sneaky = db();
+  await handler(req({ ...base, days: 10, nationwide: "true" }),
+    { db: sneaky as never, token: "admintok", now: () => FIXED });
+  assertEquals(sneaky.calls.inserts[0]!["nationwide"], false);
+});
+
 Deno.test("adds to an existing campaign without touching its window or active flag", async () => {
   const d = db();
   const res = await handler(req({ ...base, campaign_id: 3, days: 5 }),

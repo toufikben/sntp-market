@@ -91,7 +91,7 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
 
   if (action === "list") {
     const { data: campaigns, error } = await deps.db.from("ad_campaigns")
-      .select("id, advertiser_name, active, starts_at, ends_at, package")
+      .select("id, advertiser_name, active, starts_at, ends_at, package, nationwide")
       .eq("market_slug", market)
       .order("id", { ascending: false })
       .limit(10);
@@ -159,7 +159,8 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     }
     const { data: created, error } = await deps.db.from("ad_campaigns")
       .insert({ market_slug: market, advertiser_name: advertiser, package: "ten_shops_10d",
-                starts_at: startsAt, ends_at: endsAt, active: false })
+                starts_at: startsAt, ends_at: endsAt, active: false,
+                nationwide: body.nationwide === true })
       .select("id").single();
     if (error || !created) {
       return json(400, { error: error?.message ?? "فشل إنشاء الحملة." });

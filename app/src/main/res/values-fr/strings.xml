@@ -255,6 +255,10 @@
     <string name="onboard_body_2">Au moins trois commerçants distincts et 60 % d\'accord, avec vérification de position. L\'estimation reste « non confirmée » jusqu\'au consensus.</string>
     <string name="onboard_title_3">Plus de marchés dans l\'application</string>
     <string name="onboard_body_3">Parcourez le marché de chaussures en gros de Bab Ezzouar, ajoutez votre boutique ou revendiquez-la ; chaque demande est modérée avant publication.</string>
+    <string name="onboard_title_4">Votre boutique vue par toute l\'Algérie</string>
+    <string name="onboard_body_4">L\'offre VIP affiche votre boutique dans l\'onglet « Offres » pour tous ceux qui ouvrent l\'application, et pas seulement dans un marché : jusqu\'à 10 boutiques pendant 10 jours, avec photo, téléphone, WhatsApp et bouton d\'itinéraire. Chaque offre porte la mention « annonce payante » et est modérée avant publication.</string>
+    <string name="onboard_title_5">Sans compte, sans pistage</string>
+    <string name="onboard_body_5">Pas d\'inscription, ni téléphone, ni e-mail : juste un identifiant aléatoire sur votre appareil. La position n\'est lue qu\'au moment du vote, et les votes bruts sont supprimés après 30 jours. Aucun réseau publicitaire, aucun pistage.</string>
     <string name="onboard_next">Suivant</string>
     <string name="onboard_start">Commencer</string>
     <string name="onboard_skip">Passer</string>

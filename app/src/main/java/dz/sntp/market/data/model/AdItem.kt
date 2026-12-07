@@ -9,6 +9,14 @@ data class AdCampaignRef(
     @SerialName("active") val active: Boolean = false,
     @SerialName("starts_at") val startsAt: String = "",
     @SerialName("ends_at") val endsAt: String = "",
+    /** Which market the campaign was published under. */
+    @SerialName("market_slug") val marketSlug: String? = null,
+    /**
+     * VIP campaigns paid for national reach: shown in every market, not only
+     * the one they were created under. Defaults to false so an older server
+     * that has no such column keeps working unchanged.
+     */
+    @SerialName("nationwide") val nationwide: Boolean = false,
 )
 
 @Serializable
@@ -37,12 +45,19 @@ data class AdItem(
  * campaign that had already ended could still compare as live, and one starting
  * in a later second could compare as already started.
  */
-fun filterLiveAds(items: List<AdItem>, nowUtc: String): List<AdItem> {
+fun filterLiveAds(
+    items: List<AdItem>,
+    nowUtc: String,
+    marketSlug: String? = null,
+): List<AdItem> {
     val now = IsoTime.toEpochMs(nowUtc)
     if (now <= 0L) return emptyList()
     return items.filter { item ->
         val c = item.campaign ?: return@filter false
         if (!c.active) return@filter false
+        // A national campaign belongs to no single market; every screen shows it.
+        val inScope = marketSlug == null || c.nationwide || c.marketSlug == marketSlug
+        if (!inScope) return@filter false
         val from = IsoTime.toEpochMs(c.startsAt)
         val to = IsoTime.toEpochMs(c.endsAt)
         from > 0L && to > 0L && from <= now && to > now

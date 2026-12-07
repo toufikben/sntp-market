@@ -53,13 +53,15 @@ private val PAGES = listOf(
     Page(R.string.onboard_title_1, R.string.onboard_body_1),
     Page(R.string.onboard_title_2, R.string.onboard_body_2),
     Page(R.string.onboard_title_3, R.string.onboard_body_3),
+    Page(R.string.onboard_title_4, R.string.onboard_body_4),
+    Page(R.string.onboard_title_5, R.string.onboard_body_5),
 )
 
 /**
- * Three short screens shown only on first launch. Kept dependency-free (no
+ * Five short screens shown only on first launch. Kept dependency-free (no
  * pager library) and readable at large text sizes: the page is a plain column,
- * the step label states where you are in words, and the three dots are
- * decoration rather than the only indicator.
+ * the step label states where you are in words, and the dots are decoration
+ * rather than the only indicator.
  */
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {

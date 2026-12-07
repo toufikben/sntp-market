@@ -48,15 +48,48 @@ class AdRepoTest {
         assertEquals(emptyList<Long>(), filterLiveAds(items, now).map { it.id })
     }
 
+    /**
+     * VIP: a campaign paid for national reach must appear on every market's Ads
+     * tab, while an ordinary campaign stays inside the market it was sold for.
+     */
+    @Test
+    fun `nationwide campaign is shown in every market, local one only at home`() {
+        val now = "2026-11-29T10:00:00Z"
+        val items = listOf(
+            ad(1, "national", true, "2026-11-29T00:00:00Z", "2026-11-30T00:00:00Z",
+                market = "sntp-el-hamiz", nationwide = true),
+            ad(2, "local-sntp", true, "2026-11-29T00:00:00Z", "2026-11-30T00:00:00Z",
+                market = "sntp-el-hamiz"),
+            ad(3, "local-bab", true, "2026-11-29T00:00:00Z", "2026-11-30T00:00:00Z",
+                market = "bab-ezzouar-chinese-shoes"),
+        )
+        assertEquals(
+            listOf(1L, 2L),
+            filterLiveAds(items, now, "sntp-el-hamiz").map { it.id },
+        )
+        assertEquals(
+            listOf(1L, 3L),
+            filterLiveAds(items, now, "bab-ezzouar-chinese-shoes").map { it.id },
+        )
+    }
+
     private fun ad(
         id: Long,
         title: String,
         active: Boolean,
         starts: String,
         ends: String,
+        market: String? = null,
+        nationwide: Boolean = false,
     ) = AdItem(
         id = id,
         title = title,
-        campaign = AdCampaignRef(active = active, startsAt = starts, endsAt = ends),
+        campaign = AdCampaignRef(
+            active = active,
+            startsAt = starts,
+            endsAt = ends,
+            marketSlug = market,
+            nationwide = nationwide,
+        ),
     )
 }

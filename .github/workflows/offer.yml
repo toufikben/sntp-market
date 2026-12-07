@@ -43,6 +43,10 @@ on:
       campaign_id:
         description: 'معرّف حملة قائمة: يُضاف العنصر إليها بدل إنشاء حملة'
         required: false
+      nationwide:
+        description: 'باقة VIP وطنية: يظهر العرض في كل الأسواق (true/false)'
+        required: false
+        default: 'false'
       activate_only:
         description: 'تفعيل حملة قائمة فقط (يحتاج campaign_id، ويتجاهل العنوان والصورة)'
         required: false
@@ -158,6 +162,7 @@ jobs:
           DAYS: ${{ inputs.days }}
           ACTIVATE: ${{ inputs.activate }}
           CAMPAIGN: ${{ inputs.campaign_id }}
+          NATIONWIDE: ${{ inputs.nationwide }}
           IMAGE_KEY: ${{ steps.photo.outputs.path }}
         run: |
           set -euo pipefail
@@ -169,8 +174,9 @@ jobs:
             start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
             end=$(date -u -d "+${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
             payload=$(jq -n --arg a "$ADVERTISER" --arg s "$start" --arg e "$end" \
+              --argjson n "${NATIONWIDE:-false}" \
               '{market_slug:"sntp-el-hamiz", advertiser_name:$a, package:"ten_shops_10d",
-                starts_at:$s, ends_at:$e, active:false}')
+                starts_at:$s, ends_at:$e, active:false, nationwide:$n}')
             resp=$(api -X POST -H 'Prefer: return=representation' \
               --data "$payload" "${BASE%/}/rest/v1/ad_campaigns")
             cid=$(printf '%s' "$resp" | jq -r '.[0].id // .id // empty')

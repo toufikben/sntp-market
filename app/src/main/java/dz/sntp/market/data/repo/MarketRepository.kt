@@ -456,8 +456,8 @@ class MarketRepository(
             // matched no relationship and the request came back 400; the null was
             // swallowed by getOrNull() and the Ads tab was silently always empty.
             // The alias keeps the JSON key the DTO expects (`campaigns`).
-            "ad_items?select=*,campaigns:ad_campaigns!inner(market_slug,starts_at,ends_at,active)" +
-            "&campaigns.market_slug=eq.$slug&campaigns.active=eq.true" +
+            "ad_items?select=*,campaigns:ad_campaigns!inner(market_slug,nationwide,starts_at,ends_at,active)" +
+            "&campaigns.active=eq.true" +
             "&order=sort_order.asc,id.asc",
             // The `ad_items` and `ad_campaigns` policies are granted to
             // `authenticated` only, and auth is Anonymous Auth: every read must
@@ -473,7 +473,7 @@ class MarketRepository(
         val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
             .onFailure { android.util.Log.w("SNTP", "loadAdItems decode: ${it.message}") }
             .getOrDefault(emptyList())
-        val live = filterLiveAds(all, java.time.Instant.now().toString())
+        val live = filterLiveAds(all, java.time.Instant.now().toString(), slug)
         android.util.Log.i("SNTP", "loadAdItems rows=${all.size} live=${live.size}")
         AdFeed(live, unreachable = false)
     }
