@@ -24,7 +24,7 @@ Examples:
     ./play_publish.py whoami --package dz.sntp.market
 
     # fill the listing only (idempotent: images are deleted then re-uploaded)
-    ./play_publish.py listing --package dz.sntp.market --locale-map ar=ar-SA,fr=fr
+    ./play_publish.py listing --package dz.sntp.market --locale-map ar=ar-SA,fr=fr,en=en-US
 
     # build the AAB in CI, then upload it as a draft release on internal testing
     ./play_publish.py upload --package dz.sntp.market \
@@ -57,7 +57,7 @@ UPLOAD = f"{HOST}/upload/androidpublisher/v3/applications"
 
 PACKAGE = "dz.sntp.market"
 VALID_STATUSES = ("draft", "inProgress", "halted", "completed")
-LOCALES = ("ar", "fr")
+LOCALES = ("ar", "fr", "en")
 IMAGE_CAP = 15 * 1024 * 1024  # edits.images.upload maxSize, verified
 
 
@@ -575,8 +575,8 @@ def main() -> None:
     add_common(p)
     p.add_argument("--root", default="store/listing")
     p.add_argument("--screens", default="store/listing/screens")
-    p.add_argument("--locale-map", default="ar=ar,fr=fr",
-                   help="dir=language, e.g. ar=ar,fr=fr")
+    p.add_argument("--locale-map", default="ar=ar,fr=fr,en=en-US",
+                   help="dir=language, e.g. ar=ar,fr=fr,en=en-US")
     p.add_argument("--default-language", default="ar")
     p.add_argument("--contact-email", help="support email Play requires before anything can be published")
     p.add_argument("--contact-website", help="support website")
@@ -584,7 +584,7 @@ def main() -> None:
 
     p = sub.add_parser("readback", help="read the committed listing back from Play")
     add_common(p)
-    p.add_argument("--locale-map", default="ar=ar,fr=fr-FR")
+    p.add_argument("--locale-map", default="ar=ar,fr=fr-FR,en=en-US")
     p.add_argument("--raw", action="store_true", help="print the raw API response")
     p.set_defaults(func=cmd_readback)
 

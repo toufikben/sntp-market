@@ -27,9 +27,9 @@ on:
         type: choice
         options: [draft, completed]
       locale_map:
-        description: "dir=language، مثال ar=ar,fr=fr-FR"
+        description: "dir=language، مثال ar=ar,fr=fr-FR,en=en-US"
         required: false
-        default: ar=ar,fr=fr-FR
+        default: ar=ar,fr=fr-FR,en=en-US
 
 jobs:
   publish:
@@ -137,6 +137,7 @@ jobs:
             --retain-existing \
             --release-notes-file ar=store/listing/ar/whats_new.txt \
             --release-notes-file fr-FR=store/listing/fr/whats_new.txt \
+            --release-notes-file en-US=store/listing/en/whats_new.txt \
             --changes-not-sent-for-review
 
       - name: Summary
