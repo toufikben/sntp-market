@@ -290,6 +290,7 @@ jobs:
           TITLE: ${{ inputs.title }}
           ACTIVATE: ${{ inputs.activate }}
           ACTIVATE_ONLY: ${{ inputs.activate_only }}
+          CID: ${{ steps.create.outputs.campaign || inputs.campaign_id }}
         run: |
           set -euo pipefail
           if [ -z "${ANON:-}" ]; then
@@ -307,10 +308,11 @@ jobs:
             -H "apikey: ${ANON}" -H "Authorization: Bearer ${token}" \
             "${BASE%/}/rest/v1/ad_items?select=*,campaigns:ad_campaigns!inner(market_slug,starts_at,ends_at,active)&campaigns.market_slug=eq.sntp-el-hamiz&campaigns.active=eq.true&order=sort_order.asc,id.asc")
           count=$(printf '%s' "$body" | jq 'if type=="array" then length else -1 end')
-          # Did *this* campaign's item reach the app? The tab may already hold
-          # other people's offers, so a non-zero total proves nothing about ours.
-          mine=$(printf '%s' "$body" | jq --arg t "$TITLE" \
-            'if type=="array" then ([.[] | select(.title == $t)] | length) else -1 end')
+          # Did *this* campaign's items reach the app? The tab may already hold
+          # other traders' offers, so a non-zero total proves nothing about ours.
+          # Matched on campaign_id: activate_only passes no title.
+          mine=$(printf '%s' "$body" | jq --arg c "$CID" \
+            'if type=="array" then ([.[] | select((.campaign_id|tostring) == $c)] | length) else -1 end')
           visible=false
           if [ "$ACTIVATE" = "true" ] || [ "$ACTIVATE_ONLY" = "true" ]; then visible=true; fi
           {
@@ -376,17 +378,20 @@ jobs:
       - name: Summary
         if: ${{ inputs.deactivate_only != 'true' }}
         env:
-          CID: ${{ steps.create.outputs.campaign }}
+          CID: ${{ steps.create.outputs.campaign || inputs.campaign_id }}
           ACT: ${{ inputs.activate }}
+          AO: ${{ inputs.activate_only }}
         run: |
           {
             echo "### عرض منشور"
             echo "- الحملة: \`${CID}\`"
             echo "- مفعّلة: \`${ACT}\`"
             echo "- الصورة: \`${{ steps.photo.outputs.path }}\`"
-            if [ "$ACT" != "true" ]; then
+            if [ "$AO" = "true" ]; then
+              echo "- الوضع: تفعيل حملة قائمة، بلا عنصر جديد."
+            elif [ "$ACT" != "true" ]; then
               echo ""
-              echo "للتفعيل بعد تأكيد الدفع: أعد التشغيل بـ \`activate=true\` و\`campaign_id=${CID}\`."
+              echo "للتفعيل بعد تأكيد الدفع: أعد التشغيل بـ \`activate_only=true\` و\`campaign_id=${CID}\` (لا تستعمل activate هنا: سيضيف عنصراً ثانياً للحملة)."
               echo "للإيقاف: أعد التشغيل بـ \`deactivate_only=true\` و\`campaign_id=${CID}\`."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
