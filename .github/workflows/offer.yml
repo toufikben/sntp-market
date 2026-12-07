@@ -210,7 +210,10 @@ jobs:
                 starts_at:$s, ends_at:$e, active:false, nationwide:$n}')
             resp=$(api -X POST -H 'Prefer: return=representation' \
               --data "$payload" "${BASE%/}/rest/v1/ad_campaigns")
-            cid=$(printf '%s' "$resp" | jq -r '.[0].id // .id // empty')
+            # PostgREST returns a bare object unless the caller asks for an array.
+            # `.[0].id` on an object aborts with "Cannot index object with number",
+            # which killed the whole publish after the photo had already uploaded.
+            cid=$(printf '%s' "$resp" | jq -r 'if type=="array" then (.[0].id // empty) else (.id // empty) end')
             if [ -z "$cid" ]; then
               echo "::error::فشل إنشاء الحملة: $resp"; exit 1
             fi
