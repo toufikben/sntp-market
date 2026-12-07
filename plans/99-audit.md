@@ -686,4 +686,6 @@
 
 **Tests added:** nationwide campaign visible in every market while a local one stays home (AdRepoTest); `nationwide` defaults false, `true` is stored, and a non-boolean `"true"` is rejected (admin-offer/index.test.ts).
 
-**Verification:** pushed; Android CI and Edge CI are the only gate (no local builds).
+**Verification:** pushed as `12a7470` (feature) and `9f2f754` (pre-migration fallback); Android CI, Edge functions CI and SQL schema CI all green. No local builds.
+
+**Owner steps before shipping:** run `supabase/admin/add-nationwide-ads.sql` once (the app survives without it but national reach stays off), then upload `versionCode 5`. Closed testing still needs 12 testers × 14 continuous days; production rollout is the owner's.
