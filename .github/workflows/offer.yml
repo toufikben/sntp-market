@@ -207,9 +207,23 @@ jobs:
             payload=$(jq -n --arg a "$ADVERTISER" --arg s "$start" --arg e "$end" \
               --argjson n "${NATIONWIDE:-false}" \
               '{market_slug:"sntp-el-hamiz", advertiser_name:$a, package:"ten_shops_10d",
-                starts_at:$s, ends_at:$e, active:false, nationwide:$n}')
+                starts_at:$s, ends_at:$e, active:false}
+               + (if $n then {nationwide:true} else {} end)')
             resp=$(api -X POST -H 'Prefer: return=representation' \
               --data "$payload" "${BASE%/}/rest/v1/ad_campaigns")
+
+            # The nationwide column only exists once supabase/admin/add-nationwide-ads.sql
+            # has been run on this database. Until the owner runs it, creating a campaign
+            # must not fail: publish it as a local campaign and say so loudly.
+            if printf '%s' "$resp" | grep -q 'PGRST204'; then
+              echo "::warning::عمود nationwide غير موجود بعد. شغّل supabase/admin/add-nationwide-ads.sql في Supabase ثم أعد المحاولة للحملات الوطنية. هذه الحملة ستُنشر محلية فقط (مركزها سوق الحميز)."
+              payload=$(jq -n --arg a "$ADVERTISER" --arg s "$start" --arg e "$end" \
+                '{market_slug:"sntp-el-hamiz", advertiser_name:$a, package:"ten_shops_10d",
+                  starts_at:$s, ends_at:$e, active:false}')
+              resp=$(api -X POST -H 'Prefer: return=representation' \
+                --data "$payload" "${BASE%/}/rest/v1/ad_campaigns")
+            fi
+
             # PostgREST returns a bare object unless the caller asks for an array.
             # `.[0].id` on an object aborts with "Cannot index object with number",
             # which killed the whole publish after the photo had already uploaded.
