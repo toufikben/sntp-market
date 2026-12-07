@@ -1,0 +1,34 @@
+The SNTP wholesale market (El Hamiz) never publishes its opening hours. So you drive there and find the gate shut.
+
+This app replaces guesswork with information - and says clearly when it doesn't know.
+
+■ One screen, one answer
+• Open, closed, uncertain or no data - with no misleading colours.
+• Opening or closing time, the reason, and how many traders confirm it.
+• A reliability score and the time of the last update.
+
+■ The traders are the source
+• Tap "open" or "closed" while you are near the market; your position is verified.
+• One report is not enough: 3 different devices and a clear majority are required, otherwise the status stays "uncertain".
+• Each contributor's reputation grows when they follow the consensus.
+
+■ Works where the network doesn't
+• The last known information is shown marked "unconfirmed".
+• Your vote is kept on the device and sent on the first connection.
+
+■ Also included
+• The usual weekly schedule, with today highlighted.
+• The month's history: how often the market really was closed.
+• A map of shops and campaigns, with their numbers and current offers.
+• A notification each morning, and an alert if the status changes during the day.
+
+■ No account
+No sign-up, no phone number, no e-mail. Just a random identifier on your device.
+
+■ Privacy
+Location is read only at the moment you vote. Raw votes are deleted after 30 days. No advertising network, no tracking.
+
+■ Optional PRO subscription
+An optional monthly or yearly subscription adds display options for boutique owners. Every other feature works without it.
+
+Disclaimer: independent app. Unofficial information collected by traders; it represents neither the market management nor any public authority. Check before you travel.
