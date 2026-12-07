@@ -321,7 +321,9 @@ git add . && git commit -m "feat(nav): settings gear and offers tab" && git push
 
 **باقة VIP وطنية (المحل يظهر لكل الجزائر):**
 
-- أسهل طريق، بلا تنصيب أي شيء: GitHub → Actions → **Publish offer** → *Run workflow*، واملأ العنوان واسم المعلن ورابط الصورة والهاتف والواتساب، وضع `nationwide = true`، ثم بعد تأكيد الدفع أعد التشغيل بـ`activate_only = true` مع `campaign_id`.
+- أسهل طريق، بلا تنصيب أي شيء: GitHub → Actions → **Publish offer** → *Run workflow*، واملأ العنوان واسم المعلن و**رابط الصورة** (`image_url`) والهاتف والواتساب، وضع `nationwide = true`، ثم بعد تأكيد الدفع أعد التشغيل بـ`activate_only = true` مع `campaign_id`.
+- `image_url` يقبل أي رابط `https` مباشر (يفضّل صورة `.jpg`/`.png`/`.webp`)؛ سير العمل ينزّلها ويكتشف صيغتها الحقيقية بـ`file(1)` لأن روابط المشاركة غالباً بلا امتداد. `image_path` باقٍ لمن يشغّل من الحاسوب بمسار داخل المستودع.
+- الحملة تُنشأ `active = false` دائماً. التحقّق في نهاية التشغيل يفصل بين حالتين: مسودة (لا يجب أن تظهر) ومفعّلة (يجب أن تظهر) — فمسار «انشر ثم فعّل بعد الدفع» لا يفشل على أنه «غير مرئي».
 - من الحاسوب: `scripts/offer.ps1 ... -Nationwide` ثم `-ActivateOnly -CampaignId <id>`.
 - من النموذج الذاتي `supabase/admin/offer-form.html`: علّم «باقة VIP وطنية».
 - تشغيل واحد مسبق إلزامي على القاعدة الحالية: `supabase/admin/add-nationwide-ads.sql` (يضيف العمود فقط، آمن للتكرار). القاعدة الجديدة من `schema.sql` تحمله أصلاً.
