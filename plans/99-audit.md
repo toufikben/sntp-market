@@ -713,3 +713,14 @@ Owner asked for a link to create a campaign from GitHub, and for the migration w
 **Verification (GitHub Actions only, no local build):** runs 47892599535 (failed → 152), 47893843852 (failed → 153), 47895868287 (failed → 154), and **47898578867 green**: photo uploaded to `offers/20261207-190711-331.png`, campaign `3` created inactive with the nationwide warning, summary reports «الحملة محفوظة كمسودة ولا تظهر للمستخدمين».
 
 **Consequences:** `nationwide` is not merely unimplemented on the live DB, it is *proven* missing — the run printed the PostgREST error. The owner must run `supabase/admin/add-nationwide-ads.sql` before any national campaign can be sold; until then the workflow degrades to local and says so.
+
+**Continued — the activation path (the one used after payment):**
+
+| # | Item | Sev | Fix | Files |
+|---|---|---:|---|---|
+| 155 | Verifying by `title` would have failed on `activate_only`, which sends no title at all — the exact run the owner does after a trader pays. | P1 | Match on `campaign_id` (`steps.create.outputs.campaign || inputs.campaign_id`), which both paths have. | .github/workflows/offer.yml |
+| 156 | The run summary told the owner to activate a finished campaign with `activate=true` + `campaign_id`, which re-enters create and appends a **second item** to their paid campaign. | P1 | Summary points to `activate_only`, and says explicitly why `activate` is wrong there. | .github/workflows/offer.yml |
+
+**Run 47901113753** (`activate_only=true`, campaign 3) green: activation notice, then verification as an anonymous app session passed. **Run 47901623141** (`deactivate_only=true`) green: «أُوقفت الحملة 3 ولم يبقَ لها أثر في التطبيق», so the QA campaign is no longer visible to anyone.
+
+**Leftover to clean in Supabase (owner):** campaign `3` «اختبار رابط الصورة» stays in `ad_campaigns` inactive with one `ad_items` row, plus its photo `offers/20261207-190711-331.png` in the `shop-images` bucket. Deleting the campaign cascades the item; the storage object needs a manual delete.
