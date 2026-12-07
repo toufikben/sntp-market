@@ -287,6 +287,9 @@ jobs:
         if: ${{ inputs.deactivate_only != 'true' }}
         env:
           ANON: ${{ secrets.SUPABASE_ANON_KEY }}
+          TITLE: ${{ inputs.title }}
+          ACTIVATE: ${{ inputs.activate }}
+          ACTIVATE_ONLY: ${{ inputs.activate_only }}
         run: |
           set -euo pipefail
           if [ -z "${ANON:-}" ]; then
@@ -304,18 +307,36 @@ jobs:
             -H "apikey: ${ANON}" -H "Authorization: Bearer ${token}" \
             "${BASE%/}/rest/v1/ad_items?select=*,campaigns:ad_campaigns!inner(market_slug,starts_at,ends_at,active)&campaigns.market_slug=eq.sntp-el-hamiz&campaigns.active=eq.true&order=sort_order.asc,id.asc")
           count=$(printf '%s' "$body" | jq 'if type=="array" then length else -1 end')
+          # Did *this* campaign's item reach the app? The tab may already hold
+          # other people's offers, so a non-zero total proves nothing about ours.
+          mine=$(printf '%s' "$body" | jq --arg t "$TITLE" \
+            'if type=="array" then ([.[] | select(.title == $t)] | length) else -1 end')
+          visible=false
+          if [ "$ACTIVATE" = "true" ] || [ "$ACTIVATE_ONLY" = "true" ]; then visible=true; fi
           {
             echo "### تحقق العرض كما يراه التطبيق"
-            echo "- العناصر الحيّة: \`${count}\`"
+            echo "- العناصر الحيّة في السوق: \`${count}\`"
+            echo "- عناصر هذه الحملة ظاهرة: \`${mine}\`"
             if [ "$count" = "-1" ]; then
               echo "- الرد: \`$(printf '%s' "$body" | head -c 300)\`"
-            else
+            elif [ "$count" != "0" ]; then
               printf '%s' "$body" | jq -r '.[] | "- \(.title) — صورة: \(.image_path // "بلا")"'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$count" = "0" ] || [ "$count" = "-1" ]; then
-            echo "::error::العرض غير مرئي للتطبيق — راجع RLS أو نافذة الحملة"
-            exit 1
+          if [ "$mine" = "-1" ]; then
+            echo "::error::فشل الاستعلام كتطبيق — راجع RLS أو الصلاحيات"; exit 1
+          fi
+          # An inactive campaign is *supposed* to be invisible: it is a draft the
+          # owner activates after payment. Failing the run for that made every
+          # draft publish look broken.
+          if [ "$visible" = "true" ] && [ "$mine" = "0" ]; then
+            echo "::error::الحملة مفعّلة لكن عناصرها لا تظهر للتطبيق — راجع RLS أو نافذة التواريخ"; exit 1
+          fi
+          if [ "$visible" = "false" ] && [ "$mine" != "0" ]; then
+            echo "::error::الحملة غير مفعّلة لكنها ظاهرة للتطبيق — راجع active"; exit 1
+          fi
+          if [ "$visible" = "false" ]; then
+            echo "::notice::الحملة محفوظة كمسودة ولا تظهر للمستخدمين. فعّلها بعد الدفع عبر activate_only مع campaign_id."
           fi
 
       - name: Verify it is gone
