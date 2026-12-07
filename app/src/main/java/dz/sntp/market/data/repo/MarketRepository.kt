@@ -450,20 +450,25 @@ class MarketRepository(
     suspend fun loadAdItems(slug: String = marketSlug, bearer: String? = null): AdFeed =
         withContext(Dispatchers.IO) {
         if (!isConfigured) return@withContext AdFeed(emptyList(), unreachable = true)
-        val res = client.get(
-            // PostgREST resolves the embed by the *target table* name. The FK is
-            // ad_items.campaign_id -> ad_campaigns, so `campaigns!inner(...)`
-            // matched no relationship and the request came back 400; the null was
-            // swallowed by getOrNull() and the Ads tab was silently always empty.
-            // The alias keeps the JSON key the DTO expects (`campaigns`).
-            "ad_items?select=*,campaigns:ad_campaigns!inner(market_slug,nationwide,starts_at,ends_at,active)" +
-            "&campaigns.active=eq.true" +
-            "&order=sort_order.asc,id.asc",
-            // The `ad_items` and `ad_campaigns` policies are granted to
-            // `authenticated` only, and auth is Anonymous Auth: every read must
-            // carry the session JWT.
-            bearer = bearer,
-        )
+        // PostgREST resolves the embed by the *target table* name. The FK is
+        // ad_items.campaign_id -> ad_campaigns, so `campaigns!inner(...)`
+        // matched no relationship and the request came back 400; the null was
+        // swallowed by getOrNull() and the Ads tab was silently always empty.
+        // The alias keeps the JSON key the DTO expects (`campaigns`).
+        val head = "ad_items?select=*,campaigns:ad_campaigns!inner("
+        val tail = ")&campaigns.active=eq.true&order=sort_order.asc,id.asc"
+        // The `ad_items` and `ad_campaigns` policies are granted to
+        // `authenticated` only, and auth is Anonymous Auth: every read must
+        // carry the session JWT.
+        var res = client.get(head + "market_slug,nationwide,starts_at,ends_at,active" + tail, bearer = bearer)
+        if (res.isFailure) {
+            // `nationwide` arrives with supabase/admin/add-nationwide-ads.sql. On a
+            // project where that has not run, selecting it fails the whole embed,
+            // and the Ads tab would go blank instead of losing only national reach.
+            // Retry the pre-VIP shape; the DTO defaults nationwide to false.
+            android.util.Log.w("SNTP", "loadAdItems nationwide column missing, retrying legacy query")
+            res = client.get(head + "market_slug,starts_at,ends_at,active" + tail, bearer = bearer)
+        }
         val body = res.onFailure {
             // Class name too: a Kotlin NPE or a cancelled call carries a null
             // message, so logging only `message` printed «failed: null» and said
