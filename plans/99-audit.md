@@ -689,3 +689,11 @@
 **Verification:** pushed as `12a7470` (feature) and `9f2f754` (pre-migration fallback); Android CI, Edge functions CI and SQL schema CI all green. No local builds.
 
 **Owner steps before shipping:** run `supabase/admin/add-nationwide-ads.sql` once (the app survives without it but national reach stays off), then upload `versionCode 5`. Closed testing still needs 12 testers × 14 continuous days; production rollout is the owner's.
+
+## Session 27 — promo code created, ar/fr listing re-pushed (2026-12-07)
+
+| # | Item | Sev | Fix | Files |
+|---|---|---:|---|---|
+| 146 | Item 140 (promo code blocked by an empty product picker) cleared: the picker renders a zero-size overlay, but typing in its hidden **Search** field makes the options focusable, and `Enter` commits the choice. Created promotion "Reviewer PRO access" (id 131912263), subscription, 30 free-trial days, 1 one-time code, Dec 8 2026 → Jan 31 2027. Code handed to the owner privately, not committed (public repo). | P1 | Console only. A future console regression that hides options again can be worked around the same way: open the picker, type the product id in Search, press Enter. | Console |
+| 147 | `ar` and `fr-FR` store listings re-pushed with title/short/full/whats-new plus icon, feature graphic and 5 screenshots; en-US listing left untouched. | P2 | `Play publish` → stage `listing` → run 47858371487: edit committed, readback `defaultLanguage=ar`, contact email + website confirmed. | .github/workflows/play.yml |
+| 148 | Pickers in Console (product, base plan, time) render as zero-height overlays, so a click lands on nothing and `Save` can loop on "Your changes couldn't be saved". | P2 | Documented workaround: keyboard + the picker's Search field instead of mouse clicks. | plans/99-audit.md |
