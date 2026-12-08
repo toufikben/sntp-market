@@ -724,3 +724,22 @@ Owner asked for a link to create a campaign from GitHub, and for the migration w
 **Run 47901113753** (`activate_only=true`, campaign 3) green: activation notice, then verification as an anonymous app session passed. **Run 47901623141** (`deactivate_only=true`) green: «أُوقفت الحملة 3 ولم يبقَ لها أثر في التطبيق», so the QA campaign is no longer visible to anyone.
 
 **Leftover to clean in Supabase (owner):** campaign `3` «اختبار رابط الصورة» stays in `ad_campaigns` inactive with one `ad_items` row, plus its photo `offers/20261207-190711-331.png` in the `shop-images` bucket. Deleting the campaign cascades the item; the storage object needs a manual delete.
+
+## Session 29 — done against the live Console, Supabase and DB (2026-12-08)
+
+Owner asked to finish the outstanding list using the real logged-in Chrome instead of the embedded browser. Verifying instead of assuming changed three answers.
+
+| # | Item | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 157 | **Promo code is bound.** The empty product dropdown read like an unbound code, which would have sent a reviewer a dead code. | — | Not a defect: the Console's own product page is what is broken. The promotion payload names the product. | `promotions/update:startupData` base64 decodes to `Reviewer PRO access` + `pro_monthly` + free trial 30 (0x1e). |
+| 158 | The Console subscription page fails for this app (`An unexpected error has occurred (660EDB72)`, a second code on retry), so the product's availability cannot be read there at all. | P1 | Read it from the Play Developer API instead. | Console UI ×2; API returned data both times. |
+| 159 | **Every subscription is sellable in Algeria only** — `regions=['DZ'] sellable=['DZ']` for `pro_monthly`, `pro_yearly`, `boutique_monthly`. A reviewer outside DZ sees no price and cannot redeem, which is reported as a broken subscription. | **P1** | Needs an owner decision: widening it means setting a price per added region. | `monetization.subscriptions.list`. |
+| 160 | Nothing told future runs about either of the above, so the same trap would return silently. | P2 | `play_publish.py subs` now prints base-plan states, regions and what is sellable, plus the app's own availability, on **every** Play run. | run 48016743718, 48018325180. |
+| 161 | A Draft app has no availability row, so `countryAvailability` answers 404 and the probe dumped Google's HTML error page into the log. | P2 | Treat 404 as a normal answer and say so in words. | run 48018325180. |
+| 162 | Item 2 confirmed from the database itself, not inference: `ad_campaigns` had 10 columns with no `nationwide`. | P1 | Ran `supabase/admin/add-nationwide-ads.sql` in the SQL Editor. `Success. No rows returned`. | information_schema query before/after. |
+| 163 | Test data was **three** campaigns, not one: `QA demo` (id 1, from an earlier session) plus two `SNTP QA` rows of mine, each with an item, plus **five** uploaded images of which two were orphans from failed runs. | P2 | Deleted campaigns 1–3 (cascade) and all five objects in `shop-images/offers/`. | `delete ... returning` returned 3 rows; DB now 0/0; folder empty. |
+| 164 | `versionCode 5` was never on Play — internal still served 4, so the onboarding pages and nationwide support were not reachable by any tester. | P1 | Built and uploaded through the workflow (no local build): **versionCode 5 on internal, completed**. | run 48017243566; probe confirms `codes=['5']`. |
+
+**Not a defect, checked and dismissed:** the Publishing overview lists nine "changes not yet submitted for review" with imperatives like *Complete Data safety questionnaire*. Verified against the real pages — App content says **«You're all caught up»** with **12 actioned declarations** (Data safety, Target audience, Sign in details, Location permissions, Trader status, Government, Health, Financial, Advertising ID, Content ratings, Ads, Privacy policy), Store settings has Shopping category + contact + website, and the store listing reads **"Ready to send for review"**. The overview is the never-submitted diff, not a list of missing setup.
+
+**Owner decisions still open:** (1) widen subscription availability past Algeria; (2) press *Send app for review*; (3) closed testing 12 testers × 14 continuous days; (4) production rollout.
