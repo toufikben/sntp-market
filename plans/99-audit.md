@@ -1,4 +1,4 @@
-# تدقيق الخطط — 6 جولات فحص مستقلة
+﻿# تدقيق الخطط — 6 جولات فحص مستقلة
 
 تاريخ التدقيق: 2026-11-28. تم الفحص ضد الكود الفعلي في `C:\Users\Administrator\Documents\Default Project\sntp` على HEAD `5df6dbb`.
 
@@ -757,3 +757,15 @@ Owner asked to finish the outstanding list using the real logged-in Chrome inste
 Still not done — needs the owner: it is a per-region price decision made in Console, not something to write behind his back.
 
 **Also noted, not acted on:** `boutique_monthly` is ACTIVE, priced at 2500 DZD and sellable, but `UpgradeSheet.kt` deliberately never offers it (it says nothing in the app implements a paid shop page). A live product the app never sells is legal, but it is dead weight in every `queryProductDetails` call.
+
+## Session 31 - reviewer note saved, and the offer path made finishable (2026-12-08)
+
+| # | Item | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 166 | The reviewer note was typed but never confirmed persisted - the "No sign in required" modal is a zero-size hidden overlay (`width=0 height=0`, `visibility:hidden`) so `Add` never fired, and the earlier text also contained a stray `Thank you.` wedged mid-sentence from a failed append. | P1 | Rewrote the 489-character note with real keystrokes (the only input path React registers), clicked the visible `Add`, removed the stale overlay, then `Save`. | Reload shows no `Unsaved`; reopening `edit` returns the exact 489-char text; App content -> Actioned lists **Sign in details, last edited Dec 8, 2026**. |
+| 167 | The publish loop could not be *finished* from a phone: `create` returned an id in the run summary, but `activate_only` and `deactivate_only` both demanded an id the owner had no way to look up afterwards. | P1 | New `list_only` mode prints the last 20 campaigns with id, advertiser, state, nationwide flag and date window; every create/upload/verify step now skips when it is set. Same as `-List` in `offer.ps1`. | Run 48154949810 - `List campaigns` succeeded, all create steps `skipped`, output `عدد الحملات: 0` (the DB really is empty after the earlier cleanup). |
+| 168 | `scripts/offer.ps1 -DeactivateOnly` demanded `-Title` and `-Advertiser` and then rejected them in the same breath, so the documented early-stop command could never run. The guard tested `-ActivateOnly` alone where it meant "any non-create mode". | P2 | Requirement now applies only to the create path (`-not $ActivateOnly -and -not $DeactivateOnly -and -not $List`). I also folded the three mode flags into one counting check. | All three guards exercised by hand: `-List -CampaignId 5`, `-DeactivateOnly`, `-List -ActivateOnly` each throw their own message; a bare `-List` reaches the network. |
+
+**Docs:** `plans/03-ads-settings.md` section 2.1 now leads with the three-step path (publish -> review with `list_only` -> activate after payment) for both the phone and the desktop, instead of listing four unordered tools. The hard rule is stated once: **a campaign is always created `active = false`**.
+
+**Still open, owner only:** widen subscription availability past DZ; send the app for review; closed testing 12 testers x 14 continuous days; production rollout.
