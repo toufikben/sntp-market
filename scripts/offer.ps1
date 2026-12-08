@@ -57,6 +57,10 @@
     لا ينشئ شيئاً: يوقف حملة قائمة فقط (مع -CampaignId). الحملة المتوقفة تختفي
     من التطبيق عند أول تحديث، لكنها تبقى في القاعدة للمراجعة.
 
+.PARAMETER List
+    لا ينشئ شيئاً: يعرض آخر 20 حملة بأرقامها وحالتها ونافذة تواريخها. هذه أول
+    خطوة في كل مرة — منها تأخذ رقم الحملة التي تريد تفعيلها أو إيقافها.
+
 .EXAMPLE
     .\scripts\offer.ps1 -Title "تخفيض 20% على الأحذية" -Advertiser "مؤسسة النور" `
         -Image .\promo.jpg -Phone 0777776668 -WhatsApp 213777766681 `
@@ -85,14 +89,22 @@ param(
     [switch]$Nationwide,
     [switch]$Activate,
     [switch]$ActivateOnly,
-    [switch]$DeactivateOnly
+    [switch]$DeactivateOnly,
+    [switch]$List
 )
 
 $ErrorActionPreference = 'Stop'
 
 # ---------------------------------------------------------------- guard rails
-if ($ActivateOnly -and $DeactivateOnly) {
-    throw "اختر واحداً فقط: -ActivateOnly أو -DeactivateOnly."
+$modes = @($List, $ActivateOnly, $DeactivateOnly) | Where-Object { $_ }
+if ($modes.Count -gt 1) {
+    throw "اختر وضعاً واحداً فقط: -List أو -ActivateOnly أو -DeactivateOnly."
+}
+if ($List) {
+    if ($Title -or $Image -or $Advertiser) {
+        throw "-List لا ينشئ عرضاً: احذف -Title و-Image و-Advertiser."
+    }
+    if ($CampaignId -ne 0 -or $Activate) { throw "-List لا يُستعمل مع -CampaignId ولا -Activate." }
 }
 if ($DeactivateOnly) {
     if ($CampaignId -eq 0) { throw "-DeactivateOnly يحتاج -CampaignId." }
@@ -104,7 +116,7 @@ if ($ActivateOnly) {
     if ($Title -or $Image) { throw "-ActivateOnly لا ينشئ عرضاً: احذف -Title و-Image." }
 }
 
-if (-not $ActivateOnly) {
+if (-not $ActivateOnly -and -not $DeactivateOnly -and -not $List) {
     if ([string]::IsNullOrWhiteSpace($Title)) { throw "-Title إلزامي." }
     if ([string]::IsNullOrWhiteSpace($Advertiser)) { throw "-Advertiser إلزامي." }
 }
@@ -162,6 +174,26 @@ function Invoke-Api {
 
 # ------------------------------------------------------------------ 1) upload
 $imagePath = $null
+if ($List) {
+    $rows = Invoke-Api -Method Get -Path "/rest/v1/ad_campaigns?select=id,advertiser_name,active,nationwide,starts_at,ends_at,package&order=id.desc&limit=20"
+    if ($null -eq $rows -or @($rows).Count -eq 0) {
+        Write-Host "لا توجد حملات بعد." -ForegroundColor Yellow
+        return
+    }
+    Write-Host ("{0,4}  {1,-28} {2,-8} {3,-6} {4}" -f 'id', 'المعلن', 'الحالة', 'وطنية', 'النافذة') -ForegroundColor DarkGray
+    foreach ($r in @($rows)) {
+        $state = if ($r.active) { 'مفعّلة' } else { 'متوقفة' }
+        $nat   = if ($r.nationwide) { 'نعم' } else { 'لا' }
+        $win   = '{0} → {1}' -f ([string]$r.starts_at).Substring(0, 10), ([string]$r.ends_at).Substring(0, 10)
+        $color = if ($r.active) { 'Green' } else { 'DarkYellow' }
+        Write-Host ("{0,4}  {1,-28} {2,-8} {3,-6} {4}" -f $r.id, $r.advertiser_name, $state, $nat, $win) -ForegroundColor $color
+    }
+    Write-Host ""
+    Write-Host "للتفعيل بعد الدفع: .\scripts\offer.ps1 -CampaignId <id> -ActivateOnly" -ForegroundColor DarkGray
+    Write-Host "للإيقاف:           .\scripts\offer.ps1 -CampaignId <id> -DeactivateOnly" -ForegroundColor DarkGray
+    return
+}
+
 if ($DeactivateOnly) {
     Invoke-Api -Method Patch -Path "/rest/v1/ad_campaigns?id=eq.$CampaignId" `
         -Body @{ active = $false } -Extra @{ Prefer = 'return=minimal' } | Out-Null

@@ -58,6 +58,10 @@ on:
         description: 'إيقاف حملة قائمة (يحتاج campaign_id) — تختفي من التطبيق فوراً'
         required: false
         default: 'false'
+      list_only:
+        description: 'عرض آخر الحملات بأرقامها وحالتها فقط (true/false) — لا ينشئ شيئاً'
+        required: false
+        default: 'false'
 
 jobs:
   publish:
@@ -79,6 +83,7 @@ jobs:
           LNG: ${{ inputs.lng }}
           ACTIVATE_ONLY: ${{ inputs.activate_only }}
           DEACTIVATE_ONLY: ${{ inputs.deactivate_only }}
+          LIST_ONLY: ${{ inputs.list_only }}
           CAMPAIGN: ${{ inputs.campaign_id }}
           TITLE: ${{ inputs.title }}
         run: |
@@ -87,9 +92,14 @@ jobs:
             echo "::error::SUPABASE_URL أو SUPABASE_SERVICE_ROLE_KEY غير معرّف"
             exit 1
           fi
-          if [ "$ACTIVATE_ONLY" = "true" ] && [ "$DEACTIVATE_ONLY" = "true" ]; then
-            echo "::error::اختر وضعاً واحداً: activate_only أو deactivate_only"; exit 1
+          modes=0
+          [ "$ACTIVATE_ONLY" = "true" ] && modes=$((modes+1))
+          [ "$DEACTIVATE_ONLY" = "true" ] && modes=$((modes+1))
+          [ "$LIST_ONLY" = "true" ] && modes=$((modes+1))
+          if [ "$modes" -gt 1 ]; then
+            echo "::error::اختر وضعاً واحداً فقط: list_only أو activate_only أو deactivate_only"; exit 1
           fi
+          if [ "$LIST_ONLY" = "true" ]; then echo "وضع العرض فقط"; exit 0; fi
           if [ "$DEACTIVATE_ONLY" = "true" ]; then
             if [ -z "$CAMPAIGN" ]; then
               echo "::error::deactivate_only يحتاج campaign_id"; exit 1
@@ -125,9 +135,38 @@ jobs:
             echo "::error::اختر صورة واحدة: image_path أو image_url، لا الاثنين"; exit 1
           fi
 
+      - name: List campaigns
+        if: ${{ inputs.list_only == 'true' }}
+        run: |
+          set -euo pipefail
+          api() { curl -sS -H "Authorization: Bearer ${KEY}" -H "apikey: ${KEY}" \
+                    -H 'Content-Type: application/json' "$@"; }
+          body=$(api "${BASE%/}/rest/v1/ad_campaigns?select=id,advertiser_name,active,nationwide,starts_at,ends_at,package&order=id.desc&limit=20")
+          n=$(printf '%s' "$body" | jq 'if type=="array" then length else -1 end')
+          if [ "$n" = "-1" ]; then
+            echo "::error::فشل قراءة الحملات: $(printf '%s' "$body" | head -c 300)"; exit 1
+          fi
+          {
+            echo "### الحملات (الأحدث أولاً)"
+            if [ "$n" = "0" ]; then
+              echo ""
+              echo "لا توجد حملات بعد."
+            else
+              echo ""
+              echo "| id | المعلن | الحالة | وطنية | النافذة |"
+              echo "|---:|---|---|---|---|"
+              printf '%s' "$body" | jq -r '.[] |
+                "| \(.id) | \(.advertiser_name // "-") | \(if .active then "مفعّلة" else "متوقفة" end) | \(if .nationwide then "نعم" else "لا" end) | \((.starts_at // "")[0:10]) → \((.ends_at // "")[0:10]) |"'
+              echo ""
+              echo "للتفعيل بعد الدفع: أعد التشغيل بـ \`activate_only=true\` و\`campaign_id=<id>\`."
+              echo "للإيقاف: \`deactivate_only=true\` و\`campaign_id=<id>\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "عدد الحملات: $n"
+
       - name: Upload photo
         id: photo
-        if: ${{ inputs.activate_only != 'true' && inputs.deactivate_only != 'true' }}
+        if: ${{ inputs.activate_only != 'true' && inputs.deactivate_only != 'true' && inputs.list_only != 'true' }}
         env:
           IMAGE: ${{ inputs.image_path }}
           IMAGE_URL: ${{ inputs.image_url }}
@@ -180,7 +219,7 @@ jobs:
 
       - name: Create campaign and item
         id: create
-        if: ${{ inputs.activate_only != 'true' && inputs.deactivate_only != 'true' }}
+        if: ${{ inputs.activate_only != 'true' && inputs.deactivate_only != 'true' && inputs.list_only != 'true' }}
         env:
           TITLE: ${{ inputs.title }}
           ADVERTISER: ${{ inputs.advertiser }}
@@ -284,7 +323,7 @@ jobs:
           echo "::notice::الحملة ${CID} موقوفة — لن تظهر في التطبيق بعد التحديث التالي."
 
       - name: Verify as the app sees it
-        if: ${{ inputs.deactivate_only != 'true' }}
+        if: ${{ inputs.deactivate_only != 'true' && inputs.list_only != 'true' }}
         env:
           ANON: ${{ secrets.SUPABASE_ANON_KEY }}
           TITLE: ${{ inputs.title }}
@@ -376,7 +415,7 @@ jobs:
           echo "::notice::أُوقفت الحملة ${CID} ولم يبقَ لها أثر في التطبيق. العناصر باقية في القاعدة للمراجعة."
 
       - name: Summary
-        if: ${{ inputs.deactivate_only != 'true' }}
+        if: ${{ inputs.deactivate_only != 'true' && inputs.list_only != 'true' }}
         env:
           CID: ${{ steps.create.outputs.campaign || inputs.campaign_id }}
           ACT: ${{ inputs.activate }}
