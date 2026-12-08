@@ -743,3 +743,17 @@ Owner asked to finish the outstanding list using the real logged-in Chrome inste
 **Not a defect, checked and dismissed:** the Publishing overview lists nine "changes not yet submitted for review" with imperatives like *Complete Data safety questionnaire*. Verified against the real pages — App content says **«You're all caught up»** with **12 actioned declarations** (Data safety, Target audience, Sign in details, Location permissions, Trader status, Government, Health, Financial, Advertising ID, Content ratings, Ads, Privacy policy), Store settings has Shopping category + contact + website, and the store listing reads **"Ready to send for review"**. The overview is the never-submitted diff, not a list of missing setup.
 
 **Owner decisions still open:** (1) widen subscription availability past Algeria; (2) press *Send app for review*; (3) closed testing 12 testers × 14 continuous days; (4) production rollout.
+
+## Session 30 — prices read from the API, and the answer to "item 1" (2026-12-08)
+
+| # | Item | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 165 | The Console subscription page errors out, so **no price was ever visible anywhere** — a yearly plan priced below `12 × monthly` would have lost money silently. | P2 | `play_publish.py subs` now prints units + currency per region and per base plan. | run 48078518446. |
+
+**Prices as they stand (live, from the API):** `pro_monthly` DZD 1000.00 · `pro_yearly` DZD 9000.00 (25% below 12 × 1000 = 12000, so the discount is real and not inverted) · `boutique_monthly` DZD 2500.00. All three ACTIVE and sellable in **DZ only**.
+
+**Answer given for widening availability:** widen to all countries, anchored on the DZD price. Reason: a Play promo code is tied to the country it was offered in ("This code can only be used in [country/region]", Play Help troubleshooting), and per Android Developers a promo redemption still completes as a real purchase, so it needs a valid payment method *and* a sellable base plan. A reviewer outside Algeria therefore cannot redeem, and the same reviewer tapping Upgrade gets a greyed-out plan — both read as broken billing under "Broken functionality". Widening also costs almost nothing: no marketing outside Algeria, no demand, and the app itself is an El Hamiz market app with an ar/fr UI.
+
+Still not done — needs the owner: it is a per-region price decision made in Console, not something to write behind his back.
+
+**Also noted, not acted on:** `boutique_monthly` is ACTIVE, priced at 2500 DZD and sellable, but `UpgradeSheet.kt` deliberately never offers it (it says nothing in the app implements a paid shop page). A live product the app never sells is legal, but it is dead weight in every `queryProductDetails` call.
