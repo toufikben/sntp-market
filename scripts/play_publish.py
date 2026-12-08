@@ -391,6 +391,15 @@ def cmd_subs(args) -> None:
             )
             log(f"  base plan {bp.get('basePlanId')}: state={bp.get('state')} "
                 f"regions={regions} sellable={sellable}")
+            # The price each region would charge. A yearly plan cheaper than the
+            # monthly one is not a discount, it is a way to lose money, and it is
+            # invisible in the Console because that page errors out for this app.
+            for rc in bp.get("regionalConfigs", []):
+                price = rc.get("price") or {}
+                units = price.get("units", "0")
+                nanos = int(price.get("nanos", 0))
+                log(f"    {rc.get('regionCode')}: "
+                    f"{price.get('currencyCode', '?')} {units}.{nanos // 10_000_000:02d}")
 
     # The app itself has to be available where the reviewer is, or they cannot
     # install it at all — a bigger failure than a missing price.
