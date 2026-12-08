@@ -396,18 +396,20 @@ def cmd_subs(args) -> None:
     # install it at all — a bigger failure than a missing price.
     edit_id = insert_edit(s, args.package)
     try:
-        ca = check(
-            s.get(f"{BASE}/{args.package}/edits/{edit_id}/countryAvailability"),
-            "edits.countryAvailability.get",
-        )
-        countries = ca.get("country", [])
-        rest = ca.get("restOfWorld")
-        if rest:
-            log(f"app availability: restOfWorld=True (worldwide), "
-                f"{len(countries)} explicitly listed")
+        r = s.get(f"{BASE}/{args.package}/edits/{edit_id}/countryAvailability")
+        if r.status_code == 404:
+            # Not exposed for every app (a Draft app has no availability row).
+            log("app availability: not returned by the API for this app (404) — "
+                "check Console → Test and release → Countries/regions")
         else:
-            log(f"app availability: restOfWorld=False, only {len(countries)} "
-                f"country(ies): {sorted(countries)[:40]}")
+            ca = check(r, "edits.countryAvailability.get")
+            countries = ca.get("country", [])
+            if ca.get("restOfWorld"):
+                log(f"app availability: restOfWorld=True (worldwide), "
+                    f"{len(countries)} explicitly listed")
+            else:
+                log(f"app availability: restOfWorld=False, only {len(countries)} "
+                    f"country(ies): {sorted(countries)[:40]}")
     finally:
         delete_edit(s, args.package, edit_id)
 
