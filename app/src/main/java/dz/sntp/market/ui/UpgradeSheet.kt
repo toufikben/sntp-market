@@ -131,7 +131,9 @@ fun UpgradeSheet(
             // The Boutique plan is deliberately not offered: nothing in the app
             // implements a verified shop page or a live "open now" badge, so
             // charging 2500 DZD for it would sell features that do not exist.
-            // The SKU and Tier stay in the model for when they are built.
+            // It is also no longer in BillingManager.SKUS, so it is never even
+            // queried; the Tier stays in the model so a server grant still
+            // resolves instead of silently reading as free.
 
             Spacer(Modifier.height(SntpDimens.md))
             Text(

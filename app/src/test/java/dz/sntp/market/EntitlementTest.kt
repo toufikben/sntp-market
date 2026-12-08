@@ -1,5 +1,6 @@
 package dz.sntp.market
 
+import dz.sntp.market.data.billing.BillingManager
 import dz.sntp.market.data.model.Entitlement
 import dz.sntp.market.data.model.Tier
 import org.junit.Assert.assertEquals
@@ -19,8 +20,22 @@ class EntitlementTest {
     fun `play sku maps to the right tier`() {
         assertEquals(Tier.PRO, Entitlement.fromSku("pro_monthly").tier)
         assertEquals(Tier.PRO, Entitlement.fromSku("pro_yearly").tier)
+        // Still mapped on purpose: a purchase made before the product was dropped
+        // from the query has to keep reading as Boutique, not degrade to free.
         assertEquals(Tier.BOUTIQUE, Entitlement.fromSku("boutique_monthly").tier)
         assertEquals("play", Entitlement.fromSku("pro_monthly").source)
+    }
+
+    @Test
+    fun `no dead product is queried from Play`() {
+        // `boutique_monthly` exists in Play and is priced, but nothing in the UI
+        // sells it. Fetching it on every connection is pure waste, and a product
+        // Play shows as live that no screen offers is a reviewer question. If a
+        // Boutique UI is ever built, add the SKU here in the same change.
+        assertTrue(BillingManager.SKUS.isNotEmpty())
+        assertFalse(BillingManager.SKUS.contains("boutique_monthly"))
+        assertTrue(BillingManager.SKUS.contains(BillingManager.SKU_PRO_MONTHLY))
+        assertTrue(BillingManager.SKUS.contains(BillingManager.SKU_PRO_YEARLY))
     }
 
     @Test

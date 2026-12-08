@@ -13,6 +13,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import dz.sntp.market.data.model.Tier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -214,9 +215,18 @@ class BillingManager(private val context: Context) {
     companion object {
         const val SKU_PRO_MONTHLY = "pro_monthly"
         const val SKU_PRO_YEARLY = "pro_yearly"
-        const val SKU_BOUTIQUE_MONTHLY = "boutique_monthly"
 
-        val SKUS = listOf(SKU_PRO_MONTHLY, SKU_PRO_YEARLY, SKU_BOUTIQUE_MONTHLY)
+        /**
+         * Only what the app actually offers. `boutique_monthly` is defined in Play
+         * and priced, but nothing in the UI sells it — there is no verified shop
+         * page and no live "open now" badge — so it is left out of the query
+         * instead of being fetched three times a session and never shown.
+         *
+         * The [Tier.BOUTIQUE] mapping stays: a grant made on the server, or a
+         * purchase from before this trim, still has to resolve to a real level
+         * rather than silently degrading to free.
+         */
+        val SKUS = listOf(SKU_PRO_MONTHLY, SKU_PRO_YEARLY)
 
         /** Play's own guidance is a few retries with backoff, not an infinite loop. */
         private const val MAX_CONNECT_ATTEMPTS = 4
