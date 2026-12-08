@@ -385,10 +385,31 @@ def cmd_subs(args) -> None:
             regions = sorted(
                 rc.get("regionCode", "?") for rc in bp.get("regionalConfigs", [])
             )
-            flags = [rc.get("regionCode") for rc in bp.get("regionalConfigs", [])
-                     if rc.get("newSubscriberAvailability")]
+            sellable = sorted(
+                rc.get("regionCode") for rc in bp.get("regionalConfigs", [])
+                if rc.get("newSubscriberAvailability")
+            )
             log(f"  base plan {bp.get('basePlanId')}: state={bp.get('state')} "
-                f"regions={regions} sellable={sorted(flags)}")
+                f"regions={regions} sellable={sellable}")
+
+    # The app itself has to be available where the reviewer is, or they cannot
+    # install it at all — a bigger failure than a missing price.
+    edit_id = insert_edit(s, args.package)
+    try:
+        ca = check(
+            s.get(f"{BASE}/{args.package}/edits/{edit_id}/countryAvailability"),
+            "edits.countryAvailability.get",
+        )
+        countries = ca.get("country", [])
+        rest = ca.get("restOfWorld")
+        if rest:
+            log(f"app availability: restOfWorld=True (worldwide), "
+                f"{len(countries)} explicitly listed")
+        else:
+            log(f"app availability: restOfWorld=False, only {len(countries)} "
+                f"country(ies): {sorted(countries)[:40]}")
+    finally:
+        delete_edit(s, args.package, edit_id)
 
 
 def cmd_upload(args) -> None:
