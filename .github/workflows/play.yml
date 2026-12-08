@@ -52,6 +52,12 @@ jobs:
       - name: Probe credentials and tracks
         run: python scripts/play_publish.py whoami --package "$PACKAGE"
 
+      # Runs on every stage: a base plan that is not sold where the reviewer
+      # lives breaks promo-code redemption and reads as a broken subscription.
+      - name: Probe subscription availability
+        continue-on-error: true
+        run: python scripts/play_publish.py subs --package "$PACKAGE"
+
       - name: Set up JDK 17
         if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
         uses: actions/setup-java@v4

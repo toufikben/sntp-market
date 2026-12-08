@@ -364,6 +364,33 @@ def cmd_whoami(args) -> None:
     log(f"OK — authenticated and authorised for {args.package}")
 
 
+def cmd_subs(args) -> None:
+    """Which countries each subscription base plan is actually sold in.
+
+    A base plan can be active and still be unavailable where the reviewer lives.
+    Play then shows no price and refuses the promo code, which reads as "the
+    subscription does not work" and is a rejection, not a bug report. The
+    Console's own subscription page currently errors out, so this asks the API.
+    """
+    s = make_session(args.key)
+    r = s.get(f"{BASE}/{args.package}/subscriptions", params={"pageSize": 100})
+    data = check(r, "monetization.subscriptions.list")
+    subs = data.get("subscriptions", [])
+    if not subs:
+        log("no subscriptions returned (created in Console only? the API now "
+            "returns those too — an empty list means none exist)")
+    for sub in subs:
+        log(f"subscription {sub.get('productId')}")
+        for bp in sub.get("basePlans", []):
+            regions = sorted(
+                rc.get("regionCode", "?") for rc in bp.get("regionalConfigs", [])
+            )
+            flags = [rc.get("regionCode") for rc in bp.get("regionalConfigs", [])
+                     if rc.get("newSubscriberAvailability")]
+            log(f"  base plan {bp.get('basePlanId')}: state={bp.get('state')} "
+                f"regions={regions} sellable={sorted(flags)}")
+
+
 def cmd_upload(args) -> None:
     validate_release_args(args)
     s = make_session(args.key)
@@ -563,6 +590,10 @@ def main() -> None:
     p = sub.add_parser("whoami", help="verify credentials and list the tracks")
     add_common(p)
     p.set_defaults(func=cmd_whoami)
+
+    p = sub.add_parser("subs", help="list subscriptions and the countries each base plan sells in")
+    add_common(p)
+    p.set_defaults(func=cmd_subs)
 
     p = sub.add_parser("upload", help="upload an AAB (and mapping) to a track")
     add_common(p)
