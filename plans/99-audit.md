@@ -814,3 +814,20 @@ The owner asked for a complete audit and improvement proposals **before** the re
 | 183 | **versionCode 7 (0.1.2) on internal (completed) and alpha (draft)** carrying items 179-181. | P1 | `play.yml stage=upload track=internal release_status=completed`, then `stage=promote track=alpha release_status=draft --version-code 7`. | Upload run 48253558541: `uploaded versionCode 7`, `done: versionCode 7 on track internal (completed)`; promote run 48254608089 success. |
 
 **Still owner-only, unchanged:** (1) license-tester enrolment + purchase test on your phone against v7 internal; (2) 12 closed-tester emails for the alpha track (14 continuous days from opt-in); (3) production rollout + send for review. Promo code and reviewer note unchanged and not in the repo.
+
+## Session 35 - in-app advertiser ad requests with owner activation (owner's idea, approved) (2026-12-09)
+
+The owner rejected the web-panel proposal on UX grounds - an advertiser must not be sent to an external link to re-type data his shop already has in the app - and proposed the flow that shipped instead: tap once on your own shop, the request reaches the owner, he taps activate inside the app. He was right, and cheaper than the panel: shop_claims, is_admin() and profiles.role already existed.
+
+| # | Item | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 184 | **Advertiser ad requests, entirely in-app.** New `ad_requests` table (snapshot of the shop's public fields, status pending/activated/rejected, one pending per shop via partial unique index, RLS admin-read only, no client writes). `request-ad` edge function: JWT + linked profile device must equal `shops.owner_device`, then snapshots name/phone/whatsapp/description/image/coords - the advertiser types nothing twice. `admin-ads`: re-checks `profiles.role='admin'` server-side, list/activate/reject; activation creates the campaign `active=true` + one item under the existing `ten_shops_10d` triggers. Client: `ownerDevice` on Shop, request button on own shop page only, admin queue section atop the offers tab (visible only when the server returns rows), toast mapping for sent/pending/failed. | P1 | Migration `supabase/migrations/0003-ad-requests.sql` (+ mirror in schema.sql, + `supabase/admin/add-ad-requests.sql` for the SQL Editor), both functions with deno tests wired into edge CI. | Edge CI green on 313e494 (request-ad: 7 tests incl. not-your-shop 403, duplicate 409, snapshot contents; admin-ads: 5 tests incl. non-admin 403, double-activate 409, window math). Emulator run 48396879079 **success** with 4 new instrumented tests (admin queue renders + activate fires the right id; no queue for ordinary users; own-shop button shown/fires; absent on others' shops). Local artifact XML re-download hit a TLS timeout twice - job conclusion is the evidence, XML reads were proven in session 32/34. |
+| 185 | **versionCode 8 (0.1.3) on internal (completed) + alpha (draft).** | P1 | `play.yml stage=upload track=internal release_status=completed`, then promote alpha draft. | Runs 48404491267 (upload) and 48405761507 (promote) success. |
+
+**Owner one-time setup (server side is not deployable from CI - no DB password or Supabase access token in the repo):**
+1. SQL Editor: run `supabase/admin/add-ad-requests.sql`.
+2. Deploy functions: `supabase functions deploy request-ad admin-ads` (CLI logged in locally) or Dashboard > Edge Functions.
+3. Mark yourself admin once: `select user_id, device_id, linked_at from public.profiles order by created_at desc;` pick your row (the one linked when you open the app), then `update public.profiles set role='admin' where user_id = '<that user_id>';`
+4. Until 1-3 are done the feature is inert by design: the button toasts a failure, the queue stays empty.
+
+**Unchanged owner steps:** license-tester + purchase test on v8; 12 closed tester emails; production.
