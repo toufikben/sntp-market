@@ -551,7 +551,10 @@ def cmd_subs_apply(args) -> None:
         resp = s.patch(
             f"{BASE}/{args.package}/subscriptions/{product_id}",
             params={
-                "updateMask": "basePlans",
+                # listings must ride along: Play validates the whole resource on
+                # patch and rejects it without a default-language listing, even
+                # though the listing may already exist in the Console.
+                "updateMask": "basePlans,listings",
                 "regionsVersion.version": version,
                 "latencyTolerance": "PRODUCT_UPDATE_LATENCY_TOLERANCE_LATENCY_TOLERANT",
             },
