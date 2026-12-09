@@ -364,6 +364,130 @@ def cmd_whoami(args) -> None:
     log(f"OK — authenticated and authorised for {args.package}")
 
 
+def cmd_subs_apply(args) -> None:
+    """Sell the plans everywhere, priced from the Algerian anchor.
+
+    A base plan can be ACTIVE and still be sold in one country. Play then shows
+    no price anywhere else and refuses a promo code there, which a reviewer sees
+    as broken billing. The Console page that would fix this errors out for this
+    app, so the change goes through the API.
+
+    The anchor is the price already live in Algeria, read from the resource
+    itself rather than hard-coded: if the owner changes 1000 DZD in the Console,
+    the next run widens from the new number instead of resurrecting the old one.
+    `pricing:convertRegionPrices` does the currency work with Play's own
+    country-specific pricing patterns, so no exchange rate is guessed here.
+
+    Only `basePlans` is in the update mask. Subscription offers (the 30-day free
+    trial the promo code relies on) are separate resources and are not touched.
+    """
+    s = make_session(args.key)
+    products = [p.strip() for p in args.products.split(",") if p.strip()]
+
+    r = s.get(f"{BASE}/{args.package}/subscriptions", params={"pageSize": 100})
+    data = check(r, "monetization.subscriptions.list")
+    by_id = {sub.get("productId"): sub for sub in data.get("subscriptions", [])}
+    missing = [p for p in products if p not in by_id]
+    if missing:
+        sys.exit(f"not found in Play: {missing} (present: {sorted(by_id)})")
+
+    for product_id in [p for p in by_id if p not in products]:
+        log(f"skipped {product_id}: not in --products, left exactly as it is")
+
+    for product_id in products:
+        sub = by_id[product_id]
+        log(f"subscription {product_id}")
+        version = None
+        for bp in sub.get("basePlans", []):
+            anchor = next(
+                (rc for rc in bp.get("regionalConfigs", []) if rc.get("regionCode") == args.anchor),
+                None,
+            )
+            if not anchor or not anchor.get("price"):
+                sys.exit(f"{product_id}/{bp.get('basePlanId')}: no {args.anchor} price to anchor on")
+            price = dict(anchor["price"])
+            conv = check(
+                s.post(
+                    f"{BASE}/{args.package}/pricing:convertRegionPrices",
+                    json={"price": price},
+                ),
+                "monetization.convertRegionPrices",
+            )
+            converted = conv.get("convertedRegionPrices", {})
+            other = conv.get("convertedOtherRegionsPrice") or {}
+            version = (conv.get("regionVersion") or {}).get("version")
+            if not converted or not version:
+                sys.exit(f"{product_id}: price conversion returned nothing usable")
+
+            configs = []
+            for region, entry in sorted(converted.items()):
+                region_price = entry.get("price") or {}
+                configs.append(
+                    {
+                        "regionCode": region,
+                        # The anchor keeps its exact number: a round trip through
+                        # the converter must not turn 1000 DZD into 1000.01.
+                        "price": price if region == args.anchor else region_price,
+                        "newSubscriberAvailability": True,
+                    }
+                )
+            if not any(c["regionCode"] == args.anchor for c in configs):
+                configs.append(
+                    {"regionCode": args.anchor, "price": price, "newSubscriberAvailability": True}
+                )
+
+            bp["regionalConfigs"] = configs
+            bp["otherRegionsConfig"] = {
+                "usdPrice": other.get("usdPrice") or {"currencyCode": "USD", "units": "5"},
+                "eurPrice": other.get("eurPrice") or {"currencyCode": "EUR", "units": "5"},
+                "newSubscriberAvailability": True,
+            }
+            # Output-only: sending them back is rejected or ignored depending on
+            # the field, and neither is worth the risk on a live product.
+            bp.pop("state", None)
+            log(
+                f"  base plan {bp.get('basePlanId')}: {len(configs)} region(s), "
+                f"anchor {args.anchor} {price.get('currencyCode')} {price.get('units')} "
+                f"+{int(price.get('nanos', 0)) // 10_000_000:02d}, "
+                f"regionsVersion={version}, usd={other.get('usdPrice')}"
+            )
+
+        sub.pop("archived", None)
+        if not version:
+            log(f"  {product_id}: no base plan returned, nothing to widen")
+            continue
+        if args.dry_run:
+            log(f"  DRY RUN: not patching {product_id}")
+            continue
+
+        resp = s.patch(
+            f"{BASE}/{args.package}/subscriptions/{product_id}",
+            params={
+                "updateMask": "basePlans",
+                "regionsVersion.version": version,
+                "latencyTolerance": "PRODUCT_UPDATE_LATENCY_TOLERANCE_LATENCY_TOLERANT",
+            },
+            json=sub,
+        )
+        check(resp, f"monetization.subscriptions.patch {product_id}")
+        log(f"  patched {product_id}")
+
+    # Read back what Play now holds, so the log is the evidence rather than a
+    # promise that the patch was accepted.
+    r = s.get(f"{BASE}/{args.package}/subscriptions", params={"pageSize": 100})
+    data = check(r, "monetization.subscriptions.list (readback)")
+    for sub in data.get("subscriptions", []):
+        for bp in sub.get("basePlans", []):
+            sellable = sorted(
+                rc.get("regionCode") for rc in bp.get("regionalConfigs", [])
+                if rc.get("newSubscriberAvailability")
+            )
+            log(
+                f"readback {sub.get('productId')}/{bp.get('basePlanId')}: "
+                f"state={bp.get('state')} sellable={len(sellable)} regions"
+            )
+
+
 def cmd_subs(args) -> None:
     """Which countries each subscription base plan is actually sold in.
 
@@ -626,6 +750,19 @@ def main() -> None:
     p = sub.add_parser("subs", help="list subscriptions and the countries each base plan sells in")
     add_common(p)
     p.set_defaults(func=cmd_subs)
+
+    p = sub.add_parser(
+        "subs-apply",
+        help="sell every base plan in every country, priced from the Algerian anchor",
+    )
+    add_common(p)
+    p.add_argument("--products", default="pro_monthly,pro_yearly",
+                   help="comma-separated product ids; anything else is left untouched")
+    p.add_argument("--anchor", default="DZ",
+                   help="region whose live price is the anchor (default DZ)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="convert and print the plan, patch nothing")
+    p.set_defaults(func=cmd_subs_apply)
 
     p = sub.add_parser("upload", help="upload an AAB (and mapping) to a track")
     add_common(p)

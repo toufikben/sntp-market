@@ -9,11 +9,11 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "probe = تحقق المصادقة فقط · listing = تعبئة الصفحة · upload = رفع AAB · all = الكل"
+        description: "probe = تحقق المصادقة فقط · subs = بيع الخطط في كل الدول · listing = تعبئة الصفحة · upload = رفع AAB · all = الكل"
         required: true
         default: all
         type: choice
-        options: [probe, listing, upload, all]
+        options: [probe, subs, listing, upload, all]
       track:
         description: "مسار الرفع (internal = الاختبار الداخلي)"
         required: true
@@ -30,6 +30,11 @@ on:
         description: "dir=language، مثال ar=ar,fr=fr-FR,en=en-US"
         required: false
         default: ar=ar,fr=fr-FR,en=en-US
+      dry_run:
+        description: "مع subs: اطبع الخطة ولا تعدّل شيئاً"
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   publish:
@@ -57,6 +62,15 @@ jobs:
       - name: Probe subscription availability
         continue-on-error: true
         run: python scripts/play_publish.py subs --package "$PACKAGE"
+
+      # The reviewer's country is not Algeria. A code redeemable only there is a
+      # code that does not work, and the same reviewer sees every Upgrade button
+      # greyed out. Idempotent: the anchor is read from the live DZ price each run.
+      - name: Sell the plans in every country
+        if: ${{ inputs.stage == 'subs' }}
+        run: |
+          python scripts/play_publish.py subs-apply --package "$PACKAGE" \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
 
       - name: Set up JDK 17
         if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
@@ -139,7 +153,7 @@ jobs:
             ${MAPPING:+--mapping "$MAPPING"} \
             --track "${{ inputs.track }}" \
             --status "${{ inputs.release_status }}" \
-            --release-name "0.1.0" \
+            --release-name "0.1.1" \
             --retain-existing \
             --release-notes-file ar=store/listing/ar/whats_new.txt \
             --release-notes-file fr-FR=store/listing/fr/whats_new.txt \
