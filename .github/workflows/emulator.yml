@@ -1,0 +1,105 @@
+name: Emulator UI tests
+
+# The only job in this repo that runs the app on a real Android device image.
+# Unit tests run on the JVM and prove the arithmetic; this proves the screens
+# paint, the intro walks, the paid badge is beside its disclosure, and the app
+# survives a first launch — which is the sequence a Play reviewer runs.
+#
+# No secrets are required to pass: the app is designed to fall back to its offline
+# seed when the network is absent, so the emulator image has no Google account and
+# no Supabase reachability guarantee. A run that needs the server to succeed would
+# be a flaky run.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    # The emulator image alone takes ~10 minutes to boot on a cold runner.
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
+      # Deliberately empty Supabase values: the emulator has no reason to reach a
+      # live project from a PR, and an empty URL is the app's documented offline
+      # mode rather than an accident.
+      - name: Write secrets.properties (offline)
+        run: |
+          {
+            echo "SUPABASE_URL="
+            echo "SUPABASE_ANON_KEY="
+            echo "MARKET_SLUG=sntp-el-hamiz"
+            echo "PLAY_INTEGRITY_PROJECT_NUMBER=0"
+          } > secrets.properties
+
+      # KVM is available on GitHub-hosted ubuntu runners; this is what makes an
+      # x86_64 image boot in seconds instead of timing out.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run instrumented tests on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          # A phone-shaped device, because the layouts here are phone layouts and
+          # a tablet changes which column wins.
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back none -camera-front none
+          script: |
+            set -o pipefail
+            mkdir -p artifacts
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace 2>&1 | tee emulator.log
+            rc=$?
+            # Captured inside the runner, because the emulator is torn down the
+            # moment this step ends — a later step would screencap nothing.
+            adb exec-out screencap -p > artifacts/screen.png || true
+            adb logcat -d > artifacts/logcat.txt || true
+            adb shell dumpsys activity top > artifacts/activity.txt || true
+            exit $rc
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-report
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            emulator.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload device artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-device-artifacts
+          path: artifacts/
+          retention-days: 7
+          if-no-files-found: ignore

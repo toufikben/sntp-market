@@ -93,6 +93,13 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        // The emulator suite renders real composables; animations would make
+        // every waitUntil a race. Disabling them is what the docs recommend for
+        // Compose UI tests.
+        animationsDisabled = true
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
@@ -128,6 +135,11 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
