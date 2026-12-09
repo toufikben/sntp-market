@@ -139,10 +139,13 @@ fun UpgradeSheet(
             Text(
                 text = when {
                     buyError -> stringResource(R.string.upgrade_failed)
-                    // Already Pro without a Play SKU (the first-500 promo, or an
-                    // admin grant). Neither row is the one they hold, and selling
-                    // them a second Pro would be charging for something they have.
-                    tier != Tier.FREE && activeSku == null -> stringResource(R.string.upgrade_already_pro)
+                    // Already Pro — whether the tier came from a live Play
+                    // subscription or a grant (the first-500 promo, an admin
+                    // grant). Both rows are disabled in that state, and a paying
+                    // subscriber used to fall through to the free-tier note below
+                    // and be told «الخطة المجانية تشمل…» while their money was
+                    // being taken.
+                    tier != Tier.FREE -> stringResource(R.string.upgrade_already_pro)
                     // Play answered but no product carries a usable offer, so no row
                     // can actually be bought. "Not activated" is the honest message;
                     // "check your connection" would send the user chasing a network

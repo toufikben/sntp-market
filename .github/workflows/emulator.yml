@@ -72,16 +72,14 @@ jobs:
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -camera-back none -camera-front none
           script: |
-            set -o pipefail
-            mkdir -p artifacts
-            ./gradlew :app:connectedDebugAndroidTest --stacktrace 2>&1 | tee emulator.log
-            rc=$?
-            # Captured inside the runner, because the emulator is torn down the
-            # moment this step ends — a later step would screencap nothing.
-            adb exec-out screencap -p > artifacts/screen.png || true
-            adb logcat -d > artifacts/logcat.txt || true
-            adb shell dumpsys activity top > artifacts/activity.txt || true
-            exit $rc
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace > emulator.log 2>&1; rc=$?; mkdir -p artifacts; adb exec-out screencap -p > artifacts/screen.png || true; adb logcat -d > artifacts/logcat.txt || true; adb shell dumpsys activity top > artifacts/activity.txt || true; exit $rc
+
+      # The emulator-runner runs each script line in its own shell, so the rc from
+      # the Gradle call has to be captured and re-raised inside one line — the
+      # first version lost it and reported a failing suite as success.
+      - name: Show the test log on failure
+        if: failure()
+        run: tail -n 200 emulator.log || true
 
       - name: Upload test report
         if: always()

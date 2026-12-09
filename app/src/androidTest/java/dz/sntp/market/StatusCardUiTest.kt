@@ -1,5 +1,9 @@
 package dz.sntp.market
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -8,6 +12,7 @@ import dz.sntp.market.data.model.Freshness
 import dz.sntp.market.data.model.MarketState
 import dz.sntp.market.data.model.MarketStatus
 import dz.sntp.market.data.model.Source
+import dz.sntp.market.ui.DetailRows
 import dz.sntp.market.ui.StatusCard
 import dz.sntp.market.ui.UiState
 import dz.sntp.market.ui.theme.SntpTheme
@@ -17,10 +22,14 @@ import org.junit.runner.RunWith
 
 /**
  * "The app never lies" is the whole product, and the status card is where that
- * promise is either kept or broken. These tests render the real card on a device
- * and assert the four public verdicts and the source line under each one, because
- * the failure mode that matters is not a crash: it is a card that says "open"
- * when nobody confirmed it.
+ * promise is either kept or broken. These tests render the real card and the
+ * detail rows under it on a device and assert the four public verdicts and the
+ * source line beneath each one, because the failure mode that matters is not a
+ * crash: it is a card that says «مفتوح» when nobody confirmed it.
+ *
+ * The source line lives in [DetailRows], not in the hero, so both composables are
+ * rendered the way the Today screen renders them — asserting the hero alone would
+ * have tested a screen the user never sees.
  */
 @RunWith(AndroidJUnit4::class)
 class StatusCardUiTest {
@@ -51,7 +60,12 @@ class StatusCardUiTest {
 
     private fun render(state: MarketState) {
         compose.setContent {
-            SntpTheme(darkTheme = false) { StatusCard(UiState(state = state, loading = false)) }
+            SntpTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    StatusCard(UiState(state = state, loading = false, configured = true))
+                    DetailRows(UiState(state = state, loading = false, configured = true))
+                }
+            }
         }
     }
 
@@ -70,8 +84,8 @@ class StatusCardUiTest {
 
     /**
      * The one that used to be wrong: a seed row with no confirmation must never
-     * print "open". It shows the usual timetable, the verdict "unconfirmed", and
-     * the source line that says the timetable is where this came from.
+     * print «مفتوح». It shows the usual timetable, the verdict «غير مؤكد», and the
+     * source line that says the timetable is where this came from.
      */
     @Test
     fun seedStateIsUnconfirmedAndNeverClaimsOpen() {
@@ -120,22 +134,14 @@ class StatusCardUiTest {
                 closes = "11:00",
             ),
         )
-        // "usual: 05:00 - 11:00" — never the bare "opens 05:00" a confirmed row
+        // «المعتاد: 05:00 — 11:00» — never the bare «يفتح 05:00» a confirmed row
         // uses. The exact string carries bidi isolates, so match the prefix.
         compose.onNodeWithText("المعتاد:", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun detailsSectionIsAlwaysPresent() {
-        compose.setContent {
-            SntpTheme(darkTheme = false) {
-                val s = state(MarketStatus.OPEN, Source.ADMIN)
-                androidx.compose.foundation.layout.Column {
-                    StatusCard(UiState(state = s, loading = false))
-                    dz.sntp.market.ui.DetailRows(UiState(state = s, loading = false))
-                }
-            }
-        }
+        render(state(MarketStatus.OPEN, Source.ADMIN))
         compose.onNodeWithText("تفاصيل اليوم").assertIsDisplayed()
     }
 }

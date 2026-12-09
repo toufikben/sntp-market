@@ -63,10 +63,12 @@ class AdsScreenUiTest {
                 )
             }
         }
-        // Three cards means three badges and three captions, not one shared
-        // header at the top of the list.
+        // Three cards means three badges, not one shared header at the top.
         assertEquals(3, compose.onAllNodesWithText("VIP").fetchSemanticsNodes().size)
-        assertEquals(3, compose.onAllNodesWithText("إعلان مدفوع").fetchSemanticsNodes().size)
+        // The caption is four: one per card plus the list header, which repeats
+        // the same disclosure on purpose. Anything below four means a card was
+        // promoted without saying it was paid.
+        assertEquals(4, compose.onAllNodesWithText("إعلان مدفوع").fetchSemanticsNodes().size)
     }
 
     @Test
