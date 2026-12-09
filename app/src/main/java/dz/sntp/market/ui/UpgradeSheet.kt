@@ -1,5 +1,6 @@
 package dz.sntp.market.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -137,28 +138,41 @@ fun UpgradeSheet(
 
             Spacer(Modifier.height(SntpDimens.md))
             Text(
-                text = when {
-                    buyError -> stringResource(R.string.upgrade_failed)
-                    // Already Pro — whether the tier came from a live Play
-                    // subscription or a grant (the first-500 promo, an admin
-                    // grant). Both rows are disabled in that state, and a paying
-                    // subscriber used to fall through to the free-tier note below
-                    // and be told «الخطة المجانية تشمل…» while their money was
-                    // being taken.
-                    tier != Tier.FREE -> stringResource(R.string.upgrade_already_pro)
-                    // Play answered but no product carries a usable offer, so no row
-                    // can actually be bought. "Not activated" is the honest message;
-                    // "check your connection" would send the user chasing a network
-                    // that is fine.
-                    billingReady && !productsKnown -> stringResource(R.string.upgrade_unavailable)
-                    billingReady -> stringResource(R.string.upgrade_free_note)
-                    else -> stringResource(R.string.upgrade_unavailable)
-                },
+                text = stringResource(upgradeCaptionRes(buyError, billingReady, productsKnown, tier)),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (buyError) SntpColors.Closed else SntpColors.TextSecondary,
             )
         }
     }
+}
+
+/**
+ * Which sentence the sheet prints under the two plan cards.
+ *
+ * Kept as a pure function of its inputs, not inline in the composable, because
+ * this is the one line in the app that can tell a user something untrue about
+ * their own money. It used to key «already Pro» on `activeSku == null`, so a
+ * subscriber paying through Play fell through to the free-plan caption. That is
+ * a logic bug, and here it is testable on the JVM instead of only on a device.
+ */
+@StringRes
+internal fun upgradeCaptionRes(
+    buyError: Boolean,
+    billingReady: Boolean,
+    productsKnown: Boolean,
+    tier: Tier,
+): Int = when {
+    buyError -> R.string.upgrade_failed
+    // Already Pro — whether the tier came from a live Play subscription or a
+    // grant (the first-500 promo, an admin grant). Both rows are disabled in that
+    // state, so the free-plan caption would be wrong on someone who is paying.
+    tier != Tier.FREE -> R.string.upgrade_already_pro
+    // Play answered but no product carries a usable offer, so no row can actually
+    // be bought. "Not activated" is the honest message; "check your connection"
+    // would send the user chasing a network that is fine.
+    billingReady && !productsKnown -> R.string.upgrade_unavailable
+    billingReady -> R.string.upgrade_free_note
+    else -> R.string.upgrade_unavailable
 }
 
 @Composable
