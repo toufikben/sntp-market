@@ -3,6 +3,7 @@ package dz.sntp.market.data.repo
 import android.content.Context
 import dz.sntp.market.data.local.Prefs
 import dz.sntp.market.data.model.AdItem
+import dz.sntp.market.data.model.AdRequest
 import dz.sntp.market.data.model.AnnouncementRow
 import dz.sntp.market.data.model.ForecastRow
 import dz.sntp.market.data.model.ForecastSummary
@@ -571,6 +572,52 @@ class MarketRepository(
         client.post("rpc/$name", bodyJson, bearer)
     }
 
+    // ------------------------------------------------------- advertiser ads
+    // The request/activate cycle lives entirely behind edge functions:
+    // request-ad verifies shop ownership from the JWT + linked device, and
+    // admin-ads re-checks the admin role server-side before anything writes.
+
+    /** True when the caller's profile carries the admin role. Decided by `is_admin()`. */
+    suspend fun loadIsAdmin(session: String?): Boolean {
+        if (!isConfigured || session.isNullOrBlank()) return false
+        return rpc("is_admin", "{}", session).getOrNull()?.trim().equals("true")
+    }
+
+    /** Asks for an ad for [shopId]. Server answers "already pending" on a second tap. */
+    suspend fun requestAd(shopId: String, session: String?): Result<String> {
+        if (!isConfigured) return Result.failure(IllegalStateException("not configured"))
+        if (session.isNullOrBlank()) return Result.failure(IllegalStateException("no session"))
+        // Shop ids are server-issued slugs (letters, digits, dashes): no JSON
+        // escaping needed, and refusing anything else keeps the body honest.
+        require(shopId.matches(Regex("[A-Za-z0-9_-]+"))) { "bad shop id" }
+        val body = "{\"shop_id\":\"$shopId\"}"
+        return postFunction("request-ad", body, session)
+    }
+
+    /** Pending advertiser requests, owner only. Empty for everyone else. */
+    suspend fun loadPendingAdRequests(session: String?): List<AdRequest> {
+        if (!isConfigured || session.isNullOrBlank()) return emptyList()
+        val body = postFunction("admin-ads", "{\"action\":\"list\"}", session).getOrNull()
+            ?: return emptyList()
+        return runCatching {
+            Json { ignoreUnknownKeys = true }.decodeFromString<List<AdRequest>>(body)
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun activateAdRequest(id: Long, session: String?): Result<String> {
+        if (!isConfigured || session.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("unavailable"))
+        }
+        return postFunction("admin-ads", "{\"action\":\"activate\",\"id\":$id}", session)
+    }
+
+    suspend fun rejectAdRequest(id: Long, session: String?): Result<String> {
+        if (!isConfigured || session.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("unavailable"))
+        }
+        return postFunction("admin-ads", "{\"action\":\"reject\",\"id\":$id}", session)
+    }
+
     // -------------------------------------------------------------- sponsors
 
     /** Paid placements, already filtered by RLS to active and unexpired. */
@@ -677,6 +724,7 @@ fun ShopDto.toDomain() = Shop(
     descriptionFr = descriptionFr,
     imagePath = imagePath,
     tags = tags,
+    ownerDevice = ownerDevice,
 )
 
 @kotlinx.serialization.Serializable

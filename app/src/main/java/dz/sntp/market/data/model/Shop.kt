@@ -30,6 +30,8 @@ data class ShopDto(
     @SerialName("description_fr") val descriptionFr: String? = null,
     @SerialName("image_path") val imagePath: String? = null,
     @SerialName("tags") val tags: List<String> = emptyList(),
+    /** Device recorded as the shop's owner at approval; drives "request an ad". */
+    @SerialName("owner_device") val ownerDevice: String? = null,
 )
 
 data class Shop(
@@ -46,6 +48,7 @@ data class Shop(
     val descriptionFr: String? = null,
     val imagePath: String? = null,
     val tags: List<String> = emptyList(),
+    val ownerDevice: String? = null,
 ) {
     val hasPhone: Boolean get() = !phone.isNullOrBlank()
     /** No pin means no directions button; a fake map is worse than none. */
@@ -85,4 +88,7 @@ enum class VoteMessage {
     ALREADY_VOTED,
     RATE_LIMITED,
     FAILED,
+    AD_REQUESTED,
+    AD_REQUEST_PENDING,
+    AD_REQUEST_FAILED,
 }

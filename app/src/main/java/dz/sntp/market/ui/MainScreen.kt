@@ -458,7 +458,16 @@ private fun MainContent(
                                 SponsorSlot(sponsor = ui.sponsors.firstOrNull { it.slot == 2 })
                             }
                         }
-                        4 -> ScrollTab { AdsScreen(ui.adItems, ui.adsUnreachable, onRefresh = { vm.refresh() }) }
+                        4 -> ScrollTab {
+                            AdsScreen(
+                                ui.adItems,
+                                ui.adsUnreachable,
+                                onRefresh = { vm.refresh() },
+                                adminRequests = ui.pendingAdRequests,
+                                onActivateAd = { vm.activateAdRequest(it) },
+                                onRejectAd = { vm.rejectAdRequest(it) },
+                            )
+                        }
                     }
                 }
 
@@ -543,6 +552,9 @@ private fun MainContent(
                         detailShop = null
                         vm.showClaimShop(shop.id, shop.name)
                     },
+                    ownShop = shop.ownerDevice != null &&
+                        shop.ownerDevice == ui.myDeviceId,
+                    onRequestAd = { vm.requestAd(shop.id) },
                 )
             }
         }
@@ -1047,6 +1059,9 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         // refusal (device blocked, market unknown) was never queued, so inviting a
         // retry promised an action that could not work.
         VoteMessage.FAILED -> R.string.vote_failed
+        VoteMessage.AD_REQUESTED -> R.string.ad_request_sent
+        VoteMessage.AD_REQUEST_PENDING -> R.string.ad_request_pending
+        VoteMessage.AD_REQUEST_FAILED -> R.string.ad_request_failed
     }
     val (icon, foreground, background) = when (message) {
         VoteMessage.SENT -> Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
@@ -1060,6 +1075,12 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.RATE_LIMITED ->
             Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
         VoteMessage.FAILED ->
+            Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
+        VoteMessage.AD_REQUESTED ->
+            Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
+        VoteMessage.AD_REQUEST_PENDING ->
+            Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.AD_REQUEST_FAILED ->
             Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
     }
     LaunchedEffect(message) {

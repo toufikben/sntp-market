@@ -36,6 +36,26 @@ data class AdItem(
 )
 
 /**
+ * One advertiser's pending ad request, as the admin-ads `list` action returns
+ * it. Only ever fetched when the caller is an admin: RLS on ad_requests is
+ * admin-only, so a normal user's identical request comes back empty.
+ */
+@Serializable
+data class AdRequest(
+    @SerialName("id") val id: Long = 0,
+    @SerialName("shop_id") val shopId: String = "",
+    @SerialName("advertiser_name") val advertiserName: String = "",
+    @SerialName("title") val title: String = "",
+    @SerialName("description") val description: String? = null,
+    @SerialName("image_path") val imagePath: String? = null,
+    @SerialName("phone") val phone: String? = null,
+    @SerialName("whatsapp") val whatsapp: String? = null,
+    @SerialName("days") val days: Int = 10,
+    @SerialName("nationwide") val nationwide: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/**
  * Defense in depth: even if RLS is broken or the server returns a stale cache,
  * an item without a live campaign window never reaches the UI.
  *

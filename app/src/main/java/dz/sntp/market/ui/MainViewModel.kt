@@ -58,6 +58,12 @@ data class UiState(
      */
     val historyCached: Boolean = false,
     val pendingVotes: Int = 0,
+    /** True when this device's profile carries the admin role - gates the review queue UI. */
+    val isAdmin: Boolean = false,
+    /** Advertiser ad requests awaiting the owner's activation. Admin only. */
+    val pendingAdRequests: List<dz.sntp.market.data.model.AdRequest> = emptyList(),
+    /** This install's stable device id, to recognise the caller's own shops. */
+    val myDeviceId: String = "",
     val voting: Boolean = false,
     val toast: VoteMessage? = null,
     val configured: Boolean = false,
@@ -348,6 +354,26 @@ class MainViewModel : ViewModel() {
             val left = PendingVotes.count(app)
             if (left != _ui.value.pendingVotes) {
                 _ui.update { it.copy(pendingVotes = left) }
+            }
+
+            // The review queue exists only for the admin profile. is_admin() is
+            // asked over RPC with the caller's own JWT, and the pending list
+            // only loads when it answers true - for everyone else RLS would
+            // return empty anyway, but asking costs a round trip nobody needs.
+            val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            val admin = repo.loadIsAdmin(session)
+            _ui.update {
+                it.copy(
+                    isAdmin = admin,
+                    myDeviceId = prefs.deviceId,
+                    pendingAdRequests = if (admin) it.pendingAdRequests else emptyList(),
+                )
+            }
+            if (admin) {
+                val pending = repo.loadPendingAdRequests(session)
+                if (generation == refreshGeneration) {
+                    _ui.update { it.copy(pendingAdRequests = pending) }
+                }
             }
 
             // The widget shows the same cached row the screen does, so a refresh is
@@ -647,6 +673,45 @@ class MainViewModel : ViewModel() {
             } finally {
                 _ui.update { it.copy(feedbackSending = false) }
             }
+        }
+    }
+
+    /**
+     * One tap on the owner's own shop page asks for an ad. The server copies
+     * the shop's public fields into a pending request; nothing publishes until
+     * the admin activates it, which is what stops the button being a free
+     * billboard for whoever finds it.
+     */
+    fun requestAd(shopId: String) {
+        viewModelScope.launch {
+            val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            val result = repo.requestAd(shopId, session)
+            val errorText = result.exceptionOrNull()?.message.orEmpty()
+            val message = when {
+                result.isSuccess -> VoteMessage.AD_REQUESTED
+                errorText.contains("already pending") || errorText.contains("409") ->
+                    VoteMessage.AD_REQUEST_PENDING
+                else -> VoteMessage.AD_REQUEST_FAILED
+            }
+            showToast(message)
+        }
+    }
+
+    /** Owner only: publish a pending advertiser request. Re-checks admin server-side. */
+    fun activateAdRequest(id: Long) {
+        viewModelScope.launch {
+            val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            repo.activateAdRequest(id, session)
+            refresh()
+        }
+    }
+
+    /** Owner only: refuse a pending advertiser request. */
+    fun rejectAdRequest(id: Long) {
+        viewModelScope.launch {
+            val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            repo.rejectAdRequest(id, session)
+            refresh()
         }
     }
 

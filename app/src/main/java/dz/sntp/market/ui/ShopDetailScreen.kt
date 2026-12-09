@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +63,14 @@ fun ShopDetailScreen(
     onUnlock: () -> Unit = {},
     /** Opens the ownership-claim dialog. Every claim is reviewed; nothing publishes. */
     onClaim: () -> Unit = {},
+    /**
+     * True when this device is the shop's recorded owner. Only then is the ad
+     * request offered - the server re-checks the same fact, so showing the
+     * button is a courtesy, not the authorization.
+     */
+    ownShop: Boolean = false,
+    /** Asks the server to queue an ad for this shop. Null hides the action entirely. */
+    onRequestAd: (() -> Unit)? = null,
 ) {
     val handler = LocalUriHandler.current
     val context = LocalContext.current
@@ -289,6 +298,19 @@ fun ShopDetailScreen(
                     text = stringResource(R.string.shop_claim),
                     onClick = onClaim,
                     style = SntpButtonStyle.Ghost,
+                )
+            }
+        }
+
+        if (ownShop && onRequestAd != null) {
+            Spacer(Modifier.height(12.dp))
+            SntpCard {
+                SntpButton(
+                    text = stringResource(R.string.ad_request_shop),
+                    icon = Icons.Filled.Star,
+                    onClick = onRequestAd,
+                    style = SntpButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

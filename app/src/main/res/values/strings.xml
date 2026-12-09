@@ -316,4 +316,12 @@
     <string name="settings_title_a11y">الإعدادات</string>
     <string name="tab_a11y_today">اليوم</string>
     <string name="pull_to_refresh_hint">اسحب للتحديث</string>
+    <string name="ad_request_shop">اطلب إعلاناً لهذا المحل</string>
+    <string name="ad_request_sent">وصل طلبك — سيظهر بعد موافقة الإدارة واستلام الدفع</string>
+    <string name="ad_request_pending">لديك طلب قيد المراجعة لهذا المحل حالياً</string>
+    <string name="ad_request_failed">تعذّر إرسال الطلب. تحقق من اتصالك وحاول مجدداً</string>
+    <string name="ad_admin_title">طلبات إعلانات بانتظار موافقتك</string>
+    <string name="ad_admin_activate">تفعيل</string>
+    <string name="ad_admin_reject">رفض</string>
+    <string name="ad_admin_days">المدة: %1$d أيام</string>
 </resources>
