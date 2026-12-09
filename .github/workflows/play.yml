@@ -13,7 +13,7 @@ on:
         required: true
         default: all
         type: choice
-        options: [probe, subs, listing, upload, all]
+        options: [probe, subs, listing, upload, promote, all]
       track:
         description: "مسار الرفع (internal = الاختبار الداخلي)"
         required: true
@@ -35,6 +35,11 @@ on:
         required: false
         default: false
         type: boolean
+      version_code:
+        description: "مع promote: رمز الإصدار الموجود المراد نقله لمسار آخر"
+        required: false
+        default: "6"
+        type: string
 
 jobs:
   publish:
@@ -120,6 +125,16 @@ jobs:
       - name: Assemble signed release AAB
         if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
         run: ./gradlew bundleRelease --stacktrace
+
+      # Move an already-uploaded versionCode to another track (e.g. internal ->
+      # alpha for closed testing) without rebuilding the AAB.
+      - name: Promote existing release to track
+        if: ${{ inputs.stage == 'promote' }}
+        run: |
+          python scripts/play_publish.py promote --package "$PACKAGE" \
+            --version-code "${{ inputs.version_code }}" \
+            --track "${{ inputs.track }}" \
+            --status "${{ inputs.release_status }}"
 
       # Fill the listing. Images are deleted then re-uploaded, so re-running is
       # idempotent: no duplicate icons, no duplicate screenshot sets. A locale
