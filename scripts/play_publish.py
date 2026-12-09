@@ -59,6 +59,10 @@ PACKAGE = "dz.sntp.market"
 VALID_STATUSES = ("draft", "inProgress", "halted", "completed")
 LOCALES = ("ar", "fr", "en")
 IMAGE_CAP = 15 * 1024 * 1024  # edits.images.upload maxSize, verified
+# Yearly ceiling = monthly ceiling x this. 9, not 12: the DZ anchor itself is
+# 9000 vs 1000x12, i.e. three months free, and the ceiling must keep that ratio
+# instead of selling a year at the monthly cap.
+YEARLY_MONTHS = 9
 
 
 class ShadowedRetention(Exception):
@@ -380,9 +384,65 @@ def cmd_subs_apply(args) -> None:
 
     Only `basePlans` is in the update mask. Subscription offers (the 30-day free
     trial the promo code relies on) are separate resources and are not touched.
+
+    A raw conversion is not a price. 1000 DZD converts to about $7.22, which is
+    above the point where a stranger buys an app they have never heard of and
+    above every local competitor in the markets this app could plausibly reach.
+    So each generated price is clamped to a per-currency ceiling before it is
+    sent, and the clamp is logged: a price is a business decision, and silently
+    passing through whatever the exchange rate said is how a good product gets
+    filed under "too expensive" in a store nobody revisits.
+
+    The ceiling is per currency *and* per plan length. A yearly plan capped at the
+    monthly ceiling would sell twelve months for the price of one, so the yearly
+    ceiling is the monthly ceiling times [YEARLY_MONTHS] — the same "three months
+    free" ratio the Algerian anchor already carries (9000 / 12 vs 1000).
     """
     s = make_session(args.key)
     products = [p.strip() for p in args.products.split(",") if p.strip()]
+
+    def parse_ceilings(spec: str) -> Dict[str, Dict[str, Any]]:
+        out: Dict[str, Dict[str, Any]] = {}
+        for pair in spec.split(","):
+            if "=" not in pair:
+                continue
+            cur, amount = pair.split("=", 1)
+            whole, _, frac = amount.strip().partition(".")
+            out[cur.strip().upper()] = {
+                "currencyCode": cur.strip().upper(),
+                "units": whole or "0",
+                "nanos": int((frac or "0").ljust(2, "0")[:2]) * 10_000_000,
+            }
+        return out
+
+    monthly_ceilings = parse_ceilings(args.max_price)
+    yearly_ceilings = parse_ceilings(args.max_price_yearly) if args.max_price_yearly else {
+        cur: {
+            "currencyCode": cur,
+            "units": str(int(cap["units"]) * YEARLY_MONTHS + int(cap["nanos"] / 1e9 * YEARLY_MONTHS)),
+            "nanos": 0,
+        }
+        for cur, cap in monthly_ceilings.items()
+    }
+
+    def clamped(
+        region_price: Dict[str, Any], label: str, yearly: bool
+    ) -> Dict[str, Any]:
+        """The generated price, or the ceiling if it is dearer. Anchor never moves."""
+        cap = (yearly_ceilings if yearly else monthly_ceilings).get(
+            (region_price.get("currencyCode") or "").upper()
+        )
+        if not cap:
+            return region_price
+        value = int(region_price.get("units", "0")) + int(region_price.get("nanos", 0)) / 1e9
+        limit = int(cap["units"]) + cap["nanos"] / 1e9
+        if value > limit:
+            log(
+                f"    {label}: {region_price.get('currencyCode')} {value:.2f} "
+                f"-> {cap['units']}.{cap['nanos'] // 10_000_000:02d} (ceiling)"
+            )
+            return dict(cap)
+        return region_price
 
     r = s.get(f"{BASE}/{args.package}/subscriptions", params={"pageSize": 100})
     data = check(r, "monetization.subscriptions.list")
@@ -399,6 +459,9 @@ def cmd_subs_apply(args) -> None:
         log(f"subscription {product_id}")
         version = None
         for bp in sub.get("basePlans", []):
+            yearly = "YEAR" in (bp.get("autoRenewingBasePlanType") or {}).get(
+                "billingPeriodDuration", ""
+            ).upper()
             anchor = next(
                 (rc for rc in bp.get("regionalConfigs", []) if rc.get("regionCode") == args.anchor),
                 None,
@@ -427,7 +490,7 @@ def cmd_subs_apply(args) -> None:
                         "regionCode": region,
                         # The anchor keeps its exact number: a round trip through
                         # the converter must not turn 1000 DZD into 1000.01.
-                        "price": price if region == args.anchor else region_price,
+                        "price": price if region == args.anchor else clamped(region_price, region, yearly),
                         "newSubscriberAvailability": True,
                     }
                 )
@@ -438,8 +501,16 @@ def cmd_subs_apply(args) -> None:
 
             bp["regionalConfigs"] = configs
             bp["otherRegionsConfig"] = {
-                "usdPrice": other.get("usdPrice") or {"currencyCode": "USD", "units": "5"},
-                "eurPrice": other.get("eurPrice") or {"currencyCode": "EUR", "units": "5"},
+                "usdPrice": clamped(
+                    other.get("usdPrice") or {"currencyCode": "USD", "units": "5"},
+                    "USD-new",
+                    yearly,
+                ),
+                "eurPrice": clamped(
+                    other.get("eurPrice") or {"currencyCode": "EUR", "units": "5"},
+                    "EUR-new",
+                    yearly,
+                ),
                 "newSubscriberAvailability": True,
             }
             # Output-only: sending them back is rejected or ignored depending on
@@ -760,6 +831,15 @@ def main() -> None:
                    help="comma-separated product ids; anything else is left untouched")
     p.add_argument("--anchor", default="DZ",
                    help="region whose live price is the anchor (default DZ)")
+    p.add_argument("--max-price",
+                   default="USD=4.99,EUR=4.99,GBP=4.49,CAD=6.99,AUD=7.99,CHF=4.99,"
+                           "SAR=18.99,AED=18.99,QAR=18.99,KWD=1.49,BHD=1.99,OMR=1.99,"
+                           "JOD=3.49,ILS=17.99,TRY=149.99,MAD=49.99,TND=14.99,LYD=22.99,"
+                           "MRU=179.99,EGP=149.99",
+                   help="per-currency ceiling as CUR=AMOUNT; generated prices above it "
+                        "are clamped, so a conversion cannot price the app out of a market")
+    p.add_argument("--max-price-yearly", default="",
+                   help="yearly ceilings CUR=AMOUNT...; empty derives them as monthly x9")
     p.add_argument("--dry-run", action="store_true",
                    help="convert and print the plan, patch nothing")
     p.set_defaults(func=cmd_subs_apply)
