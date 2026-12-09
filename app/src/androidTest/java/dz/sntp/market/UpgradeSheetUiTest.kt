@@ -3,6 +3,7 @@ package dz.sntp.market
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dz.sntp.market.data.billing.BillingManager
 import dz.sntp.market.data.model.Tier
@@ -66,6 +67,16 @@ class UpgradeSheetUiTest {
     }
 
     /**
+     * The caption sits under both plan cards, and a bottom sheet opens half-height,
+     * so on a phone it is genuinely off-screen until the sheet is dragged. It is
+     * still present and reachable — which is the claim being tested — so the
+     * assertion scrolls to it instead of pretending it is visible on open.
+     */
+    private fun assertCaption(text: String) {
+        compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+    }
+
+    /**
      * The reviewer failure mode: a plan exists in the console but carries no offer
      * in this country, so `prices` is empty. The sheet must say payment is not
      * enabled, and must not blame the connection.
@@ -73,7 +84,7 @@ class UpgradeSheetUiTest {
     @Test
     fun noOfferMeansDisabledRowsAndAnHonestCaption() {
         render(prices = emptyMap())
-        compose.onNodeWithText("الدفع عبر Google Play لم يُفعّل لهذا الإصدار بعد.").assertIsDisplayed()
+        assertCaption("الدفع عبر Google Play لم يُفعّل لهذا الإصدار بعد.")
         compose.onNodeWithText(
             "لم يبدأ الدفع. تحقّق من اتصالك ومن تحديث تطبيق Google Play.",
         ).assertDoesNotExist()
@@ -90,22 +101,20 @@ class UpgradeSheetUiTest {
         render(tier = Tier.PRO, activeSku = BillingManager.SKU_PRO_MONTHLY)
         // The bug this pins: a paying subscriber fell through to the free-tier
         // caption and was told «الخطة المجانية تشمل…» while being charged.
-        compose.onNodeWithText("لديك Pro بالفعل — لا حاجة لاشتراك ثانٍ.").assertIsDisplayed()
+        assertCaption("لديك Pro بالفعل — لا حاجة لاشتراك ثانٍ.")
         compose.onNodeWithText("الخطة المجانية تشمل حالة اليوم والجدول والسجل.").assertDoesNotExist()
     }
 
     @Test
     fun grantedProWithoutASkuIsToldItAlreadyHasPro() {
         render(tier = Tier.PRO, activeSku = null)
-        compose.onNodeWithText("لديك Pro بالفعل — لا حاجة لاشتراك ثانٍ.").assertIsDisplayed()
+        assertCaption("لديك Pro بالفعل — لا حاجة لاشتراك ثانٍ.")
     }
 
     @Test
     fun failedPurchaseSaysItFailedRatherThanShowingACheckmark() {
         render(buyError = true)
-        compose.onNodeWithText(
-            "لم يبدأ الدفع. تحقّق من اتصالك ومن تحديث تطبيق Google Play.",
-        ).assertIsDisplayed()
+        assertCaption("لم يبدأ الدفع. تحقّق من اتصالك ومن تحديث تطبيق Google Play.")
     }
 
     @Test
