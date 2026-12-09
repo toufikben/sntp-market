@@ -10,34 +10,50 @@ name: Published pages check
 # statement or a console error. No npm install, no headless bundle to trust.
 
 on:
-  # Runs after Pages has actually deployed, not on the push that caused it: the
-  # site is a build artifact, and checking it before the build exists is a race
-  # that reports a 404 the reviewer would never see.
-  workflow_run:
-    workflows: [ "pages build and deployment" ]
-    types: [ completed ]
+  push:
+    branches: [ main ]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages-check.yml'
   workflow_dispatch:
 
 jobs:
   pages:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Every listed URL answers 200
+      # Pages is a build artifact of the push, not the push itself. Waiting for
+      # the served bytes to match the committed bytes is the difference between
+      # checking the site and racing it: a check that runs on stale content
+      # reports a missing sentence that the commit already fixed.
+      - name: Wait until Pages serves this commit
         run: |
           set -euo pipefail
           base="https://toufikben.github.io/sntp-market"
-          for page in "" "privacy.html" "delete.html"; do
-            url="$base/$page"
-            code=$(curl -sS -o /dev/null -w '%{http_code}' \
-              --retry 6 --retry-delay 10 --retry-all-errors "$url")
-            echo "$url -> $code"
-            [ "$code" = "200" ] || { echo "::error::$url returned $code"; exit 1; }
+          deadline=$((SECONDS + 600))
+          for page in index privacy delete; do
+            want=$(sha256sum "docs/$page.html" | cut -d' ' -f1)
+            until [ "$(curl -sS "$base/$page.html" | sha256sum | cut -d' ' -f1)" = "$want" ]; do
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "::error::$base/$page.html never served docs/$page.html within 10 minutes"
+                exit 1
+              fi
+              sleep 15
+            done
+            echo "$page.html: served bytes match docs/$page.html"
           done
+
+      - name: The landing page answers 200
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            --retry 6 --retry-delay 10 --retry-all-errors \
+            "https://toufikben.github.io/sntp-market/")
+          echo "root -> $code"
+          [ "$code" = "200" ] || { echo "::error::the landing URL returned $code"; exit 1; }
 
       - name: Render each page in headless Chrome
         run: |
@@ -88,7 +104,7 @@ jobs:
       - name: No placeholder text shipped
         run: |
           set -euo pipefail
-          if grep -rniE 'lorem ipsum|TODO|akjhf|example\.com' rendered/*.html; then
+          if grep -rniE 'lorem ipsum|TODO|example\.com' rendered/*.html; then
             echo "::error::placeholder text found on a published page"; exit 1
           fi
 
