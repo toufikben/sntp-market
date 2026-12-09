@@ -524,6 +524,23 @@ def cmd_subs_apply(args) -> None:
             )
 
         sub.pop("archived", None)
+        # Play rejects the patch outright without a listing in the app's default
+        # language, even when the mask only touches basePlans. Console-created
+        # products can come back with empty listings, so supply the default one
+        # (values match the strings the sheet shows) and keep any that exist.
+        listings = sub.get("listings") or []
+        if not any(l.get("languageCode", "").lower().startswith("ar") for l in listings):
+            title = "SNTP Pro — شهري" if not yearly else "SNTP Pro — سنوي"
+            listings.append(
+                {
+                    "languageCode": "ar",
+                    "title": title,
+                    "description": "بلا رعاية · أرقام المحلات · واتساب مباشر",
+                    "benefits": ["بلا رعاية", "أرقام المحلات", "واتساب مباشر"],
+                }
+            )
+            sub["listings"] = listings
+            log(f"  added default ar listing ({title})")
         if not version:
             log(f"  {product_id}: no base plan returned, nothing to widen")
             continue
