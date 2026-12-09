@@ -81,10 +81,15 @@ tap_text() {
 # the most recent dump; callers that need a fresh tree call dump() first.
 main_visible() {
   [ -f "$TMPUI" ] || return 1
+  # Require three tab labels at once. A single-label match is a false positive:
+  # onboarding page 4's body says «تبويب العروض», and that one word used to end
+  # dismissal there, leaving every frame a picture of the pager (run 48253323690:
+  # identical 01/02 frames were both onboarding page 4).
+  local hits=0
   for label in 'اليوم' 'الأسبوع' 'المحلات' 'السجل' 'العروض' "Aujourd" "Semaine" "Commerces" "Historique"; do
-    grep -Fq "$label" "$TMPUI" && return 0
+    if grep -Fq "$label" "$TMPUI"; then hits=$((hits + 1)); fi
   done
-  return 1
+  [ "$hits" -ge 3 ]
 }
 
 # True when any onboarding control is on screen. Same dump convention.
