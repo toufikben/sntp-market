@@ -194,6 +194,9 @@ class VoteRepository(
             } else {
                 // Never lose the trader's observation: it goes out on reconnect.
                 PendingVotes.enqueue(context, payload)
+                // And make "on reconnect" literal instead of "whenever the app
+                // next opens": the worker waits for a connection on its own.
+                dz.sntp.market.notify.PendingFlushWorker.enqueue(context)
                 // Count the attempt locally too, so the button cannot be farmed offline.
                 prefs.setLastVoteAt(nowMs)
                 VoteOutcome(true, true, VoteMessage.QUEUED)

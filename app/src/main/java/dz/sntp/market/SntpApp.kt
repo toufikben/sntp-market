@@ -69,6 +69,9 @@ class SntpApp : Application() {
         )
         voteRepository = VoteRepository(this, marketRepository, prefs, auth, integrity)
         entitlements = EntitlementRepository(prefs, marketRepository, auth)
+        // Votes recorded offline drain when connectivity returns, even if the
+        // app is never reopened. A no-op when the queue is empty.
+        dz.sntp.market.notify.PendingFlushWorker.enqueue(this)
     }
 
     companion object {

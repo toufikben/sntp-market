@@ -21,11 +21,15 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +49,8 @@ import dz.sntp.market.data.model.MarketState
 import dz.sntp.market.data.model.MarketStatus
 import dz.sntp.market.data.model.Source
 import dz.sntp.market.ui.components.IconTile
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
 import dz.sntp.market.ui.components.SectionHeader
 import dz.sntp.market.ui.components.SntpCard
 import dz.sntp.market.ui.components.SntpDivider
@@ -147,6 +154,15 @@ fun StatusCard(ui: UiState) {
                             color = SntpColors.TextOnDark.copy(alpha = 0.82f),
                         )
                     }
+                    countdownLine(s)?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = SntpColors.Amber,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
 
@@ -200,6 +216,47 @@ private fun statusText(s: MarketState): String = when (s.status) {
         stringResource(R.string.status_no_data)
     } else {
         stringResource(R.string.status_unknown)
+    }
+}
+
+/**
+ * "Closes in 2 h 15 min" under the confirmed closing time, ticking once a minute.
+ * Only for a confirmed OPEN/CLOSED: an unconfirmed row has no countdown to give,
+ * and inventing one from the usual timetable would dress a guess as a deadline.
+ * A target already past today yields nothing rather than wrapping to tomorrow -
+ * a stale "open" must not promise hours that are not there.
+ */
+@Composable
+private fun countdownLine(s: MarketState): String? {
+    val target = when (s.status) {
+        MarketStatus.OPEN -> s.closesAtLocal
+        MarketStatus.CLOSED -> s.opensAtLocal
+        MarketStatus.UNKNOWN -> return null
+    } ?: return null
+    val tick = remember(target, s.updatedAtEpochMs) { mutableLongStateOf(0L) }
+    LaunchedEffect(target) {
+        while (true) {
+            tick.longValue = System.currentTimeMillis()
+            kotlinx.coroutines.delay(30_000L)
+        }
+    }
+    // Read on every composition so the 30-second tick above recomposes this
+    // line; the value itself comes from the clock below.
+    @Suppress("UNUSED_EXPRESSION") tick.longValue
+    val t = MarketTime.parseTime(target) ?: return null
+    val delta = MarketTime.minutesOfDay(t) - MarketTime.nowMinutes()
+    if (delta <= 0) return null
+    val h = delta / 60
+    val m = delta % 60
+    val duration = when {
+        h > 0 && m > 0 -> stringResource(R.string.duration_hours_minutes, h, m)
+        h > 0 -> stringResource(R.string.duration_hours, h)
+        else -> stringResource(R.string.duration_minutes, m)
+    }
+    return if (s.status == MarketStatus.OPEN) {
+        stringResource(R.string.closes_in, duration)
+    } else {
+        stringResource(R.string.opens_in, duration)
     }
 }
 
@@ -326,6 +383,33 @@ fun DetailRows(ui: UiState) {
                 background = if (!ui.configured) SntpColors.ClosedBg else SntpColors.UnknownBg,
             )
         }
+
+        // Traders forward the day's verdict to each other on WhatsApp more than
+        // they open an app twice. The share text carries the same source-qualified
+        // sentence the card shows - never a bare "open".
+        val shareContext = LocalContext.current
+        val statusLine = statusText(s)
+        val timeLine = primaryTimeLine(s).orEmpty()
+        Spacer(Modifier.height(14.dp))
+        SntpButton(
+            text = stringResource(R.string.share_today),
+            icon = Icons.Filled.Share,
+            style = SntpButtonStyle.Secondary,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val text = shareContext.getString(R.string.share_today_text, statusLine, timeLine)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, text)
+                }
+                runCatching {
+                    shareContext.startActivity(
+                        android.content.Intent.createChooser(send, null)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            },
+        )
     }
 }
 

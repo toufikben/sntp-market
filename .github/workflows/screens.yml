@@ -94,6 +94,21 @@ jobs:
             adb shell pm grant dz.sntp.market.debug android.permission.ACCESS_FINE_LOCATION || true
             adb shell pm grant dz.sntp.market.debug android.permission.ACCESS_COARSE_LOCATION || true
             ./scripts/store-shots.sh
+            # Second pass in light mode: the listing ships dark frames, but the
+            # light theme is what most traders' phones show by day, and a broken
+            # light palette (the amber-on-cream class of bug) would otherwise
+            # only be seen by users. Fresh install so onboarding replays cleanly.
+            mkdir -p store-assets/dark
+            mv store-assets/*.png store-assets/dark/ 2>/dev/null || true
+            adb shell cmd uimode night no
+            adb uninstall dz.sntp.market.debug || true
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell pm grant dz.sntp.market.debug android.permission.POST_NOTIFICATIONS || true
+            adb shell pm grant dz.sntp.market.debug android.permission.ACCESS_FINE_LOCATION || true
+            adb shell pm grant dz.sntp.market.debug android.permission.ACCESS_COARSE_LOCATION || true
+            ./scripts/store-shots.sh
+            mkdir -p store-assets/light
+            mv store-assets/*.png store-assets/light/ 2>/dev/null || true
             adb uninstall dz.sntp.market.debug || true
 
       - name: Upload screenshots

@@ -793,8 +793,14 @@ private fun MarketTopBar(
     }
 }
 
+@OptIn(androidx.compose.material3.pulltorefresh.ExperimentalMaterial3Api::class)
 @Composable
 private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = ui.loading,
+        onRefresh = { vm.refresh() },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     Column(
         Modifier
             .fillMaxSize()
@@ -829,6 +835,7 @@ private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
         )
         Spacer(Modifier.height(28.dp))
     }
+    }
 }
 
 @Composable
@@ -847,25 +854,71 @@ private fun ScrollTab(content: @Composable () -> Unit) {
 
 @Composable
 private fun LoadingScreen() {
-    Box(
-        modifier = Modifier.fillMaxSize().background(SntpColors.Sand),
-        contentAlignment = Alignment.Center,
+    // A skeleton in the shape of the screen it precedes, not a spinner over a
+    // blank page: the trader's first sight of the app should already look like
+    // the answer - hero on top, details under it - and settle into place when
+    // the state arrives instead of swapping a void for a card.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SntpColors.Sand)
+            .padding(horizontal = 20.dp),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            BrandMark(size = 60.dp)
-            Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BrandMark(size = 40.dp)
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier
+                    .width(150.dp)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(SntpColors.Divider.copy(alpha = 0.55f)),
+            )
+        }
+        Spacer(Modifier.height(22.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(148.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(SntpColors.BrandBar.copy(alpha = 0.20f)),
+        )
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(110.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(SntpColors.Divider.copy(alpha = 0.45f)),
+        )
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(86.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(SntpColors.Divider.copy(alpha = 0.35f)),
+        )
+        Spacer(Modifier.weight(1f))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             CircularProgressIndicator(
                 color = SntpColors.DeepGreen,
                 strokeWidth = 3.dp,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(22.dp),
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = stringResource(R.string.loading),
                 style = MaterialTheme.typography.bodyMedium,
                 color = SntpColors.TextSecondary,
             )
         }
+        Spacer(Modifier.height(34.dp))
     }
 }
 

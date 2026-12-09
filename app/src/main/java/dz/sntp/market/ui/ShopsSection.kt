@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -41,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -72,14 +76,22 @@ fun ShopsSection(
     onAddShop: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    // Category chips over the same list the search filters: a trader who knows
+    // he wants shoes should not have to spell the category to get them. Null
+    // (the «الكل» chip) means no category filter.
+    var category by remember { mutableStateOf<String?>(null) }
+    val categories = remember(shops) {
+        shops.mapNotNull { it.category?.takeIf { c -> c.isNotBlank() } }.distinct()
+    }
     // Folded on both sides. The directory is Arabic, and a trader types «شلبي»
     // or «السعيد» with whichever hamza and final letter the keyboard offers: the
     // raw `contains` treated every variant as a different word, so a correct
     // search over seven shop names came back empty and the screen said there was
     // no match.
-    val filtered = remember(query, shops) {
-        if (query.isBlank()) shops
-        else shops.filter {
+    val filtered = remember(query, shops, category) {
+        val byCategory = if (category == null) shops else shops.filter { it.category == category }
+        if (query.isBlank()) byCategory
+        else byCategory.filter {
             ArabicText.matches(it.name, query) ||
                 it.category?.let { c -> ArabicText.matches(c, query) } == true
         }
@@ -135,6 +147,28 @@ fun ShopsSection(
         ),
         modifier = Modifier.fillMaxWidth(),
     )
+
+    if (categories.size > 1) {
+        Spacer(Modifier.height(10.dp))
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                CategoryChip(
+                    label = stringResource(R.string.shops_all_categories),
+                    selected = category == null,
+                    onClick = { category = null },
+                )
+            }
+            items(categories, key = { it }) { c ->
+                CategoryChip(
+                    label = c,
+                    selected = category == c,
+                    onClick = { category = if (category == c) null else c },
+                )
+            }
+        }
+    }
 
     Spacer(Modifier.height(14.dp))
 
@@ -303,5 +337,28 @@ private fun ShopRow(
                 modifier = Modifier.size(18.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun CategoryChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg = if (selected) SntpColors.DeepGreen else MaterialTheme.colorScheme.surface
+    val fg = if (selected) SntpColors.TextOnDark else SntpColors.TextPrimary
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = fg,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1,
+        )
     }
 }

@@ -71,8 +71,17 @@ object Scheduler {
         }
         val delay = target.timeInMillis - now.timeInMillis
 
-        val request = PeriodicWorkRequestBuilder<MorningWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+        // A 30-minute flex window ending at the target hour. Without a flex
+        // interval WorkManager may run the daily job at any point in the whole
+        // day-long period - the "05:00" notification landing at 09:00 was that,
+        // not malice. Thirty minutes keeps the battery batching Doze wants
+        // while putting the alert before traders leave home, which is the
+        // only property of the timing anyone actually cares about.
+        val flexMs = TimeUnit.MINUTES.toMillis(30)
+        val request = PeriodicWorkRequestBuilder<MorningWorker>(
+            1, TimeUnit.DAYS, 30, TimeUnit.MINUTES,
+        )
+            .setInitialDelay((delay - flexMs).coerceAtLeast(0), TimeUnit.MILLISECONDS)
             .build()
 
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(

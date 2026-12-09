@@ -271,4 +271,15 @@
     <string name="store_link_copy">Copier le lien</string>
     <string name="store_link_copied">Lien copié</string>
     <string name="store_link_open">Ouvrir le store</string>
+    <string name="share_today">Partager le statut du jour</string>
+    <string name="share_today_text">Marché d\'El Hamiz aujourd\'hui : %1$s — %2$s</string>
+    <string name="closes_in">Ferme dans %1$s</string>
+    <string name="opens_in">Ouvre dans %1$s</string>
+    <string name="duration_hours_minutes">%1$s h %2$s min</string>
+    <string name="duration_hours">%1$s h</string>
+    <string name="duration_minutes">%1$s min</string>
+    <string name="shops_all_categories">Tout</string>
+    <string name="settings_title_a11y">Paramètres</string>
+    <string name="tab_a11y_today">Aujourd\'hui</string>
+    <string name="pull_to_refresh_hint">Tirer pour actualiser</string>
 </resources>

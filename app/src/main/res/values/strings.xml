@@ -305,4 +305,15 @@
     <string name="store_link_copy">نسخ الرابط</string>
     <string name="store_link_copied">تم نسخ الرابط</string>
     <string name="store_link_open">فتح المتجر</string>
+    <string name="share_today">شارك حالة اليوم</string>
+    <string name="share_today_text">سوق الحميز اليوم: %1$s — %2$s</string>
+    <string name="closes_in">يغلق بعد %1$s</string>
+    <string name="opens_in">يفتح بعد %1$s</string>
+    <string name="duration_hours_minutes">%1$s ساعة و%2$s دقيقة</string>
+    <string name="duration_hours">%1$s ساعة</string>
+    <string name="duration_minutes">%1$s دقيقة</string>
+    <string name="shops_all_categories">الكل</string>
+    <string name="settings_title_a11y">الإعدادات</string>
+    <string name="tab_a11y_today">اليوم</string>
+    <string name="pull_to_refresh_hint">اسحب للتحديث</string>
 </resources>

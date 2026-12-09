@@ -257,5 +257,8 @@ private fun AdCardBody(ad: AdItem) {
         }
 }
 
+// A paying advertiser's first contact cannot be a GitHub issue tracker: that
+// reads as a developer toy, not a market with an advertising rate card. The
+// support mailbox is the channel the listing itself publishes.
 private const val ADS_CONTACT_URL =
-    "https://github.com/toufikben/sntp-market/issues"
+    "mailto:www.toufik.bendjeddah@gmail.com?subject=SNTP%20advertising%20request"

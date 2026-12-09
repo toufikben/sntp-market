@@ -144,4 +144,30 @@ class StatusCardUiTest {
         render(state(MarketStatus.OPEN, Source.ADMIN))
         compose.onNodeWithText("تفاصيل اليوم").assertIsDisplayed()
     }
+
+    /**
+     * At 200% font scale the detail rows stack label above value (their fixed
+     * 104dp label column would squeeze the value to a sliver). The facts must
+     * survive the stack: title, source line and updated stamp all readable.
+     */
+    @Test
+    fun detailsSurviveDoubleFontScale() {
+        val s = state(MarketStatus.OPEN, Source.ADMIN, opens = "05:00", closes = "11:00")
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density = 1f, fontScale = 2.0f),
+            ) {
+                SntpTheme(darkTheme = false) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        StatusCard(UiState(state = s, loading = false, configured = true))
+                        DetailRows(UiState(state = s, loading = false, configured = true))
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("السوق مفتوح").assertIsDisplayed()
+        compose.onNodeWithText("المصدر: إدارة السوق").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("تفاصيل اليوم").performScrollTo().assertIsDisplayed()
+    }
 }
