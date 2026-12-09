@@ -1,0 +1,102 @@
+name: Published pages check
+
+# The Play listing points at three URLs on this repository's Pages site, and a
+# reviewer opens them the way a stranger would: with nothing installed. A 404 or
+# a page that renders blank is a rejection, and it is the one part of the store
+# submission that can break without anybody touching the APK.
+#
+# Chrome is already on the runner, so the check is the browser itself: load each
+# page, keep the rendered DOM and the console, and fail on either a missing
+# statement or a console error. No npm install, no headless bundle to trust.
+
+on:
+  # Runs after Pages has actually deployed, not on the push that caused it: the
+  # site is a build artifact, and checking it before the build exists is a race
+  # that reports a 404 the reviewer would never see.
+  workflow_run:
+    workflows: [ "pages build and deployment" ]
+    types: [ completed ]
+  workflow_dispatch:
+
+jobs:
+  pages:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Every listed URL answers 200
+        run: |
+          set -euo pipefail
+          base="https://toufikben.github.io/sntp-market"
+          for page in "" "privacy.html" "delete.html"; do
+            url="$base/$page"
+            code=$(curl -sS -o /dev/null -w '%{http_code}' \
+              --retry 6 --retry-delay 10 --retry-all-errors "$url")
+            echo "$url -> $code"
+            [ "$code" = "200" ] || { echo "::error::$url returned $code"; exit 1; }
+          done
+
+      - name: Render each page in headless Chrome
+        run: |
+          set -euo pipefail
+          base="https://toufikben.github.io/sntp-market"
+          mkdir -p rendered
+          fail=0
+          for page in index privacy delete; do
+            if [ "$page" = "index" ]; then url="$base/"; else url="$base/$page.html"; fi
+            google-chrome --headless=new --disable-gpu --no-sandbox --enable-logging=stderr --v=0 \
+              --virtual-time-budget=8000 --dump-dom "$url" \
+              > "rendered/$page.html" 2> "rendered/$page.log" || true
+            echo "--- $page: $(wc -c < "rendered/$page.html") bytes of DOM"
+            if [ ! -s "rendered/$page.html" ]; then
+              echo "::error::$url rendered nothing"; fail=1
+            fi
+            # V8 console errors surface in Chrome's stderr, which is where a
+            # broken inline script would be visible to a reviewer as a blank block.
+            if grep -q 'ERROR:CONSOLE' "rendered/$page.log"; then
+              echo "::error::$url logged a console error"; grep 'ERROR:CONSOLE' "rendered/$page.log"; fail=1
+            fi
+          done
+          exit $fail
+
+      - name: The privacy page still says what the review needs it to say
+        run: |
+          set -euo pipefail
+          page=rendered/privacy.html
+          # Both published languages, the deletion section, and the deletion page
+          # it now links to: a reviewer who opens only the privacy policy must be
+          # able to find how to delete the data without hunting the listing.
+          for marker in "سياسة الخصوصية" "Politique de confidentialité" \
+                        "حقوقك وحذف البيانات" "Vos droits" "./delete.html"; do
+            grep -qF "$marker" "$page" \
+              || { echo "::error::privacy page lost «$marker»"; exit 1; }
+          done
+
+      - name: The deletion page states the in-app path and the fallback
+        run: |
+          set -euo pipefail
+          page=rendered/delete.html
+          for marker in "حذف البيانات" "Suppression des données" \
+                        "play.google.com/store/account"; do
+            grep -qF "$marker" "$page" \
+              || { echo "::error::delete page lost «$marker»"; exit 1; }
+          done
+
+      - name: No placeholder text shipped
+        run: |
+          set -euo pipefail
+          if grep -rniE 'lorem ipsum|TODO|akjhf|example\.com' rendered/*.html; then
+            echo "::error::placeholder text found on a published page"; exit 1
+          fi
+
+      - name: Upload rendered pages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-pages
+          path: rendered/
+          retention-days: 7
+          if-no-files-found: ignore
