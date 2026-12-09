@@ -40,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from typing import Any, Dict, List
 
@@ -459,9 +460,14 @@ def cmd_subs_apply(args) -> None:
         log(f"subscription {product_id}")
         version = None
         for bp in sub.get("basePlans", []):
-            yearly = "YEAR" in (bp.get("autoRenewingBasePlanType") or {}).get(
+            # ISO-8601 duration ("P1Y", "P1M", "P30D"): no "YEAR" substring exists,
+            # and missing it priced the yearly plan at the monthly ceiling.
+            _dur = (bp.get("autoRenewingBasePlanType") or {}).get(
                 "billingPeriodDuration", ""
             ).upper()
+            _y = re.search(r"(\d+)Y", _dur)
+            _m = re.search(r"(\d+)M", _dur)
+            yearly = bool((_y and int(_y.group(1)) >= 1) or (_m and int(_m.group(1)) >= 12))
             anchor = next(
                 (rc for rc in bp.get("regionalConfigs", []) if rc.get("regionCode") == args.anchor),
                 None,
@@ -529,6 +535,14 @@ def cmd_subs_apply(args) -> None:
         # products can come back with empty listings, so supply the default one
         # (values match the strings the sheet shows) and keep any that exist.
         listings = sub.get("listings") or []
+        # Correct a title written by an earlier run whose yearly detection failed
+        # (the yearly product was listed as monthly).
+        _want = "SNTP Pro — سنوي" if yearly else "SNTP Pro — شهري"
+        for _l in listings:
+            if _l.get("languageCode", "").lower().startswith("ar") and _l.get("title") != _want:
+                _l["title"] = _want
+                log(f"  corrected ar listing title to {_want}")
+        sub["listings"] = listings
         if not any(l.get("languageCode", "").lower().startswith("ar") for l in listings):
             title = "SNTP Pro — شهري" if not yearly else "SNTP Pro — سنوي"
             listings.append(
