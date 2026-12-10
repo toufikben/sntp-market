@@ -1,0 +1,13 @@
+{
+  "slug": "sntp-countdown-morning",
+  "style": "countdown",
+  "icon": "../assets/app-icon.png",
+  "scenes": [
+    { "countdown": 4, "caption": "تُفتح أبواب السوق…", "dur": 4.0 },
+    { "img": "../assets/today.png", "title": "اعرف قبل أن تخرج من البيت", "caption": "لا تنقل ٤٠ كم من أجل باب مغلق", "dur": 3.2 }
+  ],
+  "endTitle": "سوق سانتيبي",
+  "endSub": "حالة السوق اليوم — من التجار أنفسهم",
+  "endNote": "SNTP Market · dz.sntp.market",
+  "endDur": 3.0
+}

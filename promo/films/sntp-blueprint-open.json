@@ -1,0 +1,13 @@
+{
+  "slug": "sntp-blueprint-open",
+  "style": "blueprint",
+  "icon": "../assets/app-icon.png",
+  "scenes": [
+    { "img": "../assets/today.png", "title": "السوق مفتوح اليوم؟", "caption": "الجواب من التجار أنفسهم — لا من الجدول", "dur": 3.2 },
+    { "img": "../assets/week.png", "title": "وجدول أسبوعك كاملاً", "caption": "أيام السوق وساعاته في نظرة واحدة", "dur": 3.2 }
+  ],
+  "endTitle": "سوق سانتيبي",
+  "endSub": "حالة السوق اليوم — من التجار أنفسهم",
+  "endNote": "SNTP Market · dz.sntp.market",
+  "endDur": 3.0
+}

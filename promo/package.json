@@ -1,0 +1,11 @@
+{
+  "name": "nabd-promo-films",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs --all"
+  },
+  "dependencies": {
+    "puppeteer": "^23.11.1"
+  }
+}
