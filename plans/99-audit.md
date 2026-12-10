@@ -831,3 +831,12 @@ The owner rejected the web-panel proposal on UX grounds - an advertiser must not
 4. Until 1-3 are done the feature is inert by design: the button toasts a failure, the queue stays empty.
 
 **Unchanged owner steps:** license-tester + purchase test on v8; 12 closed tester emails; production.
+
+## Session 36 - owner marked admin in Supabase; SNTP promo story films batch (2026-12-10)
+
+| # | Item | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 186 | **Owner profile marked admin.** Session in the owner's Chrome had expired mid-task; after he signed in again, `profiles` was queried (15 rows) and the most recently linked profile (linked 2026-12-10 01:28 UTC, device `ccd62b5684a96bf9`) was set to `role='admin'`. | P1 | One UPDATE in the SQL Editor, verified by re-select. | SQL result: that user_id now reads `role = admin`. If the owner's phone shows no review queue, his device id differs from this row - the fix is marking the row with his device instead (one UPDATE). |
+| 187 | **SNTP promo story films (the owner's correction):** the previous batch of six was made for Pulse/Nabd from the promo107c context, not for this app. This batch is SNTP's own. | P2 | Same deterministic canvas engine (Lemo-style `render(t)` contract, six style presets) with SNTP store screenshots and market topics, on branch `promo/story-batch1-sntp` in this repo; `promo-videos.yml` renders frame-by-frame on GitHub Actions and verifies durations. Films: blueprint-open (hours), countdown-morning (opening), firefly-history (traders' record), comic-shops, chalk-verdict (unconfirmed honesty), city-day (dawn to noon). | Render run 48512104712 success; six MP4s downloaded to Desktop `nabd-release\promo107c\sntp\` (511KB-1.27MB). The Pulse batch lives in the same parent folder from the earlier run. |
+
+**Still owner-side:** phone install of v8 (no device visible over adb - internal-testing link works today); license-tester purchase test; 12 closed testers x 14 days; production.
