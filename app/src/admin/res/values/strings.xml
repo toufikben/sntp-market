@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SNTP Admin</string>
+    <string name="ad_admin_title">طلبات إعلانات بانتظار موافقتك</string>
+    <string name="ad_admin_activate">تفعيل</string>
+    <string name="ad_admin_reject">رفض</string>
+    <string name="ad_admin_days">المدة: %1$d أيام</string>
+    <string name="admin_pin_title">أدخل رمز الدخول</string>
+    <string name="admin_pin_setup_title">عيّن رمز دخول لنسخة المدير</string>
+    <string name="admin_pin_label">الرمز</string>
+    <string name="admin_pin_confirm_label">تأكيد الرمز</string>
+    <string name="admin_pin_save">حفظ</string>
+    <string name="admin_pin_unlock">فتح</string>
+    <string name="admin_pin_change">تغيير رمز الدخول</string>
+    <string name="admin_pin_change_title">رمز دخول جديد</string>
+    <string name="admin_pin_short">الرمز قصير — ٤ أرقام على الأقل</string>
+    <string name="admin_pin_mismatch">الرمزان غير متطابقين</string>
+    <string name="admin_pin_wrong">رمز خاطئ</string>
+</resources>

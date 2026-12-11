@@ -42,10 +42,10 @@ jobs:
           } > secrets.properties
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testPublicDebugUnitTest testAdminDebugUnitTest --stacktrace
 
       - name: Assemble debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assemblePublicDebug --stacktrace
 
       # Play App Signing needs a stable upload key. The AAB is built only in CI;
       # the key never leaves GitHub Secrets and never enters the repository.
@@ -67,14 +67,14 @@ jobs:
 
       - name: Assemble signed release AAB
         if: ${{ github.event_name != 'pull_request' }}
-        run: ./gradlew bundleRelease --stacktrace
+        run: ./gradlew bundlePublicRelease --stacktrace
 
       - name: Upload signed AAB
         if: ${{ github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@v4
         with:
           name: sntp-release-aab
-          path: app/build/outputs/bundle/release/*.aab
+          path: app/build/outputs/bundle/publicRelease/*.aab
           retention-days: 30
 
       # The APK that ships is the release one, and until now it had never been
@@ -83,13 +83,13 @@ jobs:
       # compile green forever and crash on the first launch of the Play build.
       # Unsigned is fine — this step exists to prove R8 and shrinking survive.
       - name: Assemble release APK (R8 + resource shrinking)
-        run: ./gradlew assembleRelease --stacktrace
+        run: ./gradlew assemblePublicRelease --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: sntp-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/public/debug/*.apk
           retention-days: 30
 
       - name: Upload test report

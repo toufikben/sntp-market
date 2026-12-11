@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import dz.sntp.market.ui.AdminPinGate
 import dz.sntp.market.ui.MainScreen
 import java.util.Locale
 
@@ -56,7 +57,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MainScreen()
+            // Flavor seam: passthrough in the public build, the owner's PIN
+            // lock in the admin build. See src/admin/AdminPinGate.kt.
+            AdminPinGate {
+                MainScreen()
+            }
         }
     }
 }

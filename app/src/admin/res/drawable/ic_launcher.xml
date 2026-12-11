@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Admin flavor icon: same keystone family as the public icon, inverted
+     colours with an "A" so the owner's two apps never blur on the home screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#14213D"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#F2B441"
+        android:pathData="M54,24L76,42L76,84L32,84L32,42Z" />
+    <path
+        android:fillColor="#14213D"
+        android:pathData="M46,62h16v22h-16z" />
+    <path
+        android:strokeColor="#14213D"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M54,34v40" />
+</vector>

@@ -67,10 +67,9 @@ fun AdsScreen(
     onRejectAd: (Long) -> Unit = {},
 ) {
     val handler = LocalUriHandler.current
-    if (adminRequests.isNotEmpty()) {
-        AdminAdQueue(adminRequests, onActivateAd, onRejectAd)
-        Spacer(Modifier.height(16.dp))
-    }
+    // Admin-flavor only: in the public build AdminQueueHost is an empty stub
+    // from src/public, so no review UI exists in the store binary at all.
+    AdminQueueHost(adminRequests, onActivateAd, onRejectAd)
     if (items.isEmpty() && unreachable) {
         // "No connection" and "nothing on offer" are different facts. Saying the
         // first one looks like the second told a trader the market had no offers
@@ -276,69 +275,5 @@ private fun AdCardBody(ad: AdItem) {
 // A paying advertiser's first contact cannot be a GitHub issue tracker: that
 // reads as a developer toy, not a market with an advertising rate card. The
 // support mailbox is the channel the listing itself publishes.
-/**
- * The owner's review queue, at the top of the offers tab. Rendered only when
- * the server returned pending requests for an admin caller; every other user
- * gets an empty list and this section does not exist.
- */
-@Composable
-private fun AdminAdQueue(
-    requests: List<dz.sntp.market.data.model.AdRequest>,
-    onActivate: (Long) -> Unit,
-    onReject: (Long) -> Unit,
-) {
-    SectionHeader(title = stringResource(R.string.ad_admin_title))
-    Spacer(Modifier.height(12.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        requests.forEach { request ->
-            SntpCard(contentPadding = SntpDimens.lg) {
-                request.imagePath?.let { path ->
-                    SntpRemoteImage(
-                        path = path,
-                        contentDescription = request.title,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(110.dp),
-                        corner = 12.dp,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-                Text(
-                    text = request.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = SntpColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.ad_admin_days, request.days),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SntpColors.TextSecondary,
-                )
-                request.phone?.takeIf { it.isNotBlank() }?.let { phone ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = phone,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SntpColors.TextSecondary,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SntpButton(
-                        text = stringResource(R.string.ad_admin_activate),
-                        onClick = { onActivate(request.id) },
-                    )
-                    SntpButton(
-                        text = stringResource(R.string.ad_admin_reject),
-                        onClick = { onReject(request.id) },
-                        style = SntpButtonStyle.Ghost,
-                    )
-                }
-            }
-        }
-    }
-}
-
 private const val ADS_CONTACT_URL =
     "mailto:www.toufik.bendjeddah@gmail.com?subject=SNTP%20advertising%20request"

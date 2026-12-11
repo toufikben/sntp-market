@@ -72,7 +72,7 @@ jobs:
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -camera-back none -camera-front none
           script: |
-            ./gradlew :app:connectedDebugAndroidTest --stacktrace > emulator.log 2>&1; rc=$?; mkdir -p artifacts; adb exec-out screencap -p > artifacts/screen.png || true; adb logcat -d > artifacts/logcat.txt || true; adb shell dumpsys activity top > artifacts/activity.txt || true; exit $rc
+            ./gradlew :app:connectedPublicDebugAndroidTest --stacktrace > emulator.log 2>&1; rc=$?; mkdir -p artifacts; adb exec-out screencap -p > artifacts/screen.png || true; adb logcat -d > artifacts/logcat.txt || true; adb shell dumpsys activity top > artifacts/activity.txt || true; exit $rc
 
       # The emulator-runner runs each script line in its own shell, so the rc from
       # the Gradle call has to be captured and re-raised inside one line — the

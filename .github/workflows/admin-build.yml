@@ -1,0 +1,113 @@
+name: SNTP Admin build
+
+# The owner's personal build: the `admin` flavor (separate applicationId
+# dz.sntp.market.admin, debug-signed, never uploaded to Play). It carries the
+# in-app ad review queue and the PIN gate that the store binary does not
+# compile at all. Distribution is sideload only: download the artifact APK
+# and install it on the owner's phone.
+#
+# device_id is an optional build-time seed: when provided, the admin build
+# presents the owner's already-linked device identity on first launch, so the
+# existing server-side admin marking applies with no second setup. It is an
+# identifier, not a credential - authorization still comes from profiles.role.
+on:
+  workflow_dispatch:
+    inputs:
+      device_id:
+        description: "Owner device id to seed (adminDeviceId) — leave empty to generate a fresh identity"
+        required: false
+        default: ""
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Write local.properties
+        run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+      - name: Write secrets.properties (offline)
+        run: |
+          {
+            echo "SUPABASE_URL="
+            echo "SUPABASE_ANON_KEY="
+            echo "MARKET_SLUG=sntp-el-hamiz"
+            echo "PLAY_INTEGRITY_PROJECT_NUMBER=0"
+          } > secrets.properties
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run admin instrumented tests on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back none -camera-front none
+          script: |
+            ./gradlew :app:connectedAdminDebugAndroidTest --stacktrace > emulator.log 2>&1; rc=$?; mkdir -p artifacts; adb exec-out screencap -p > artifacts/screen.png || true; adb logcat -d > artifacts/logcat.txt || true; adb shell dumpsys activity top > artifacts/activity.txt || true; exit $rc
+      - name: Show the test log on failure
+        if: failure()
+        run: tail -n 200 emulator.log || true
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-emulator-report
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            emulator.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Write local.properties
+        run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+      - name: Write secrets.properties (server keys)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PLAY_INTEGRITY_PROJECT_NUMBER: ${{ secrets.PLAY_INTEGRITY_PROJECT_NUMBER }}
+        run: |
+          {
+            echo "SUPABASE_URL=${SUPABASE_URL}"
+            echo "SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "MARKET_SLUG=sntp-el-hamiz"
+            echo "PLAY_INTEGRITY_PROJECT_NUMBER=${PLAY_INTEGRITY_PROJECT_NUMBER:-0}"
+          } > secrets.properties
+      - name: Assemble admin APK
+        run: ./gradlew assembleAdminDebug -PadminDeviceId="${{ inputs.device_id }}" --stacktrace
+      - name: Upload admin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sntp-admin-apk
+          path: app/build/outputs/apk/admin/debug/*.apk
+          retention-days: 30
+          if-no-files-found: error

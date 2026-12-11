@@ -286,8 +286,4 @@
     <string name="ad_request_sent">Demande envoyée — visible après accord et paiement</string>
     <string name="ad_request_pending">Une demande est déjà en cours pour ce magasin</string>
     <string name="ad_request_failed">Envoi impossible. Vérifiez la connexion et réessayez</string>
-    <string name="ad_admin_title">Demandes de pubs en attente</string>
-    <string name="ad_admin_activate">Activer</string>
-    <string name="ad_admin_reject">Refuser</string>
-    <string name="ad_admin_days">Durée : %1$d jours</string>
 </resources>
