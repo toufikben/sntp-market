@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SNTP Admin</string>
+    <string name="ad_admin_title">Demandes de pubs en attente</string>
+    <string name="ad_admin_activate">Activer</string>
+    <string name="ad_admin_reject">Refuser</string>
+    <string name="ad_admin_days">Durée : %1$d jours</string>
+    <string name="admin_pin_title">Entrez le code</string>
+    <string name="admin_pin_setup_title">Définissez le code de l\'application admin</string>
+    <string name="admin_pin_label">Code</string>
+    <string name="admin_pin_confirm_label">Confirmer le code</string>
+    <string name="admin_pin_save">Enregistrer</string>
+    <string name="admin_pin_unlock">Ouvrir</string>
+    <string name="admin_pin_change">Changer le code</string>
+    <string name="admin_pin_change_title">Nouveau code</string>
+    <string name="admin_pin_short">Code trop court — 4 chiffres minimum</string>
+    <string name="admin_pin_mismatch">Les codes ne correspondent pas</string>
+    <string name="admin_pin_wrong">Code incorrect</string>
+</resources>

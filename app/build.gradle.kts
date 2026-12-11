@@ -39,6 +39,33 @@ android {
         // release with no project number refuses to mint a real token instead of
         // silently sending an uncredible one.
         buildConfigField("String", "PLAY_INTEGRITY_PROJECT_NUMBER", "\"${secrets.getProperty("PLAY_INTEGRITY_PROJECT_NUMBER", "0")}\"")
+        // Edition defaults for the public app. The admin flavor below overrides
+        // both; the device id only ever arrives as a build-time property of a
+        // personal admin build (never committed), defaulting to "no seed".
+        buildConfigField("Boolean", "IS_ADMIN_APP", "false")
+        buildConfigField("String", "ADMIN_DEVICE_ID", "\"\"")
+    }
+
+    flavorDimensions += "edition"
+    productFlavors {
+        // The store app. Everything the public binary must never contain - the
+        // ad review queue UI, the PIN gate - lives in src/admin and is compiled
+        // only into the flavor below, so the exclusion is at build time, not a
+        // runtime if.
+        create("public") {
+            dimension = "edition"
+        }
+        // The owner's personal build: separate applicationId and signing (the
+        // checked-in debug key - administrative power is still enforced by the
+        // server role, so the signing only stops casual replacement confusion).
+        // Never uploaded to Play; distributed by sideload from CI artifacts.
+        create("admin") {
+            dimension = "edition"
+            applicationIdSuffix = ".admin"
+            buildConfigField("Boolean", "IS_ADMIN_APP", "true")
+            val seeded = ((findProperty("adminDeviceId") as? String) ?: "").filter { it.isLetterOrDigit() }
+            buildConfigField("String", "ADMIN_DEVICE_ID", "\"$seeded\"")
+        }
     }
 
     signingConfigs {

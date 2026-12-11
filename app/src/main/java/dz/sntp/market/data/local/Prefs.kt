@@ -154,6 +154,21 @@ class Prefs(private val context: Context) {
     /** Stable per-install identity. Sent with every report, never leaves the device otherwise. */
     val deviceId: String by lazy { readOrCreate("device_id.txt", 16) }
 
+    /**
+     * Seeds [deviceId] when no identity file exists yet. Admin-flavor builds
+     * pass the owner's already-linked device id so the separate package
+     * presents the same identity the server marked admin - one marking, two
+     * binaries. No-op once any identity file exists, and the id is only ever
+     * accepted from a personal build property, never from the network.
+     */
+    fun seedDeviceId(id: String) {
+        if (id.isBlank()) return
+        val file = File(context.filesDir, "device_id.txt")
+        val existing = runCatching { file.readText().trim() }.getOrNull()
+        if (!existing.isNullOrBlank() && existing.length >= 8) return
+        runCatching { file.writeText(id) }
+    }
+
     suspend fun authToken(): String? =
         context.dataStore.data.map { it[K.AUTH_TOKEN] }.first()
 

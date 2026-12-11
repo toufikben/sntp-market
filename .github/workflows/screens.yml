@@ -53,7 +53,7 @@ jobs:
           } > secrets.properties
 
       - name: Assemble debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assemblePublicDebug --stacktrace
 
       # KVM lets the emulator run with hardware acceleration; without it the
       # boot can take longer than the job timeout.
@@ -86,7 +86,7 @@ jobs:
             adb shell settings put system font_scale 1.0
             adb shell cmd uimode night yes
             adb shell settings put global airplane_mode_on 0
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/public/debug/app-public-debug.apk
             # Grant up front what the app asks for on first run: otherwise the
             # system notification dialog parks itself over the UI and every
             # frame is a picture of the dialog.
@@ -102,7 +102,7 @@ jobs:
             mv store-assets/*.png store-assets/dark/ 2>/dev/null || true
             adb shell cmd uimode night no
             adb uninstall dz.sntp.market.debug || true
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/public/debug/app-public-debug.apk
             adb shell pm grant dz.sntp.market.debug android.permission.POST_NOTIFICATIONS || true
             adb shell pm grant dz.sntp.market.debug android.permission.ACCESS_FINE_LOCATION || true
             adb shell pm grant dz.sntp.market.debug android.permission.ACCESS_COARSE_LOCATION || true

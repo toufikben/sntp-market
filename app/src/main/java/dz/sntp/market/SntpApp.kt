@@ -40,6 +40,10 @@ class SntpApp : Application() {
         super.onCreate()
         instance = this
         prefs = Prefs(this)
+        // Admin-flavor builds may carry the owner's already-linked device id so
+        // the separate package is recognized by the same server-side admin
+        // marking. Seeding must precede the first deviceId read (auth linking).
+        if (BuildConfig.IS_ADMIN_APP) prefs.seedDeviceId(BuildConfig.ADMIN_DEVICE_ID)
         val client = SupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY)
         auth = AuthManager(
             api = SupabaseAuthApi(client),

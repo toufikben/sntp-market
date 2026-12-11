@@ -124,7 +124,7 @@ jobs:
 
       - name: Assemble signed release AAB
         if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
-        run: ./gradlew bundleRelease --stacktrace
+        run: ./gradlew bundlePublicRelease --stacktrace
 
       # Move an already-uploaded versionCode to another track (e.g. internal ->
       # alpha for closed testing) without rebuilding the AAB.
@@ -161,8 +161,8 @@ jobs:
       - name: Upload bundle to the track
         if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
         run: |
-          AAB=$(ls app/build/outputs/bundle/release/*.aab | head -1)
-          MAPPING=app/build/outputs/mapping/release/mapping.txt
+          AAB=$(ls app/build/outputs/bundle/publicRelease/*.aab | head -1)
+          MAPPING=app/build/outputs/mapping/publicRelease/mapping.txt
           python scripts/play_publish.py upload --package "$PACKAGE" \
             --aab "$AAB" \
             ${MAPPING:+--mapping "$MAPPING"} \

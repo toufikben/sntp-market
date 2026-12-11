@@ -356,12 +356,18 @@ class MainViewModel : ViewModel() {
                 _ui.update { it.copy(pendingVotes = left) }
             }
 
-            // The review queue exists only for the admin profile. is_admin() is
-            // asked over RPC with the caller's own JWT, and the pending list
-            // only loads when it answers true - for everyone else RLS would
-            // return empty anyway, but asking costs a round trip nobody needs.
-            val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
-            val admin = repo.loadIsAdmin(session)
+            // The review queue exists only in the admin flavor, and only for
+            // the admin profile. is_admin() is asked over RPC with the
+            // caller's own JWT, and the pending list only loads when it answers
+            // true - for everyone else RLS would return empty anyway, but
+            // asking costs a round trip nobody needs. The public build never
+            // asks at all: the queue UI is not compiled into it.
+            val session = if (dz.sntp.market.BuildConfig.IS_ADMIN_APP) {
+                runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            } else {
+                null
+            }
+            val admin = session != null && repo.loadIsAdmin(session)
             _ui.update {
                 it.copy(
                     isAdmin = admin,
