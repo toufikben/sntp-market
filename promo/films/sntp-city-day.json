@@ -1,0 +1,13 @@
+{
+  "slug": "sntp-city-day",
+  "style": "city",
+  "icon": "../assets/app-icon.png",
+  "scenes": [
+    { "img": "../assets/today.png", "title": "من الفجر…", "caption": "إشعار الصباح يصلك قبل خروجك", "dur": 3.2 },
+    { "img": "../assets/history.png", "title": "إلى الظهر تكتمل الحكاية", "caption": "تصويت التجار يبقي الصورة صادقة", "dur": 3.2 }
+  ],
+  "endTitle": "سوق سانتيبي",
+  "endSub": "حالة السوق اليوم — من التجار أنفسهم",
+  "endNote": "SNTP Market · dz.sntp.market",
+  "endDur": 3.0
+}

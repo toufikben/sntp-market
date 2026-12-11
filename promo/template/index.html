@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-400.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-700.woff2") format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-900.woff2") format("woff2"); font-weight: 900; }
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="film" width="1080" height="1920"></canvas>
+<script>
+"use strict";
+// Injected per film by render.mjs: style preset + scenes + endcard copy.
+const FILM = /*__FILM__*/null;
+
+const W = 1080, H = 1920;
+const ctx = document.getElementById("film").getContext("2d");
+ctx.direction = "rtl";
+
+// Deterministic seeded random (mulberry32). render(t) must be a pure function
+// of t, so nothing here may use Math.random or the clock.
+function seedFrom(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+const STYLES = {
+  blueprint:   { bgA: "#0d47a1", bgB: "#06265c", ink: "#eaf3ff", accent: "#8fd3ff", sub: "#b9d6ff", deco: "grid",      frame: "#cfe6ff", frameW: 3,  trans: "cut"  },
+  chalkboard:  { bgA: "#31402f", bgB: "#1d281c", ink: "#f2f5ec", accent: "#ffd98a", sub: "#cfd8c4", deco: "speckle",   frame: "#e8efe0", frameW: 3,  trans: "fade" },
+  countdown:   { bgA: "#241432", bgB: "#0d0716", ink: "#ffffff", accent: "#ff6b9d", sub: "#cdb8e6", deco: "rings",     frame: "#ffffff", frameW: 4,  trans: "cut"  },
+  firefly:     { bgA: "#0a1030", bgB: "#04061a", ink: "#fdf6d8", accent: "#ffe27a", sub: "#a9b4e0", deco: "fireflies", frame: "#ffe9a8", frameW: 3,  trans: "fade" },
+  comic:       { bgA: "#f7ecd2", bgB: "#f1dfba", ink: "#20242e", accent: "#e4572e", sub: "#5a5142", deco: "halftone",  frame: "#20242e", frameW: 6,  trans: "cut"  },
+  city:        { bgA: "#2b3a67", bgB: "#f2a65a", ink: "#fff7ea", accent: "#ffd166", sub: "#ffe3b3", deco: "skyline",   frame: "#fff7ea", frameW: 3,  trans: "fade" },
+};
+
+const S = STYLES[FILM.style] || STYLES.blueprint;
+const rng = mulberry32(seedFrom(FILM.slug));
+// Pre-seeded decoration fields, generated once, drawn from the seed every frame.
+const FIELD = Array.from({ length: 260 }, () => ({ x: rng(), y: rng(), r: 0.5 + rng() * 2.2, p: rng() * Math.PI * 2 }));
+const BUILDINGS = Array.from({ length: 26 }, (_, i) => ({ x: i / 26 + rng() * 0.012, w: 0.028 + rng() * 0.022, h: 0.08 + rng() * 0.17, layer: i % 3 }));
+
+const IMAGES = new Map();
+for (const sc of FILM.scenes) if (sc.img && !IMAGES.has(sc.img)) IMAGES.set(sc.img, new Image());
+if (FILM.icon && !IMAGES.has(FILM.icon)) IMAGES.set(FILM.icon, new Image());
+for (const [src, img] of IMAGES) img.src = src;
+
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function wrapLines(text, maxW, font) {
+  ctx.font = font;
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = []; let cur = "";
+  for (const w of words) {
+    const joined = cur ? cur + " " + w : w;
+    if (ctx.measureText(joined).width <= maxW || !cur) cur = joined;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function drawBackground(t, progress) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  if (S.deco === "city") {
+    // Dawn gradient: deep top to warm horizon, sun climbs with progress.
+    g.addColorStop(0, "#1f2a52"); g.addColorStop(0.55, "#7a4a6d"); g.addColorStop(0.82, "#f2a65a"); g.addColorStop(1, "#f7c873");
+  } else { g.addColorStop(0, S.bgA); g.addColorStop(1, S.bgB); }
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  if (S.deco === "grid") {
+    ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.lineWidth = 2;
+    for (let x = 0; x <= W; x += 90) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 90) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.strokeStyle = "rgba(143,211,255,0.5)";
+    for (const f of FIELD.slice(0, 20)) {
+      const x = f.x * W, y = f.y * H, r = 14;
+      ctx.beginPath();
+      ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke();
+    }
+  } else if (S.deco === "speckle") {
+    for (const f of FIELD) {
+      ctx.fillStyle = `rgba(255,255,255,${0.03 + f.r * 0.012})`;
+      ctx.beginPath(); ctx.arc(f.x * W, f.y * H, f.r, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (S.deco === "rings") {
+    for (let i = 0; i < 5; i++) {
+      ctx.strokeStyle = `rgba(255,107,157,${0.10 + i * 0.03})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(W / 2, H * 0.42, 140 + i * 85 + Math.sin(t * 1.4 + i) * 8, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else if (S.deco === "fireflies") {
+    for (const f of FIELD) {
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.7 + f.p));
+      ctx.fillStyle = `rgba(255,226,122,${0.75 * tw})`;
+      ctx.shadowColor = "#ffe27a"; ctx.shadowBlur = 18 * tw;
+      ctx.beginPath(); ctx.arc(f.x * W, f.y * H + Math.sin(t * 0.6 + f.p) * 10, f.r + 1.2, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  } else if (S.deco === "halftone") {
+    ctx.fillStyle = "rgba(32,36,46,0.10)";
+    for (let x = 20; x < W; x += 34) for (let y = 20 + ((x / 34) % 2) * 17; y < H; y += 34) {
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (S.deco === "skyline") {
+    const sunX = W * (0.15 + 0.7 * progress), sunY = H * 0.72 - progress * H * 0.34;
+    const sg = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 260);
+    sg.addColorStop(0, "rgba(255,209,102,0.95)"); sg.addColorStop(1, "rgba(255,209,102,0)");
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sunX, sunY, 260, 0, Math.PI * 2); ctx.fill();
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.fillStyle = ["rgba(24,28,54,0.55)", "rgba(16,19,42,0.75)", "#0b0e24"][layer];
+      for (const b of BUILDINGS.filter((v) => v.layer === layer)) {
+        const bw = b.w * W, bh = b.h * H * (0.7 + layer * 0.25);
+        ctx.fillRect(b.x * W, H - bh, bw, bh);
+      }
+    }
+  }
+}
+
+function drawPhone(img, cx, cy, pw, ph, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  rr(cx - pw / 2 + 10, cy - ph / 2 + 16, pw, ph, 44); ctx.fill();
+  rr(cx - pw / 2, cy - ph / 2, pw, ph, 44);
+  ctx.fillStyle = "#111318"; ctx.fill();
+  ctx.save();
+  rr(cx - pw / 2 + 7, cy - ph / 2 + 7, pw - 14, ph - 14, 38); ctx.clip();
+  if (img && img.complete && img.naturalWidth > 0) {
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const scale = Math.max((pw - 14) / iw, (ph - 14) / ih);
+    const dw = iw * scale, dh = ih * scale;
+    ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+  } else { ctx.fillStyle = "#2a2f3a"; ctx.fillRect(cx - pw / 2, cy - ph / 2, pw, ph); }
+  ctx.restore();
+  ctx.strokeStyle = S.frame; ctx.lineWidth = S.frameW;
+  rr(cx - pw / 2, cy - ph / 2, pw, ph, 44); ctx.stroke();
+  ctx.restore();
+}
+
+function drawCenteredLines(lines, cy, font, color, lineH, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  lines.forEach((line, i) => ctx.fillText(line, W / 2, cy + i * lineH));
+  ctx.restore();
+}
+
+function drawScene(scene, localT, dur, progress) {
+  drawBackground(localT, progress);
+  let alpha = 1, rise = 0;
+  if (S.trans === "fade") {
+    alpha = Math.min(1, localT / 0.45) * Math.min(1, Math.max(0, (dur - localT) / 0.4) + 0.999);
+    alpha = Math.min(alpha, 1);
+    if (dur - localT < 0.4) alpha = Math.max(0, (dur - localT) / 0.4);
+    rise = (1 - Math.min(1, localT / 0.6)) * 46;
+  }
+  const enter = Math.min(1, localT / 0.5);
+  const ease = 1 - (1 - enter) * (1 - enter);
+
+  if (FILM.style === "countdown" && scene.countdown) {
+    const n = Math.max(1, Math.ceil(scene.countdown - localT));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = "900 560px Tajawal"; ctx.fillStyle = S.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(n), W / 2, H * 0.40);
+    ctx.font = "700 52px Tajawal"; ctx.fillStyle = S.accent;
+    ctx.fillText(scene.caption || "", W / 2, H * 0.40 + 330);
+    ctx.restore();
+    return;
+  }
+
+  const titleSize = scene.titleSize || 78;
+  const titleFont = `900 ${titleSize}px Tajawal`;
+  const lines = wrapLines(scene.title, W - 180, titleFont);
+  drawCenteredLines(lines, 270 + rise, titleFont, S.ink, titleSize * 1.28, alpha * ease);
+
+  const img = scene.img ? IMAGES.get(scene.img) : null;
+  if (img) {
+    const pw = 600, ph = 1020;
+    const slide = S.trans === "fade" ? (1 - ease) * 60 : 0;
+    drawPhone(img, W / 2, 330 + lines.length * titleSize * 1.28 + ph / 2 - 60 + slide + rise, pw, ph, alpha * (S.trans === "fade" ? 1 : ease));
+  }
+
+  if (scene.caption) {
+    drawCenteredLines(wrapLines(scene.caption, W - 220, "700 46px Tajawal"), H - 210 + rise, "700 46px Tajawal", S.accent, 62, alpha * ease);
+  }
+}
+
+function drawEndcard(t, localT) {
+  drawBackground(localT, 1);
+  const enter = Math.min(1, localT / 0.7);
+  const ease = 1 - (1 - enter) * (1 - enter);
+  const icon = FILM.icon ? IMAGES.get(FILM.icon) : null;
+  if (icon && icon.complete && icon.naturalWidth > 0) {
+    ctx.save(); ctx.globalAlpha = ease;
+    rr(W / 2 - 120, 470, 240, 240, 52); ctx.clip();
+    ctx.drawImage(icon, W / 2 - 120, 470, 240, 240);
+    ctx.restore();
+  }
+  drawCenteredLines([FILM.endTitle], 860, "900 150px Tajawal", S.ink, 170, ease);
+  drawCenteredLines(wrapLines(FILM.endSub, W - 240, "700 54px Tajawal"), 1020, "700 54px Tajawal", S.accent, 76, ease);
+  drawCenteredLines([FILM.endNote || ""], H - 190, "400 40px Tajawal", S.sub, 56, ease * 0.9);
+}
+
+const SCENE_DUR = FILM.scenes.map((s) => s.dur || 3.0);
+const SCENES_TOTAL = SCENE_DUR.reduce((a, b) => a + b, 0);
+const END_DUR = FILM.endDur || 3.0;
+window.DUR = SCENES_TOTAL + END_DUR;
+
+window.render = (t) => {
+  t = Math.max(0, Math.min(t, window.DUR - 0.001));
+  let acc = 0;
+  for (let i = 0; i < FILM.scenes.length; i++) {
+    if (t < acc + SCENE_DUR[i]) {
+      drawScene(FILM.scenes[i], t - acc, SCENE_DUR[i], t / window.DUR);
+      break;
+    }
+    acc += SCENE_DUR[i];
+    if (i === FILM.scenes.length - 1) drawEndcard(t, t - acc);
+  }
+  // Scene progress dots.
+  const total = FILM.scenes.length + 1;
+  const active = Math.min(total - 1, Math.floor(t / (window.DUR / total)));
+  for (let i = 0; i < total; i++) {
+    ctx.fillStyle = i === active ? S.accent : "rgba(255,255,255,0.35)";
+    if (S.deco === "halftone") ctx.fillStyle = i === active ? S.accent : "rgba(32,36,46,0.3)";
+    ctx.beginPath(); ctx.arc(W / 2 + (i - (total - 1) / 2) * 44, H - 64, i === active ? 11 : 8, 0, Math.PI * 2); ctx.fill();
+  }
+};
+
+window.READY = false;
+Promise.all([
+  document.fonts.ready,
+  ...[...IMAGES.values()].map((img) => (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; }))),
+]).then(() => { window.render(0); window.READY = true; });
+</script>
+</body>
+</html>

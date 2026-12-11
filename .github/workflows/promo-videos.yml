@@ -1,0 +1,56 @@
+name: Promo story films
+
+# Renders the six canvas story films in promo/ frame by frame with headless
+# Chrome and encodes them with ffmpeg. Verification is the render itself: a
+# broken template fails here, not on someone's phone.
+on:
+  workflow_dispatch:
+  push:
+    branches: [promo/**]
+    paths:
+      - 'promo/**'
+      - '.github/workflows/promo-videos.yml'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -1
+
+      - name: Install film tooling (headless Chrome via puppeteer)
+        working-directory: promo
+        run: npm install --no-audit --no-fund
+
+      - name: Render all story films
+        working-directory: promo
+        run: node render.mjs --all
+
+      - name: Verify outputs are real videos
+        run: |
+          ls -la promo/out/
+          for f in promo/out/*.mp4; do
+            dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")
+            echo "$f: ${dur}s"
+            awk -v d="$dur" 'BEGIN { exit !(d >= 5) }' || { echo "::error::$f too short"; exit 1; }
+          done
+
+      - name: Upload films
+        uses: actions/upload-artifact@v4
+        with:
+          name: promo-videos
+          path: promo/out/*.mp4
+          retention-days: 14
+          if-no-files-found: error
