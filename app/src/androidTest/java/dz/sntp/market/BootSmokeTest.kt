@@ -49,6 +49,10 @@ class BootSmokeTest {
         val seen = waitForText(
             "التالي", "تخطي", "ابدأ",
             "الحميز", "غير مؤكد", "لا بيانات اليوم", "السوق مفتوح", "السوق مغلق",
+            // Admin flavor boots into the PIN setup gate instead of the intro;
+            // never matched on the public flavor, which is the point of listing
+            // it - either way "something readable painted" is the boot proof.
+            "عيّن رمز دخول لنسخة المدير", "أدخل رمز الدخول",
         )
         assertTrue("app painted nothing readable in 60s — boot path is broken", seen.isNotEmpty())
     }

@@ -64,7 +64,9 @@ class AdminQueueUiTest {
     fun changePinActionIsOffered() {
         compose.setContent {
             SntpTheme(darkTheme = false) {
-                AdsScreen(items = emptyList(), adminRequests = emptyList())
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    AdsScreen(items = emptyList(), adminRequests = emptyList())
+                }
             }
         }
         compose.onNodeWithText("تغيير رمز الدخول").performScrollTo().assertIsDisplayed()
