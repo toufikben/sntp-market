@@ -53,7 +53,7 @@ jobs:
       - name: Deploy link-email and trader-vote
         if: ${{ inputs.step == 'functions' || inputs.step == 'all' }}
         run: |
-          supabase functions deploy link-email trader-vote --project-ref "$PROJECT_REF"
+          supabase functions deploy link-email trader-vote --project-ref "$PROJECT_REF" --yes
 
       - name: Verify (read-only)
         run: |
