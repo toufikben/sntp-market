@@ -5,7 +5,7 @@ import { verifyIntegrity, DEBUG_TOKEN } from "../_shared/integrity.ts";
 type Row = Record<string, unknown>;
 
 /** In-memory Supabase mock: insert with ignoreDuplicates mimics the real PK. */
-function fakeDb(grants: Row[] = []) {
+function fakeDb(grants: Row[] = [], todays: Row[] = []) {
   const inserted: Row[] = [];
   return {
     grants,
@@ -35,8 +35,29 @@ function fakeDb(grants: Row[] = []) {
           }),
         };
       }
+      if (table === "markets") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: () =>
+                Promise.resolve({ data: { max_voters_per_day: 40 }, error: null }),
+            }),
+          }),
+        };
+      }
       if (table === "reports") {
-        return { insert: (row: Row) => { inserted.push(row); return Promise.resolve({ error: null }); } };
+        return {
+          insert: (row: Row) => { inserted.push(row); return Promise.resolve({ error: null }); },
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                gte: () => ({
+                  limit: () => Promise.resolve({ data: todays, error: null }),
+                }),
+              }),
+            }),
+          }),
+        };
       }
       throw new Error(`unexpected table ${table}`);
     },
@@ -142,6 +163,21 @@ Deno.test("a reused nonce is refused", async () => {
   const second = await verifyIntegrity("abc", DEBUG_TOKEN, "vote:x:abc", "user-1", db, cfg);
   assertEquals(first, true);
   assertEquals(second, false);
+});
+
+Deno.test("a settled day refuses new devices with 409", async () => {
+  const todays = Array.from({ length: 5 }, (_, i) => ({
+    device_id: `dev-${i}`,
+    status: "open",
+    weight: 1,
+  }));
+  const db = fakeDb([], todays);
+  const res = await handler(request({ ...valid, nonce: "settled-1" }), {
+    admin: fakeAdmin(db) as never,
+    verify: (n, t, h, u) => verifyIntegrity(n, t, h, u, db, cfg),
+  });
+  assertEquals(res.status, 409);
+  assertEquals(db.inserted.length, 0);
 });
 
 Deno.test("a missing service account fails closed, even with a real-looking token", async () => {

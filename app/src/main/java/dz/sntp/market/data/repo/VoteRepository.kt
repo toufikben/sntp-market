@@ -188,6 +188,9 @@ class VoteRepository(
                         prefs.setLastVoteAt(nowMs)
                         VoteMessage.RATE_LIMITED
                     }
+                    // The day settled early: a permanent, honest refusal - the
+                    // answer is already overwhelming, never queue it.
+                    error?.mentions("day settled") == true -> VoteMessage.DAY_SETTLED
                     else -> VoteMessage.FAILED
                 }
                 VoteOutcome(false, false, message)
@@ -257,6 +260,7 @@ class VoteRepository(
             val text = result.exceptionOrNull()?.message.orEmpty()
             val message = when {
                 text.contains("voting closed") -> VoteMessage.VOTE_CLOSED
+                text.contains("day settled") -> VoteMessage.DAY_SETTLED
                 text.contains("too far") -> VoteMessage.TOO_FAR
                 text.contains("location required") -> VoteMessage.NEED_LOCATION
                 else -> VoteMessage.FAILED

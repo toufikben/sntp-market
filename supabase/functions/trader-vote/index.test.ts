@@ -9,6 +9,7 @@ function db(opts: {
   cutoff?: string;
   existingVote?: Row | null;
   reportError?: string | null;
+  todays?: Row[];
 } = {}) {
   const reports: Row[] = [];
   const upserts: Row[] = [];
@@ -51,10 +52,21 @@ function db(opts: {
             eq: () => ({
               maybeSingle: () =>
                 Promise.resolve({
-                  data: { lat: 36.7246, lng: 3.222, vote_radius_m: 1200, far_radius_m: 5000 },
+                  data: { lat: 36.7246, lng: 3.222, vote_radius_m: 1200, far_radius_m: 5000, max_voters_per_day: 40 },
                   error: null,
                 }),
             }),
+          }),
+        };
+      }
+      if (table === "devices") {
+        return {
+          select: () => ({
+            in: (_c: string, ids: string[]) =>
+              Promise.resolve({
+                data: ids.map((id) => ({ device_id: id, reputation: 100 })),
+                error: null,
+              }),
           }),
         };
       }
@@ -72,12 +84,16 @@ function db(opts: {
         return {
           select: () => ({
             eq: () => ({
-              eq: () => ({
-                eq: () => ({
-                  maybeSingle: () =>
-                    Promise.resolve({ data: opts.existingVote ?? null, error: null }),
-                }),
-              }),
+              eq: () => {
+                const chain: any = {
+                  eq: () => ({
+                    maybeSingle: () =>
+                      Promise.resolve({ data: opts.existingVote ?? null, error: null }),
+                  }),
+                  then: (resolve: any) => resolve({ data: opts.todays ?? [], error: null }),
+                };
+                return chain;
+              },
             }),
           }),
           upsert: (r: Row, _o?: Row) => {
@@ -168,6 +184,20 @@ Deno.test("a fix beyond the 20 km remote tier is refused", async () => {
     now: BEFORE,
   });
   assertEquals(res.status, 403);
+  assertEquals(d.reports.length, 0);
+  assertEquals(d.upserts.length, 0);
+});
+
+Deno.test("a settled day refuses new traders with 409", async () => {
+  const todays = Array.from({ length: 5 }, (_, i) => ({
+    user_id: `u${i}`,
+    status: "open",
+    device_id: `dev-${i}`,
+    distance_m: 100,
+  }));
+  const d = db({ todays });
+  const res = await handler(req(), { db: d as never, verify: verifyOk as never, now: BEFORE });
+  assertEquals(res.status, 409);
   assertEquals(d.reports.length, 0);
   assertEquals(d.upserts.length, 0);
 });

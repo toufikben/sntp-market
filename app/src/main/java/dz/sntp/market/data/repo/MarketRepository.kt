@@ -589,6 +589,16 @@ class MarketRepository(
         return rpc("is_trader", "{}", session).getOrNull()?.trim().equals("true")
     }
 
+    /** The caller's current trader vote for [day] ("open"/"closed"), or null. RLS scopes it to own rows. */
+    suspend fun loadMyTraderVoteToday(session: String?, slug: String, day: String): String? {
+        if (!isConfigured || session.isNullOrBlank()) return null
+        val body = client.get(
+            "trader_votes?market_slug=eq.$slug&day=eq.$day&select=status&limit=1",
+            session,
+        ).getOrNull() ?: return null
+        return Regex("\"status\"\\s*:\\s*\"(open|closed)\"").find(body)?.groupValues?.get(1)
+    }
+
     /** Asks for an ad for [shopId]. Server answers "already pending" on a second tap. */
     suspend fun requestAd(shopId: String, session: String?): Result<String> {
         if (!isConfigured) return Result.failure(IllegalStateException("not configured"))
@@ -684,7 +694,10 @@ class MarketRepository(
          * oldest month the grid opens and the oldest day it asked for are the same
          * date; they used to drift apart and the gap rendered as empty history.
          */
-        const val HISTORY_DAYS = 120L
+        // Matches the server retention window (purge_old_market_data keeps 30 days
+// of vote-level history, 31 days of daily snapshots): the History tab never
+// asks further back than the server still holds.
+const val HISTORY_DAYS = 31L
     }
 }
 

@@ -74,22 +74,31 @@ fun ShopsSection(
     onUnlock: (Shop) -> Unit,
     onOpenShop: (Shop) -> Unit,
     onAddShop: () -> Unit,
+    /** This device's id; shops it owns get a «محلاتي» filter chip. */
+    myDeviceId: String? = null,
 ) {
     var query by remember { mutableStateOf("") }
     // Category chips over the same list the search filters: a trader who knows
     // he wants shoes should not have to spell the category to get them. Null
     // (the «الكل» chip) means no category filter.
     var category by remember { mutableStateOf<String?>(null) }
+    var mineOnly by remember { mutableStateOf(false) }
     val categories = remember(shops) {
         shops.mapNotNull { it.category?.takeIf { c -> c.isNotBlank() } }.distinct()
     }
+    val hasMine = myDeviceId != null && shops.any { it.ownerDevice == myDeviceId }
     // Folded on both sides. The directory is Arabic, and a trader types «شلبي»
     // or «السعيد» with whichever hamza and final letter the keyboard offers: the
     // raw `contains` treated every variant as a different word, so a correct
     // search over seven shop names came back empty and the screen said there was
     // no match.
-    val filtered = remember(query, shops, category) {
-        val byCategory = if (category == null) shops else shops.filter { it.category == category }
+    val filtered = remember(query, shops, category, mineOnly, myDeviceId) {
+        val mine = if (mineOnly && myDeviceId != null) {
+            shops.filter { it.ownerDevice == myDeviceId }
+        } else {
+            shops
+        }
+        val byCategory = if (category == null) mine else mine.filter { it.category == category }
         if (query.isBlank()) byCategory
         else byCategory.filter {
             ArabicText.matches(it.name, query) ||
@@ -148,11 +157,20 @@ fun ShopsSection(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    if (categories.size > 1) {
+    if (categories.size > 1 || hasMine) {
         Spacer(Modifier.height(10.dp))
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (hasMine) {
+                item {
+                    CategoryChip(
+                        label = stringResource(R.string.shop_mine_only),
+                        selected = mineOnly,
+                        onClick = { mineOnly = !mineOnly },
+                    )
+                }
+            }
             item {
                 CategoryChip(
                     label = stringResource(R.string.shops_all_categories),

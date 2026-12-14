@@ -112,7 +112,7 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   // and radii come from the row, and the fix must be a plausible measurement.
   const { data: market } = await deps.db
     .from("markets")
-    .select("lat, lng, vote_radius_m, far_radius_m")
+    .select("lat, lng, vote_radius_m, far_radius_m, max_voters_per_day")
     .eq("slug", body.market_slug)
     .maybeSingle();
   if (!market) return json(400, { message: "bad market" });
@@ -132,6 +132,47 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     .eq("day", day)
     .maybeSingle();
   const edited = existing != null;
+
+  // Settled-day cap: once today's weighted tally is overwhelming (share
+  // >= 0.85 from >= 5 distinct traders) or the per-market voter ceiling is
+  // reached, NEW voters are refused - the answer is already known and more
+  // rows only fill the database. Existing voters keep their edit until the
+  // cutoff; an edit that unsettles the tally reopens the day naturally.
+  if (!edited) {
+    const { data: todays } = await deps.db
+      .from("trader_votes")
+      .select("user_id, status, device_id, distance_m")
+      .eq("market_slug", body.market_slug)
+      .eq("day", day);
+    const rows = (todays ?? []) as any[];
+    const maxVoters = Number(market.max_voters_per_day ?? 40);
+    if (rows.length >= maxVoters) {
+      return json(409, { message: "day settled" });
+    }
+    if (rows.length >= 5) {
+      const deviceIds = [...new Set(rows.map((r: any) => r.device_id as string))];
+      const { data: devs } = await deps.db
+        .from("devices")
+        .select("device_id, reputation")
+        .in("device_id", deviceIds);
+      const repByDevice = new Map<string, number>(
+        ((devs ?? []) as any[]).map((d: any) => [d.device_id, Number(d.reputation ?? 100)]),
+      );
+      const tier = (dist: number | null, rep: number) =>
+        (dist == null ? 0 : dist <= market.vote_radius_m ? 1.0 : dist <= market.far_radius_m ? 0.35 : dist <= 20000 ? 0.15 : 0) *
+        (rep >= 180 ? 1.8 : rep >= 140 ? 1.4 : rep >= 80 ? 1.0 : rep >= 40 ? 0.6 : 0.4);
+      let openW = 0;
+      let closedW = 0;
+      for (const r of rows) {
+        const w = tier(r.distance_m ?? null, repByDevice.get(r.device_id) ?? 100);
+        if (r.status === "open") openW += w; else closedW += w;
+      }
+      const total = openW + closedW;
+      if (total > 0 && Math.max(openW, closedW) / total >= 0.85) {
+        return json(409, { message: "day settled" });
+      }
+    }
+  }
 
   // First vote of the day also lands in reports, where the trigger validates
   // (device standing, GPS sanity) and recomputes live state. Edits do NOT:
@@ -163,6 +204,7 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
       closes_at: closesAt,
       reason,
       device_id: profile.device_id,
+      distance_m: Math.round(distanceM * 10) / 10,
       updated_at: now.toISOString(),
     },
     { onConflict: "user_id,market_slug,day" },

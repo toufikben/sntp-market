@@ -445,6 +445,7 @@ private fun MainContent(
                                 onUnlock = { adShop = it },
                                 onOpenShop = { detailShop = it },
                                 onAddShop = { vm.showAddShop(true) },
+                                myDeviceId = ui.myDeviceId.takeIf { it.isNotBlank() },
                             )
                             if (!ui.isPro) {
                                 Spacer(Modifier.height(18.dp))
@@ -838,6 +839,8 @@ private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
             voting = ui.voting,
             pending = ui.pendingVotes,
             onVote = onVote,
+            myVoteStatus = ui.myVoteStatus,
+            myVoteCutoff = ui.myVoteCutoff,
         )
         Spacer(Modifier.height(14.dp))
         SntpButton(
@@ -1073,6 +1076,7 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.AD_REQUEST_PENDING -> R.string.ad_request_pending
         VoteMessage.AD_REQUEST_FAILED -> R.string.ad_request_failed
         VoteMessage.VOTE_CLOSED -> R.string.vote_window_closed
+        VoteMessage.DAY_SETTLED -> R.string.vote_settled
     }
     val (icon, foreground, background) = when (message) {
         VoteMessage.SENT -> Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
@@ -1095,6 +1099,8 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
             Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
         VoteMessage.VOTE_CLOSED ->
             Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.DAY_SETTLED ->
+            Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
     }
     LaunchedEffect(message) {
         delay(4000)

@@ -33,16 +33,20 @@ jobs:
             exit 1
           fi
 
-      - name: Apply migration 0004 (Management API SQL)
+      - name: Apply migrations (Management API SQL)
         if: ${{ inputs.step == 'migration' || inputs.step == 'all' }}
         run: |
-          payload=$(jq -Rs '{query: .}' supabase/admin/add-trader-accounts.sql)
-          curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d "$payload" | tee migration-result.json
-          grep -q 'error' migration-result.json && { echo "::error::migration failed"; cat migration-result.json; exit 1; } || true
-          echo "migration applied"
+          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql; do
+            echo "applying $f"
+            payload=$(jq -Rs '{query: .}' "$f")
+            curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$payload" | tee migration-result.json
+            echo
+            grep -q 'error' migration-result.json && { echo "::error::migration failed at $f"; cat migration-result.json; exit 1; } || true
+          done
+          echo "migrations applied"
 
       - name: Set up Supabase CLI
         if: ${{ inputs.step == 'functions' || inputs.step == 'all' }}
@@ -53,7 +57,7 @@ jobs:
       - name: Deploy link-email and trader-vote
         if: ${{ inputs.step == 'functions' || inputs.step == 'all' }}
         run: |
-          supabase functions deploy link-email trader-vote --project-ref "$PROJECT_REF" --yes
+          supabase functions deploy link-email trader-vote vote --project-ref "$PROJECT_REF" --yes
 
       - name: Verify (read-only)
         run: |
@@ -66,7 +70,9 @@ jobs:
                   public.trader_vote_weight(100, 100, 1200, 5000) as w_inside,
                   public.trader_vote_weight(3000, 100, 1200, 5000) as w_near,
                   public.trader_vote_weight(15000, 100, 1200, 5000) as w_remote,
-                  public.trader_vote_weight(60000, 100, 1200, 5000) as w_beyond"
+                  public.trader_vote_weight(60000, 100, 1200, 5000) as w_beyond,
+                  (select count(*) from information_schema.routines where routine_name='purge_old_market_data') as purge_fn,
+                  (select max_voters_per_day from public.markets where slug='sntp-el-hamiz') as max_voters"
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \

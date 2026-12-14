@@ -49,6 +49,47 @@ export async function handler(req: Request, deps: VoteDeps): Promise<Response> {
   const reason = typeof body.reason === "string" && body.reason.length <= 200
     ? body.reason
     : null;
+
+  // Settled-day cap (guest path): once today's counted tally is overwhelming
+  // or the per-market voter ceiling is reached, further votes only fill the
+  // database. The reports trigger still validates and recomputes as before;
+  // this is the same early-stop rule trader-vote applies to trader rows.
+  if (profile.device_id) {
+    const nowDate = new Date();
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(nowDate).split("-").map(Number);
+    const dayStartUtc = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]) - 3_600_000);
+    const { data: todays } = await admin.from("reports")
+      .select("device_id, status, weight")
+      .eq("market_slug", body.market_slug)
+      .eq("counted", true)
+      .gte("server_time", dayStartUtc.toISOString())
+      .limit(500);
+    const rows = (todays ?? []) as any[];
+    const alreadyVoted = rows.some((r: any) => r.device_id === profile.device_id);
+    if (!alreadyVoted) {
+      const { data: market } = await admin.from("markets")
+        .select("max_voters_per_day")
+        .eq("slug", body.market_slug)
+        .maybeSingle();
+      const maxVoters = Number((market as any)?.max_voters_per_day ?? 40);
+      const byDevice = new Map<string, any>();
+      for (const r of rows) byDevice.set(r.device_id, r);
+      const distinct = byDevice.size;
+      let openW = 0;
+      let closedW = 0;
+      for (const r of byDevice.values()) {
+        const w = Number(r.weight ?? 0);
+        if (r.status === "open") openW += w; else closedW += w;
+      }
+      const total = openW + closedW;
+      const settled = distinct >= maxVoters ||
+        (distinct >= 5 && total > 0 && Math.max(openW, closedW) / total >= 0.85);
+      if (settled) return json(409, "day settled");
+    }
+  }
+
   const { error: insertError } = await admin.from("reports").insert({
     market_slug: body.market_slug,
     status: body.status,

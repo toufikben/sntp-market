@@ -62,6 +62,26 @@ class VoteSectionUiTest {
     }
 
     @Test
+    fun tradersOwnVoteIsShownWithItsDeadline() {
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    VoteSection(
+                        voting = false,
+                        pending = 0,
+                        onVote = {},
+                        myVoteStatus = "open",
+                        myVoteCutoff = "12:00",
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("صوتك اليوم: مفتوح — عدّله قبل 12:00")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun inFlightVoteLocksBothButtons() {
         render(voting = true)
         compose.onNodeWithText("أنا في السوق — مفتوح").assertIsNotEnabled()

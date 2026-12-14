@@ -173,11 +173,9 @@ fun SettingsSection(
     }
 
     SettingsGroup(title = stringResource(R.string.settings_group_account)) {
-        ReputationRow(reputation)
-        SntpDivider(Modifier.padding(horizontal = 16.dp))
-        PlanRow(tier = tier, onUpgrade = onUpgrade)
+        // Identity first: who you are signed in as decides what the rows below
+        // (reputation, plan) actually belong to.
         if (onRegisterTrader != null) {
-            SntpDivider(Modifier.padding(horizontal = 16.dp))
             TraderAccountBlock(
                 email = traderEmail,
                 confirmed = traderConfirmed,
@@ -190,7 +188,11 @@ fun SettingsSection(
                 onResend = onResendConfirmation,
                 onRecover = onRecoverPassword,
             )
+            SntpDivider(Modifier.padding(horizontal = 16.dp))
         }
+        ReputationRow(reputation)
+        SntpDivider(Modifier.padding(horizontal = 16.dp))
+        PlanRow(tier = tier, onUpgrade = onUpgrade)
     }
 
     StoreLinkCard()

@@ -283,6 +283,11 @@
     <string name="tab_a11y_today">Aujourd\'hui</string>
     <string name="pull_to_refresh_hint">Tirer pour actualiser</string>
     <string name="vote_window_closed">Le vote du jour est clos — le marché a fermé</string>
+    <string name="vote_settled">Confiance du jour atteinte — merci, votre voix n\'est plus nécessaire aujourd\'hui</string>
+    <string name="my_vote_today">Votre vote du jour : %1$s — modifiez-le avant %2$s</string>
+    <string name="my_vote_open">ouvert</string>
+    <string name="my_vote_closed">fermé</string>
+    <string name="shop_mine_only">Mes magasins</string>
     <string name="trader_section_title">Compte commerçant</string>
     <string name="trader_register">S\'inscrire comme commerçant (e-mail)</string>
     <string name="trader_login">J\'ai déjà un compte commerçant</string>

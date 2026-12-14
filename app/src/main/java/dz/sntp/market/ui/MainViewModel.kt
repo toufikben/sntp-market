@@ -73,6 +73,10 @@ data class UiState(
     val traderResult: String? = null,
     /** Email awaiting inbox confirmation (no session yet, so claims are empty). */
     val traderPendingEmail: String? = null,
+    /** The trader's current vote for today ("open"/"closed"), null if none yet. */
+    val myVoteStatus: String? = null,
+    /** Today's vote cutoff label (market close, else 15:00), for the edit hint. */
+    val myVoteCutoff: String? = null,
     val voting: Boolean = false,
     val toast: VoteMessage? = null,
     val configured: Boolean = false,
@@ -409,6 +413,16 @@ class MainViewModel : ViewModel() {
                         isTrader = trader,
                     )
                 }
+            }
+            if (trader && generation == refreshGeneration) {
+                val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+                val mine = repo.loadMyTraderVoteToday(s, currentSlug(), MarketTime.isoDay())
+                val cutoff = _ui.value.week
+                    .firstOrNull { it.day == MarketTime.today().dayOfWeek.value }
+                    ?.close ?: "15:00"
+                _ui.update { it.copy(myVoteStatus = mine, myVoteCutoff = cutoff) }
+            } else if (generation == refreshGeneration) {
+                _ui.update { it.copy(myVoteStatus = null, myVoteCutoff = null) }
             }
 
             // The widget shows the same cached row the screen does, so a refresh is

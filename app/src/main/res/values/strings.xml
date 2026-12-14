@@ -317,6 +317,11 @@
     <string name="tab_a11y_today">اليوم</string>
     <string name="pull_to_refresh_hint">اسحب للتحديث</string>
     <string name="vote_window_closed">انتهى وقت التصويت اليوم — أُغلق باب التعديل مع إغلاق السوق</string>
+    <string name="vote_settled">اكتملت ثقة اليوم — شكراً، صوتك زائد عن الحاجة اليوم</string>
+    <string name="my_vote_today">صوتك اليوم: %1$s — عدّله قبل %2$s</string>
+    <string name="my_vote_open">مفتوح</string>
+    <string name="my_vote_closed">مغلق</string>
+    <string name="shop_mine_only">محلاتي</string>
     <string name="trader_section_title">حساب التاجر</string>
     <string name="trader_register">سجّل كتاجر بالإيميل</string>
     <string name="trader_login">لدي حساب تاجر</string>

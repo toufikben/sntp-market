@@ -60,6 +60,10 @@ fun VoteSection(
     voting: Boolean,
     pending: Int,
     onVote: (String) -> Unit,
+    /** The trader's current vote today ("open"/"closed"); null = not voted yet. */
+    myVoteStatus: String? = null,
+    /** Edit deadline label (market close), shown with the current vote. */
+    myVoteCutoff: String? = null,
 ) {
     SntpCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,6 +143,22 @@ fun VoteSection(
                     color = SntpColors.TextSecondary,
                 )
             }
+        }
+
+        if (myVoteStatus != null) {
+            Spacer(Modifier.height(12.dp))
+            SntpInfoBanner(
+                text = stringResource(
+                    R.string.my_vote_today,
+                    stringResource(
+                        if (myVoteStatus == "open") R.string.my_vote_open else R.string.my_vote_closed,
+                    ),
+                    myVoteCutoff ?: "15:00",
+                ),
+                icon = Icons.Filled.CheckCircle,
+                foreground = SntpColors.Open,
+                background = SntpColors.OpenBg,
+            )
         }
 
         if (pending > 0) {
