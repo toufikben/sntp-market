@@ -374,6 +374,25 @@ class AuthManagerTest {
     }
 
     @Test
+    fun `traderClaims survives nested JWT objects instead of crashing`() = runBlocking {
+        // Real Supabase access tokens nest app_metadata/user_metadata objects;
+        // reading them as primitives used to crash the app on launch.
+        fun enc(s: String) = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(s.toByteArray(Charsets.UTF_8))
+        val payload = """{"email":"t@x.dz","email_confirmed_at":"2026-12-01T00:00:00Z",""" +
+            """"app_metadata":{"provider":"email"},"user_metadata":{"theme":"dark"},"exp":9999999999}"""
+        val jwt = enc("{\"alg\":\"none\"}") + "." + enc(payload) + ".sig"
+        val api = FakeApi(signInResponse = { Result.success(session(jwt, "r1")) })
+        val store = FakeStore()
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        mgr.ensureIdentity()
+        val (email, confirmed) = mgr.traderClaims()
+        assertEquals("t@x.dz", email)
+        assertEquals(true, confirmed)
+    }
+
+    @Test
     fun `signOut clears session and pending merge`() = runBlocking {
         val api = FakeApi()
         val store = FakeStore(token = "tok", refresh = "ref", pendingAnon = "stashed")

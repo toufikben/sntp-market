@@ -270,8 +270,11 @@ class AuthManager(
         }.getOrNull() ?: return emptyMap()
         val obj = runCatching { Json.parseToJsonElement(String(payload, Charsets.UTF_8)) }
             .getOrNull()?.jsonObject ?: return emptyMap()
+        // Real Supabase JWTs nest objects (app_metadata, user_metadata):
+        // jsonPrimitive throws on those. Only primitives become claims.
         return obj.entries.associate { (k, v) ->
-            k to v.jsonPrimitive.content.takeIf { it != "null" }
+            k to (v as? kotlinx.serialization.json.JsonPrimitive)
+                ?.content?.takeIf { it != "null" }
         }
     }
 
