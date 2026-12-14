@@ -242,7 +242,7 @@ class BillingManager(private val context: Context) {
             val boostPrices = bySku.mapValues { (_, d) ->
                 // PBL 8: the offer detail carries its formatted price directly;
                 // there is no pricingPhases level on one-time offers.
-                d.oneTimePurchaseOfferDetailsList.firstOrNull()?.formattedPrice ?: ""
+                d.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice ?: ""
             }.filterValues { it.isNotBlank() }
             _prices.value = _prices.value + boostPrices
         }
