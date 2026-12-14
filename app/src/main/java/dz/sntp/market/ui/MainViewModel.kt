@@ -747,8 +747,11 @@ class MainViewModel : ViewModel() {
         if (_ui.value.traderBusy) return
         viewModelScope.launch {
             _ui.update { it.copy(traderBusy = true, traderResult = null) }
-            val result = runCatching { app.auth.registerTrader(email.trim(), password) }
-            val outcome: String = result.getOrNull() ?: "failed"
+            val outcome: String = try {
+                app.auth.registerTrader(email.trim(), password).getOrNull()
+            } catch (e: Exception) {
+                null
+            } ?: "failed"
             _ui.update {
                 it.copy(
                     traderBusy = false,
@@ -764,12 +767,16 @@ class MainViewModel : ViewModel() {
         if (_ui.value.traderBusy) return
         viewModelScope.launch {
             _ui.update { it.copy(traderBusy = true, traderResult = null) }
-            val result = runCatching { app.auth.loginTrader(email.trim(), password) }
+            val ok = try {
+                app.auth.loginTrader(email.trim(), password).isSuccess
+            } catch (e: Exception) {
+                false
+            }
             _ui.update {
                 it.copy(
                     traderBusy = false,
-                    traderResult = if (result.isSuccess) "signed" else "failed",
-                    traderPendingEmail = if (result.isSuccess) null else it.traderPendingEmail,
+                    traderResult = if (ok) "signed" else "failed",
+                    traderPendingEmail = if (ok) null else it.traderPendingEmail,
                 )
             }
             refreshTraderState()
