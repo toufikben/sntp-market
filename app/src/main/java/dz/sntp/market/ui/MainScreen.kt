@@ -1072,7 +1072,7 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.AD_REQUESTED -> R.string.ad_request_sent
         VoteMessage.AD_REQUEST_PENDING -> R.string.ad_request_pending
         VoteMessage.AD_REQUEST_FAILED -> R.string.ad_request_failed
-        VoteMessage.VOTE_CLOSED -> R.string.vote_closed
+        VoteMessage.VOTE_CLOSED -> R.string.vote_window_closed
     }
     val (icon, foreground, background) = when (message) {
         VoteMessage.SENT -> Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
