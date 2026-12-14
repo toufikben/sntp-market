@@ -920,3 +920,11 @@ Owner chose manual-contact-first, then approved the ads plan with the correction
 | 210 | **versionCode 12 (0.1.7) internal (completed) + alpha (draft).** Phone inspection deferred again - device disconnected from USB at check time; nothing installed or launched. | P1 | play.yml upload + promote. | Runs 49330614531 (upload) and 49331689514 (promote) success; main CI all-green on 2e4d95a. |
 
 **Next:** Play declarations for trader accounts (Data safety account creation = Yes + email collected; reviewer trader test account in the sign-in note; privacy policy email section) - owner Console actions at submission time. Phone inspection when reconnected: install v12 debug, verify trader dialog + vote hint + mine chip, close app before any code edit. Purchase test (license tester) still later.
+
+## Session 44 - launch crash on real JWTs found on-device, fixed; v14 supersedes 12/13 (2026-12-14)
+
+| # | Item | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 211 | **Launch crash in traderClaims on real Supabase JWTs.** `parseClaims` read every claim with `jsonPrimitive`, which throws on nested objects (`app_metadata`/`user_metadata`) present in every real access token. CI missed it: emulator builds have no server session (claims never parsed from a real token) and unit fixtures were flat JWTs. Found only by on-phone launch (crash buffer: `IllegalArgumentException ... at AuthManager.parseClaims`). Affects v12 and v13 store builds. | **P0** | Safe-cast to `JsonPrimitive` only; regression unit test with nested-claim JWT (`traderClaims survives nested JWT objects`). | Android CI (unit, both flavours) + Emulator green on fix commit 0dd52f1 and bump 60d878c; v14 (0.1.9) uploaded internal completed (run 49362887115) + promoted alpha draft (49364286344), superseding broken v12/v13 on both tracks. Phone re-verification with the fixed build pending device availability (other inspector active on Rafiq; monitoring per protocol). |
+
+**Next:** on-device re-verification when the phone frees up (install fixed debug, launch, trader dialog, close), then Phase B remainder already live; Play declarations update at submission time; purchase test later.
