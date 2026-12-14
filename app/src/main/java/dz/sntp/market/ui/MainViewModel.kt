@@ -748,7 +748,7 @@ class MainViewModel : ViewModel() {
         viewModelScope.launch {
             _ui.update { it.copy(traderBusy = true, traderResult = null) }
             val result = runCatching { app.auth.registerTrader(email.trim(), password) }
-            val outcome = result.getOrNull() ?: "failed"
+            val outcome: String = result.getOrNull() ?: "failed"
             _ui.update {
                 it.copy(
                     traderBusy = false,
