@@ -92,8 +92,8 @@ class AuthManagerTest {
         override val deviceId: String = "device123",
         var token: String? = null,
         var refresh: String? = null,
+        var pendingAnon: String? = null,
     ) : IdentityStore {
-        var pendingAnon: String? = null
         override suspend fun savedToken(): String? = token
         override suspend fun savedRefresh(): String? = refresh
         override suspend fun saveSession(token: String?, refreshToken: String?) {
