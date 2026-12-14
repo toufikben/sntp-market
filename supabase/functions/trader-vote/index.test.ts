@@ -1,0 +1,153 @@
+import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { handler } from "./index.ts";
+
+type Row = Record<string, any>;
+
+function db(opts: {
+  role?: string;
+  confirmed?: boolean;
+  cutoff?: string;
+  existingVote?: Row | null;
+  reportError?: string | null;
+} = {}) {
+  const reports: Row[] = [];
+  const upserts: Row[] = [];
+  const user = {
+    id: "trader-1",
+    email: "trader@example.dz",
+    email_confirmed_at: opts.confirmed === false ? null : "2026-12-01T00:00:00Z",
+  };
+  return {
+    reports,
+    upserts,
+    auth: {
+      getUser: (t: string) =>
+        Promise.resolve({ data: { user: t === "jwt" ? user : null }, error: null }),
+    },
+    rpc: (_name: string, _args: Row) => ({
+      single: () =>
+        Promise.resolve({
+          data: opts.cutoff ?? "2026-12-10T12:00:00+00:00",
+          error: null,
+        }),
+    }),
+    from(table: string) {
+      if (table === "profiles") {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: () =>
+                Promise.resolve({
+                  data: { device_id: "dev-1", role: opts.role ?? "trader" },
+                  error: null,
+                }),
+            }),
+          }),
+        };
+      }
+      if (table === "reports") {
+        return {
+          insert: (r: Row) => {
+            reports.push(r);
+            return Promise.resolve({
+              error: opts.reportError ? { message: opts.reportError } : null,
+            });
+          },
+        };
+      }
+      if (table === "trader_votes") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: () =>
+                    Promise.resolve({ data: opts.existingVote ?? null, error: null }),
+                }),
+              }),
+            }),
+          }),
+          upsert: (r: Row, _o?: Row) => {
+            upserts.push(r);
+            return Promise.resolve({ error: null });
+          },
+        };
+      }
+      throw new Error(`unexpected table ${table}`);
+    },
+  };
+}
+
+function req(body: Row = {}, token = "jwt") {
+  return new Request("https://x/trader-vote", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      nonce: "n1",
+      market_slug: "sntp-el-hamiz",
+      status: "open",
+      integrity_token: "tok",
+      lat: 36.7246,
+      lng: 3.222,
+      ...body,
+    }),
+  });
+}
+
+const verifyOk = () => Promise.resolve(true);
+const BEFORE = () => new Date("2026-12-10T06:00:00Z");
+
+Deno.test("unconfirmed email is refused before any write", async () => {
+  const d = db({ confirmed: false });
+  const res = await handler(req(), { db: d as never, verify: verifyOk as never, now: BEFORE });
+  assertEquals(res.status, 403);
+  assertEquals(d.reports.length, 0);
+});
+
+Deno.test("a plain user (not trader) is refused", async () => {
+  const d = db({ role: "user" });
+  const res = await handler(req(), { db: d as never, verify: verifyOk as never, now: BEFORE });
+  assertEquals(res.status, 403);
+  assertEquals(d.reports.length, 0);
+});
+
+Deno.test("after cutoff the vote is locked", async () => {
+  const d = db({ cutoff: "2026-12-10T05:00:00+00:00" });
+  const res = await handler(req(), { db: d as never, verify: verifyOk as never, now: BEFORE });
+  assertEquals(res.status, 409);
+  assertEquals(d.reports.length, 0);
+  assertEquals(d.upserts.length, 0);
+});
+
+Deno.test("first vote writes the audit row and the current vote", async () => {
+  const d = db();
+  const res = await handler(req(), { db: d as never, verify: verifyOk as never, now: BEFORE });
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.edited, false);
+  assertEquals(body.day, "2026-12-10");
+  assertEquals(d.reports.length, 1);
+  assertEquals(d.upserts.length, 1);
+  assertEquals(d.upserts[0]!.user_id, "trader-1");
+  assertEquals(d.upserts[0]!.status, "open");
+});
+
+Deno.test("a second tap edits the same row instead of stacking", async () => {
+  const d = db({ existingVote: { user_id: "trader-1" } });
+  const res = await handler(req({ status: "closed" }), {
+    db: d as never,
+    verify: verifyOk as never,
+    now: BEFORE,
+  });
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.edited, true);
+  assertEquals(d.upserts[0]!.status, "closed");
+});
+
+Deno.test("a rejected report (trigger) writes no trader vote", async () => {
+  const d = db({ reportError: "rate limited" });
+  const res = await handler(req(), { db: d as never, verify: verifyOk as never, now: BEFORE });
+  assertEquals(res.status, 400);
+  assertEquals(d.upserts.length, 0);
+});

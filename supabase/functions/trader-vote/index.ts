@@ -1,0 +1,163 @@
+import { verifyIntegrity } from "../_shared/integrity.ts";
+
+export interface Deps {
+  db: any;
+  verify?: (
+    nonce: string,
+    token: string,
+    hash: string,
+    userId: string,
+    db: any,
+  ) => Promise<boolean>;
+  cfg?: Record<string, unknown>;
+  now?: () => Date;
+}
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/** Calendar day in Africa/Algiers, whatever zone the server happens to run in. */
+function algiersDay(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Algiers",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+/**
+ * One trader, one current vote per market per day, editable until the
+ * market's scheduled close (vote_cutoff), then locked.
+ *
+ * This complements the guest `vote` function during the transition: the
+ * reports row is still inserted (the trigger validates GPS/reputation and
+ * recomputes live state, and the row stays the audit trail), and the
+ * trader_votes row carries the trader's current position for cutoff scoring
+ * (weight by distance tier - inside / near / remote-20km - at score time).
+ *
+ * Gate, in order: JWT, trader-or-higher role with a confirmed email,
+ * Play Integrity, linked device, cutoff. A guest or unverified trader gets
+ * 403 before any write, so the client hiding the button is not the control.
+ */
+export async function handler(req: Request, deps: Deps): Promise<Response> {
+  const auth = req.headers.get("authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return json(401, { message: "no auth" });
+  const { data: { user }, error } = await deps.db.auth.getUser(auth.slice(7));
+  if (error || !user) return json(401, { message: "bad jwt" });
+
+  let body: Record<string, any>;
+  try { body = await req.json(); } catch { return json(400, { message: "bad request" }); }
+  if (
+    typeof body.nonce !== "string" || !body.nonce ||
+    typeof body.market_slug !== "string" || !body.market_slug ||
+    (body.status !== "open" && body.status !== "closed") ||
+    typeof body.integrity_token !== "string" || !body.integrity_token
+  ) {
+    return json(400, { message: "bad request" });
+  }
+
+  const confirmed = (user as any).email_confirmed_at ?? (user as any).confirmed_at;
+  if (!confirmed) return json(403, { message: "email not confirmed" });
+
+  const { data: profile } = await deps.db
+    .from("profiles")
+    .select("device_id, role")
+    .eq("user_id", user.id)
+    .single();
+  if (!profile?.device_id) return json(403, { message: "device not linked" });
+  if (!["trader", "admin", "owner"].includes(profile.role)) {
+    return json(403, { message: "trader account required" });
+  }
+
+  const hash = `vote:${body.market_slug}:${body.nonce}`;
+  const verify = deps.verify ?? verifyIntegrity;
+  const ok = await (verify as (...args: any[]) => Promise<boolean>)(
+    body.nonce,
+    body.integrity_token,
+    hash,
+    user.id,
+    deps.db,
+    ...(deps.cfg ? [deps.cfg] : []),
+  );
+  if (!ok) return json(403, { message: "integrity failed" });
+
+  const now = (deps.now ?? (() => new Date()))();
+  const day = algiersDay(now);
+  const { data: cutoff, error: cutoffError } = await deps.db
+    .rpc("vote_cutoff", { p_slug: body.market_slug, p_day: day })
+    .single();
+  if (cutoffError || !cutoff) return json(400, { message: "bad market" });
+  const cutoffDate = new Date(cutoff as string);
+  if (now.getTime() >= cutoffDate.getTime()) {
+    return json(409, { message: "voting closed", cutoff });
+  }
+
+  const reason = typeof body.reason === "string" && body.reason.length <= 200
+    ? body.reason
+    : null;
+  const opensAt = typeof body.opens_at === "string" ? body.opens_at : null;
+  const closesAt = typeof body.closes_at === "string" ? body.closes_at : null;
+  const lat = typeof body.lat === "number" && Number.isFinite(body.lat) ? body.lat : null;
+  const lng = typeof body.lng === "number" && Number.isFinite(body.lng) ? body.lng : null;
+
+  // Audit + live recompute first: if the reports trigger refuses (too far
+  // even for the remote tier, device blocked, age), no trader row is written.
+  const { error: insertError } = await deps.db.from("reports").insert({
+    market_slug: body.market_slug,
+    status: body.status,
+    opens_at: opensAt,
+    closes_at: closesAt,
+    reason,
+    device_id: profile.device_id,
+    lat,
+    lng,
+    accuracy_m: typeof body.accuracy_m === "number" ? body.accuracy_m : null,
+    client_time: typeof body.client_time === "string" ? body.client_time : null,
+  });
+  if (insertError) return json(400, { message: insertError.message ?? "insert failed" });
+
+  const { data: existing } = await deps.db
+    .from("trader_votes")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .eq("market_slug", body.market_slug)
+    .eq("day", day)
+    .maybeSingle();
+
+  const { error: upsertError } = await deps.db.from("trader_votes").upsert(
+    {
+      user_id: user.id,
+      market_slug: body.market_slug,
+      day,
+      status: body.status,
+      opens_at: opensAt,
+      closes_at: closesAt,
+      reason,
+      device_id: profile.device_id,
+      updated_at: now.toISOString(),
+    },
+    { onConflict: "user_id,market_slug,day" },
+  );
+  if (upsertError) return json(400, { message: upsertError.message ?? "vote failed" });
+
+  return json(200, {
+    message: "ok",
+    day,
+    cutoff,
+    edited: existing != null,
+  });
+}
+
+if (import.meta.main) {
+  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+  const db = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  );
+  Deno.serve((req) => handler(req, { db }));
+}
