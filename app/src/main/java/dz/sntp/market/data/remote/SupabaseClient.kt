@@ -89,6 +89,42 @@ class SupabaseClient(
         body = """{"refresh_token":${jsonString(refreshToken)}}""",
     )
 
+    /** Sign-up; the body carries a session only when confirmation is disabled. */
+    fun signUpEmail(email: String, password: String): Result<String> = authPost(
+        url = "${baseUrl.trimEnd('/')}/auth/v1/signup",
+        body = """{"email":${jsonString(email)},"password":${jsonString(password)},"data":{}}""",
+    )
+
+    fun signInEmail(email: String, password: String): Result<String> = authPost(
+        url = "${baseUrl.trimEnd('/')}/auth/v1/token?grant_type=password",
+        body = """{"email":${jsonString(email)},"password":${jsonString(password)}}""",
+    )
+
+    fun resendConfirmation(email: String): Result<Unit> = authPost(
+        url = "${baseUrl.trimEnd('/')}/auth/v1/resend",
+        body = """{"email":${jsonString(email)},"type":"signup"}""",
+    ).map { }
+
+    fun recoverPassword(email: String): Result<Unit> = authPost(
+        url = "${baseUrl.trimEnd('/')}/auth/v1/recover",
+        body = """{"email":${jsonString(email)}}""",
+    ).map { }
+
+    fun becomeTrader(bearer: String): Result<Unit> =
+        post(
+            path = "rpc/become_trader",
+            bodyJson = "{}",
+            bearer = bearer,
+            prefer = "return=minimal",
+        ).map { }
+
+    fun mergeEmail(anonToken: String, bearer: String): Result<String> =
+        postFunction(
+            "link-email",
+            """{"anon_token":${jsonString(anonToken)}}""",
+            bearer,
+        )
+
     /** Posts to an Edge function. Functions live outside /rest/v1. */
     fun postFunction(name: String, bodyJson: String, bearer: String? = null): Result<String> =
         runCatching {

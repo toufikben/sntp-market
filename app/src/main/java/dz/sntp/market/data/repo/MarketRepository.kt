@@ -583,6 +583,12 @@ class MarketRepository(
         return rpc("is_admin", "{}", session).getOrNull()?.trim().equals("true")
     }
 
+    /** True for a confirmed-email trader account. Decided by `is_trader()`. */
+    suspend fun loadIsTrader(session: String?): Boolean {
+        if (!isConfigured || session.isNullOrBlank()) return false
+        return rpc("is_trader", "{}", session).getOrNull()?.trim().equals("true")
+    }
+
     /** Asks for an ad for [shopId]. Server answers "already pending" on a second tap. */
     suspend fun requestAd(shopId: String, session: String?): Result<String> {
         if (!isConfigured) return Result.failure(IllegalStateException("not configured"))

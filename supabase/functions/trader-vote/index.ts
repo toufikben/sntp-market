@@ -104,22 +104,25 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const closesAt = typeof body.closes_at === "string" ? body.closes_at : null;
   const lat = typeof body.lat === "number" && Number.isFinite(body.lat) ? body.lat : null;
   const lng = typeof body.lng === "number" && Number.isFinite(body.lng) ? body.lng : null;
+  if (lat === null || lng === null) {
+    return json(400, { message: "location required" });
+  }
 
-  // Audit + live recompute first: if the reports trigger refuses (too far
-  // even for the remote tier, device blocked, age), no trader row is written.
-  const { error: insertError } = await deps.db.from("reports").insert({
-    market_slug: body.market_slug,
-    status: body.status,
-    opens_at: opensAt,
-    closes_at: closesAt,
-    reason,
-    device_id: profile.device_id,
-    lat,
-    lng,
-    accuracy_m: typeof body.accuracy_m === "number" ? body.accuracy_m : null,
-    client_time: typeof body.client_time === "string" ? body.client_time : null,
-  });
-  if (insertError) return json(400, { message: insertError.message ?? "insert failed" });
+  // Remote traders count, discounted - never beyond 20 km. The market centre
+  // and radii come from the row, and the fix must be a plausible measurement.
+  const { data: market } = await deps.db
+    .from("markets")
+    .select("lat, lng, vote_radius_m, far_radius_m")
+    .eq("slug", body.market_slug)
+    .maybeSingle();
+  if (!market) return json(400, { message: "bad market" });
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat - market.lat);
+  const dLng = toRad(lng - market.lng);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(market.lat)) * Math.cos(toRad(lat)) * Math.sin(dLng / 2) ** 2;
+  const distanceM = 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+  if (distanceM > 20000) return json(403, { message: "too far" });
 
   const { data: existing } = await deps.db
     .from("trader_votes")
@@ -128,6 +131,27 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     .eq("market_slug", body.market_slug)
     .eq("day", day)
     .maybeSingle();
+  const edited = existing != null;
+
+  // First vote of the day also lands in reports, where the trigger validates
+  // (device standing, GPS sanity) and recomputes live state. Edits do NOT:
+  // the trigger's 20-minute same-device window would reject most of them,
+  // and the current position lives in trader_votes for cutoff scoring.
+  if (!edited) {
+    const { error: insertError } = await deps.db.from("reports").insert({
+      market_slug: body.market_slug,
+      status: body.status,
+      opens_at: opensAt,
+      closes_at: closesAt,
+      reason,
+      device_id: profile.device_id,
+      lat,
+      lng,
+      accuracy_m: typeof body.accuracy_m === "number" ? body.accuracy_m : null,
+      client_time: typeof body.client_time === "string" ? body.client_time : null,
+    });
+    if (insertError) return json(400, { message: insertError.message ?? "insert failed" });
+  }
 
   const { error: upsertError } = await deps.db.from("trader_votes").upsert(
     {
@@ -149,7 +173,7 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     message: "ok",
     day,
     cutoff,
-    edited: existing != null,
+    edited,
   });
 }
 

@@ -73,6 +73,7 @@ class Prefs(private val context: Context) {
         /** Access token of the anonymous Supabase session, so identity survives a relaunch. */
         val AUTH_TOKEN = stringPreferencesKey("auth_token")
         val AUTH_REFRESH = stringPreferencesKey("auth_refresh")
+        val PENDING_ANON_REFRESH = stringPreferencesKey("pending_anon_refresh")
         /** Slug of the market shown now. Widget reads the same value. */
         val SELECTED_MARKET = stringPreferencesKey("selected_market")
         /** True once the short intro has been shown; never shown again. */
@@ -180,6 +181,23 @@ class Prefs(private val context: Context) {
      * reverse) is a session that cannot be renewed, and the process can die
      * between two separate writes.
      */
+    /**
+     * The anonymous refresh token stashed before an email sign-up/sign-in
+     * replaces the live session. link-email needs it to mint a fresh anon
+     * access token for the merge long after the switch (email confirmation
+     * can take longer than the hour a saved access token had left).
+     */
+    suspend fun pendingAnonRefresh(): String? =
+        context.dataStore.data.map { it[K.PENDING_ANON_REFRESH] }.first()
+
+    suspend fun setPendingAnonRefresh(refreshToken: String) {
+        context.dataStore.edit { it[K.PENDING_ANON_REFRESH] = refreshToken }
+    }
+
+    suspend fun clearPendingAnonRefresh() {
+        context.dataStore.edit { it.remove(K.PENDING_ANON_REFRESH) }
+    }
+
     suspend fun saveSession(token: String?, refresh: String?) {
         context.dataStore.edit { d ->
             if (token == null) d.remove(K.AUTH_TOKEN) else d[K.AUTH_TOKEN] = token

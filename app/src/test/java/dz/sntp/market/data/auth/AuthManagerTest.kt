@@ -55,6 +55,37 @@ class AuthManagerTest {
             deleteCalls++
             return deleteResponse()
         }
+
+        var signUpResponse: () -> Result<String> = {
+            Result.failure(IllegalStateException("offline"))
+        }
+        var signInEmailResponse: () -> Result<String> = {
+            Result.failure(IllegalStateException("offline"))
+        }
+        var becomeTraderCalls = 0
+        var mergeCalls = 0
+        var lastMergeAnon: String? = null
+
+        override fun signUpEmail(email: String, password: String): Result<String> =
+            signUpResponse()
+
+        override fun signInEmail(email: String, password: String): Result<String> =
+            signInEmailResponse()
+
+        override fun resendConfirmation(email: String): Result<Unit> = Result.success(Unit)
+
+        override fun recoverPassword(email: String): Result<Unit> = Result.success(Unit)
+
+        override fun becomeTrader(bearer: String): Result<Unit> {
+            becomeTraderCalls++
+            return Result.success(Unit)
+        }
+
+        override fun mergeEmail(anonToken: String, bearer: String): Result<String> {
+            mergeCalls++
+            lastMergeAnon = anonToken
+            return Result.success("""{"merged":true}""")
+        }
     }
 
     private class FakeStore(
@@ -62,11 +93,19 @@ class AuthManagerTest {
         var token: String? = null,
         var refresh: String? = null,
     ) : IdentityStore {
+        var pendingAnon: String? = null
         override suspend fun savedToken(): String? = token
         override suspend fun savedRefresh(): String? = refresh
         override suspend fun saveSession(token: String?, refreshToken: String?) {
             this.token = token
             this.refresh = refreshToken
+        }
+        override suspend fun pendingAnonRefresh(): String? = pendingAnon
+        override suspend fun savePendingAnonRefresh(refreshToken: String) {
+            pendingAnon = refreshToken
+        }
+        override suspend fun clearPendingAnonRefresh() {
+            pendingAnon = null
         }
     }
 
@@ -265,5 +304,85 @@ class AuthManagerTest {
         assertTrue(result.isFailure)
         assertNull(store.token)
         assertEquals("anon-key", mgr.bearer())
+    }
+
+    // ------------------------------------------------------------ trader auth
+
+    private fun jwtWithClaims(email: String?, confirmedAt: String?): String {
+        fun enc(s: String) = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(s.toByteArray(Charsets.UTF_8))
+        val claims = buildString {
+            append("{")
+            if (email != null) append("\"email\":\"$email\",")
+            if (confirmedAt != null) append("\"email_confirmed_at\":\"$confirmedAt\",")
+            append("\"exp\":9999999999}")
+        }
+        return enc("{\"alg\":\"none\"}") + "." + enc(claims) + ".sig"
+    }
+
+    @Test
+    fun `register without session stays pending and stashes the anon refresh`() = runBlocking {
+        val api = FakeApi()
+        api.signUpResponse = { Result.success("""{"id":"new-user","email":"t@x.dz"}""") }
+        val store = FakeStore(token = jwtWithClaims(null, null), refresh = "anonRefresh")
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        val result = mgr.registerTrader("t@x.dz", "secret1")
+
+        assertEquals("pending", result.getOrNull())
+        assertEquals("anonRefresh", store.pendingAnon)
+        assertEquals(0, api.mergeCalls)
+    }
+
+    @Test
+    fun `register with session merges the stashed anon identity`() = runBlocking {
+        val emailJwt = jwtWithClaims("t@x.dz", "2026-12-01T00:00:00Z")
+        val api = FakeApi(refreshResponse = { token ->
+            if (token == "anonRefresh") Result.success(session("anon-access", "anon-r2"))
+            else Result.failure(IllegalStateException("unexpected"))
+        })
+        api.signUpResponse = { Result.success(session(emailJwt, "emailRefresh")) }
+        val store = FakeStore(token = jwtWithClaims(null, null), refresh = "anonRefresh")
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        val result = mgr.registerTrader("t@x.dz", "secret1")
+
+        assertEquals("signed", result.getOrNull())
+        assertEquals(1, api.becomeTraderCalls)
+        assertEquals(1, api.mergeCalls)
+        assertEquals("anon-access", api.lastMergeAnon)
+        assertNull(store.pendingAnon)
+    }
+
+    @Test
+    fun `login merges a previously stashed anon identity`() = runBlocking {
+        val emailJwt = jwtWithClaims("t@x.dz", "2026-12-01T00:00:00Z")
+        val api = FakeApi(refreshResponse = { token ->
+            if (token == "stashed") Result.success(session("anon-access-2", "r"))
+            else Result.failure(IllegalStateException("unexpected"))
+        })
+        api.signInEmailResponse = { Result.success(session(emailJwt, "emailRefresh")) }
+        val store = FakeStore(token = null, refresh = null, pendingAnon = "stashed")
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        val result = mgr.loginTrader("t@x.dz", "secret1")
+
+        assertEquals("signed", result.getOrNull())
+        assertEquals(1, api.mergeCalls)
+        assertEquals("anon-access-2", api.lastMergeAnon)
+        assertNull(store.pendingAnon)
+    }
+
+    @Test
+    fun `signOut clears session and pending merge`() = runBlocking {
+        val api = FakeApi()
+        val store = FakeStore(token = "tok", refresh = "ref", pendingAnon = "stashed")
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        mgr.signOut()
+
+        assertNull(store.token)
+        assertNull(store.refresh)
+        assertNull(store.pendingAnon)
     }
 }

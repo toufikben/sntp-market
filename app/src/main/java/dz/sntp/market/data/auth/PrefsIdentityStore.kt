@@ -9,11 +9,27 @@ import dz.sntp.market.data.local.Prefs
 class PrefsIdentityStore(private val prefs: Prefs) : IdentityStore {
     override val deviceId: String get() = prefs.deviceId
 
-    override suspend fun savedToken(): String? = prefs.authToken()
+    override suspend fun savedToken(): String? =
+        prefs.authToken()?.let(TokenCipher::decrypt)
 
-    override suspend fun savedRefresh(): String? = prefs.authRefresh()
+    override suspend fun savedRefresh(): String? =
+        prefs.authRefresh()?.let(TokenCipher::decrypt)
 
     override suspend fun saveSession(token: String?, refreshToken: String?) {
-        prefs.saveSession(token, refreshToken)
+        prefs.saveSession(
+            token?.let(TokenCipher::encrypt),
+            refreshToken?.let(TokenCipher::encrypt),
+        )
+    }
+
+    override suspend fun pendingAnonRefresh(): String? =
+        prefs.pendingAnonRefresh()?.let(TokenCipher::decrypt)
+
+    override suspend fun savePendingAnonRefresh(refreshToken: String) {
+        prefs.setPendingAnonRefresh(TokenCipher.encrypt(refreshToken))
+    }
+
+    override suspend fun clearPendingAnonRefresh() {
+        prefs.clearPendingAnonRefresh()
     }
 }

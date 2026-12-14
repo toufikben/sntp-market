@@ -16,6 +16,15 @@ interface AuthApi {
     fun refresh(refreshToken: String): Result<String>
     fun linkDevice(deviceId: String, bearer: String): Result<Unit>
     fun deleteAccount(bearer: String): Result<Unit>
+    /** Raw auth response body; may or may not carry a session (confirmation pending). */
+    fun signUpEmail(email: String, password: String): Result<String>
+    fun signInEmail(email: String, password: String): Result<String>
+    fun resendConfirmation(email: String): Result<Unit>
+    fun recoverPassword(email: String): Result<Unit>
+    /** Grants the trader role to a confirmed-email session. Best effort. */
+    fun becomeTrader(bearer: String): Result<Unit>
+    /** Merges the anonymous identity into the caller's email account. */
+    fun mergeEmail(anonToken: String, bearer: String): Result<String>
 }
 
 /** Where the session lives between launches. */
@@ -24,6 +33,9 @@ interface IdentityStore {
     suspend fun savedToken(): String?
     suspend fun savedRefresh(): String?
     suspend fun saveSession(token: String?, refreshToken: String?)
+    suspend fun pendingAnonRefresh(): String?
+    suspend fun savePendingAnonRefresh(refreshToken: String)
+    suspend fun clearPendingAnonRefresh()
 }
 
 /**
@@ -162,6 +174,105 @@ class AuthManager(
      */
     fun reopenIdentity() {
         deleted = false
+    }
+
+    // ------------------------------------------------------------- traders
+
+    /** Email + confirmation straight from the current JWT claims; no network. */
+    suspend fun traderClaims(): Pair<String?, Boolean> {
+        val token = cached ?: store.savedToken()
+        val claims = token?.let { parseClaims(it) } ?: return null to false
+        val email = claims["email"]
+        val confirmed = claims["email_confirmed_at"] != null
+        return email to confirmed
+    }
+
+    /**
+     * Registers a trader email account. Returns "pending" when the server
+     * wants the inbox confirmation first (no session yet), "signed" when a
+     * session came back and the anonymous identity was merged into it.
+     */
+    suspend fun registerTrader(email: String, password: String): Result<String> {
+        if (anonKey.isBlank()) return Result.failure(IllegalStateException("not configured"))
+        stashAnonRefresh()
+        val res = api.signUpEmail(email, password)
+        if (res.isFailure) return Result.failure(res.exceptionOrNull() ?: IllegalStateException("signup failed"))
+        val session = parseSession(res.getOrThrow()) ?: return Result.success("pending")
+        persist(session.first, session.second)
+        runCatching { api.linkDevice(store.deviceId, session.first) }
+        runCatching { api.becomeTrader(session.first) }
+        mergePendingAnon()
+        return Result.success("signed")
+    }
+
+    /** Signs in an existing trader account and merges any stashed anon identity. */
+    suspend fun loginTrader(email: String, password: String): Result<String> {
+        if (anonKey.isBlank()) return Result.failure(IllegalStateException("not configured"))
+        stashAnonRefresh()
+        val res = api.signInEmail(email, password)
+        if (res.isFailure) return Result.failure(res.exceptionOrNull() ?: IllegalStateException("sign-in failed"))
+        val session = parseSession(res.getOrThrow())
+            ?: return Result.failure(IllegalStateException("malformed session"))
+        persist(session.first, session.second)
+        runCatching { api.linkDevice(store.deviceId, session.first) }
+        runCatching { api.becomeTrader(session.first) }
+        mergePendingAnon()
+        return Result.success("signed")
+    }
+
+    /** Ends the current session locally; the next launch mints a fresh anon identity. */
+    suspend fun signOut() {
+        cached = null
+        deleted = false
+        store.saveSession(null, null)
+        store.clearPendingAnonRefresh()
+    }
+
+    suspend fun resendTraderConfirmation(email: String): Result<Unit> =
+        api.resendConfirmation(email)
+
+    suspend fun recoverTraderPassword(email: String): Result<Unit> =
+        api.recoverPassword(email)
+
+    /**
+     * Keeps the anonymous refresh token alive across the email switch. Only
+     * stashes when the live session is actually anonymous (no email claim):
+     * an email user's refresh must never be replayed as "the anon side".
+     */
+    private suspend fun stashAnonRefresh() {
+        val current = cached ?: store.savedToken()
+        val isAnon = current == null || parseClaims(current)["email"] == null
+        if (!isAnon) return
+        store.savedRefresh()?.let { runCatching { store.savePendingAnonRefresh(it) } }
+    }
+
+    /**
+     * Mints a fresh anon access token from the stashed refresh and asks the
+     * server to fold that identity into the email account. Best effort: on
+     * failure the stash stays for the next login attempt.
+     */
+    private suspend fun mergePendingAnon() {
+        val pending = store.pendingAnonRefresh() ?: return
+        val emailJwt = cached ?: return
+        val refreshed = api.refresh(pending).getOrNull() ?: return
+        val anonSession = parseSession(refreshed) ?: return
+        if (anonSession.first == emailJwt) return
+        if (api.mergeEmail(anonSession.first, emailJwt).isSuccess) {
+            runCatching { store.clearPendingAnonRefresh() }
+        }
+    }
+
+    private fun parseClaims(token: String): Map<String, String?> {
+        val parts = token.split(".")
+        if (parts.size != 3) return emptyMap()
+        val payload = runCatching {
+            java.util.Base64.getUrlDecoder().decode(parts[1])
+        }.getOrNull() ?: return emptyMap()
+        val obj = runCatching { Json.parseToJsonElement(String(payload, Charsets.UTF_8)) }
+            .getOrNull()?.jsonObject ?: return emptyMap()
+        return obj.entries.associate { (k, v) ->
+            k to v.jsonPrimitive.content.takeIf { it != "null" }
+        }
     }
 
     private suspend fun persist(token: String, refresh: String?) {

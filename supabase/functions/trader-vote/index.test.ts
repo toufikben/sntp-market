@@ -45,6 +45,19 @@ function db(opts: {
           }),
         };
       }
+      if (table === "markets") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: () =>
+                Promise.resolve({
+                  data: { lat: 36.7246, lng: 3.222, vote_radius_m: 1200, far_radius_m: 5000 },
+                  error: null,
+                }),
+            }),
+          }),
+        };
+      }
       if (table === "reports") {
         return {
           insert: (r: Row) => {
@@ -143,6 +156,20 @@ Deno.test("a second tap edits the same row instead of stacking", async () => {
   const body = await res.json();
   assertEquals(body.edited, true);
   assertEquals(d.upserts[0]!.status, "closed");
+  // Edits skip reports: the trigger's 20-minute window would reject them.
+  assertEquals(d.reports.length, 0);
+});
+
+Deno.test("a fix beyond the 20 km remote tier is refused", async () => {
+  const d = db();
+  const res = await handler(req({ lat: 37.4, lng: 3.9 }), {
+    db: d as never,
+    verify: verifyOk as never,
+    now: BEFORE,
+  });
+  assertEquals(res.status, 403);
+  assertEquals(d.reports.length, 0);
+  assertEquals(d.upserts.length, 0);
 });
 
 Deno.test("a rejected report (trigger) writes no trader vote", async () => {

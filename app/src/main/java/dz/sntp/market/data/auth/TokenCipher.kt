@@ -1,0 +1,68 @@
+package dz.sntp.market.data.auth
+
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * AES-GCM encryption at rest for session tokens, keyed in the Android
+ * Keystore. Tokens in DataStore were plaintext until now: anyone with the
+ * app's private files (backup extraction, rooted device) owned the identity.
+ *
+ * Encrypted values carry an `enc:v1:` prefix; anything else is legacy
+ * plaintext and reads back as-is (migrated on next save). Every failure path
+ * falls back to plaintext rather than losing the session - a token that
+ * cannot be encrypted must still let the trader vote.
+ */
+object TokenCipher {
+
+    private const val ALIAS = "sntp_session_tokens_v1"
+    private const val PREFIX = "enc:v1:"
+    private const val IV_LEN = 12
+    private const val TAG_BITS = 128
+
+    fun encrypt(plain: String): String = runCatching {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val iv = cipher.iv
+        val data = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        PREFIX +
+            Base64.encodeToString(iv, Base64.NO_WRAP) + ":" +
+            Base64.encodeToString(data, Base64.NO_WRAP)
+    }.getOrDefault(plain)
+
+    fun decrypt(stored: String): String {
+        if (!stored.startsWith(PREFIX)) return stored
+        return runCatching {
+            val parts = stored.removePrefix(PREFIX).split(":", limit = 2)
+            if (parts.size != 2) return stored
+            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+            val data = Base64.decode(parts[1], Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
+            String(cipher.doFinal(data), Charsets.UTF_8)
+        }.getOrDefault(stored)
+    }
+
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            KeyGenParameterSpec.Builder(
+                ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return gen.generateKey()
+    }
+}

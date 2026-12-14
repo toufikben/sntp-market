@@ -22,14 +22,22 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +45,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
 import dz.sntp.market.data.model.Tier
@@ -44,6 +54,8 @@ import dz.sntp.market.ui.components.IconTile
 import dz.sntp.market.ui.components.SegmentedChoice
 import dz.sntp.market.ui.components.SntpCard
 import dz.sntp.market.ui.components.SntpDivider
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
 import dz.sntp.market.ui.components.SntpMiniAction
 import dz.sntp.market.ui.components.StatusPill
 import dz.sntp.market.ui.theme.SntpColors
@@ -64,6 +76,17 @@ fun SettingsSection(
     onFeedback: () -> Unit,
     onDeleteAccount: () -> Unit,
     onClose: () -> Unit,
+    /** Trader email account. Null callbacks hide the whole block (tests, previews). */
+    traderEmail: String? = null,
+    traderConfirmed: Boolean = false,
+    traderPendingEmail: String? = null,
+    traderBusy: Boolean = false,
+    traderResult: String? = null,
+    onRegisterTrader: ((String, String) -> Unit)? = null,
+    onLoginTrader: ((String, String) -> Unit)? = null,
+    onLogoutTrader: () -> Unit = {},
+    onResendConfirmation: () -> Unit = {},
+    onRecoverPassword: (String) -> Unit = {},
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -153,6 +176,21 @@ fun SettingsSection(
         ReputationRow(reputation)
         SntpDivider(Modifier.padding(horizontal = 16.dp))
         PlanRow(tier = tier, onUpgrade = onUpgrade)
+        if (onRegisterTrader != null) {
+            SntpDivider(Modifier.padding(horizontal = 16.dp))
+            TraderAccountBlock(
+                email = traderEmail,
+                confirmed = traderConfirmed,
+                pendingEmail = traderPendingEmail,
+                busy = traderBusy,
+                result = traderResult,
+                onRegister = onRegisterTrader,
+                onLogin = onLoginTrader,
+                onLogout = onLogoutTrader,
+                onResend = onResendConfirmation,
+                onRecover = onRecoverPassword,
+            )
+        }
     }
 
     StoreLinkCard()
@@ -399,4 +437,206 @@ private fun PlanRow(tier: Tier, onUpgrade: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * Trader email account block inside the account group. Guests get the
+ * register/login entry points (browsing never demands an account); traders
+ * get their confirmed state or the pending-confirmation hint with resend.
+ */
+@Composable
+private fun TraderAccountBlock(
+    email: String?,
+    confirmed: Boolean,
+    pendingEmail: String?,
+    busy: Boolean,
+    result: String?,
+    onRegister: (String, String) -> Unit,
+    onLogin: ((String, String) -> Unit)?,
+    onLogout: () -> Unit,
+    onResend: () -> Unit,
+    onRecover: (String) -> Unit,
+) {
+    var dialogMode by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Text(
+            text = stringResource(R.string.trader_section_title),
+            style = MaterialTheme.typography.bodyLarge,
+            color = SntpColors.TextPrimary,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(8.dp))
+        when {
+            email != null && confirmed -> {
+                Text(
+                    text = email,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SntpColors.TextPrimary,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.trader_verified),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = onLogout, enabled = !busy) {
+                    Text(stringResource(R.string.trader_logout))
+                }
+            }
+            email != null || pendingEmail != null -> {
+                Text(
+                    text = email ?: pendingEmail.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SntpColors.TextPrimary,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.trader_unverified),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row {
+                    TextButton(onClick = onResend, enabled = !busy) {
+                        Text(stringResource(R.string.trader_resend))
+                    }
+                    TextButton(onClick = onLogout, enabled = !busy) {
+                        Text(stringResource(R.string.trader_logout))
+                    }
+                }
+            }
+            else -> {
+                Text(
+                    text = stringResource(R.string.trader_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+                Spacer(Modifier.height(12.dp))
+                SntpButton(
+                    text = stringResource(R.string.trader_register),
+                    style = SntpButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    onClick = { dialogMode = "register" },
+                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = { dialogMode = "login" },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.trader_login))
+                }
+                if (result == "failed") {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.trader_failed),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.Closed,
+                    )
+                }
+            }
+        }
+    }
+
+    dialogMode?.let { mode ->
+        TraderAuthDialog(
+            registerMode = mode == "register",
+            busy = busy,
+            result = result,
+            onSubmit = { e, p ->
+                if (mode == "register") onRegister(e, p) else onLogin?.invoke(e, p)
+            },
+            onRecover = onRecover,
+            onDismiss = { dialogMode = null },
+        )
+    }
+}
+
+@Composable
+private fun TraderAuthDialog(
+    registerMode: Boolean,
+    busy: Boolean,
+    result: String?,
+    onSubmit: (String, String) -> Unit,
+    onRecover: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (registerMode) R.string.trader_register else R.string.trader_login,
+                ),
+            )
+        },
+        text = {
+            Column {
+                if (result == "pending") {
+                    Text(stringResource(R.string.trader_pending_hint))
+                } else {
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text(stringResource(R.string.trader_email_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.trader_password_label)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (result == "failed") {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.trader_failed),
+                            color = SntpColors.Closed,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (result != "pending") {
+                TextButton(
+                    enabled = !busy && email.contains("@") && password.length >= 6,
+                    onClick = { onSubmit(email, password) },
+                ) {
+                    Text(
+                        stringResource(
+                            if (registerMode) R.string.trader_register_submit
+                            else R.string.trader_login_submit,
+                        ),
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (!registerMode && result != "pending") {
+                    TextButton(
+                        enabled = !busy && email.contains("@"),
+                        onClick = { onRecover(email) },
+                    ) {
+                        Text(stringResource(R.string.trader_forgot))
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        },
+    )
 }

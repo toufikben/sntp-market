@@ -91,4 +91,5 @@ enum class VoteMessage {
     AD_REQUESTED,
     AD_REQUEST_PENDING,
     AD_REQUEST_FAILED,
+    VOTE_CLOSED,
 }

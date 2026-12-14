@@ -1,0 +1,103 @@
+package dz.sntp.market
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dz.sntp.market.data.model.Tier
+import dz.sntp.market.ui.SettingsSection
+import dz.sntp.market.ui.theme.SntpTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The trader account block in Settings: guests get register/login entry
+ * points, a pending trader gets the confirmation hint, a verified trader
+ * sees their email and logout. Browsing stays account-free - this block is
+ * additive and never gates the rest of the screen.
+ */
+@RunWith(AndroidJUnit4::class)
+class TraderAccountUiTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun render(
+        email: String? = null,
+        confirmed: Boolean = false,
+        pendingEmail: String? = null,
+        onRegister: ((String, String) -> Unit)? = { _, _ -> },
+        onLogin: ((String, String) -> Unit)? = { _, _ -> },
+        onLogout: () -> Unit = {},
+    ) {
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SettingsSection(
+                        notifyEnabled = true,
+                        notifyHour = 5,
+                        themeMode = 0,
+                        reputation = 100,
+                        versionName = "0.1.3",
+                        tier = Tier.FREE,
+                        onNotifyToggle = {},
+                        onThemeMode = {},
+                        onOpenBattery = {},
+                        onPrivacy = {},
+                        onUpgrade = {},
+                        onFeedback = {},
+                        onDeleteAccount = {},
+                        onClose = {},
+                        traderEmail = email,
+                        traderConfirmed = confirmed,
+                        traderPendingEmail = pendingEmail,
+                        onRegisterTrader = onRegister,
+                        onLoginTrader = onLogin,
+                        onLogoutTrader = onLogout,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun guestSeesRegisterEntryPoint() {
+        render()
+        compose.onNodeWithText("سجّل كتاجر بالإيميل").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("لدي حساب تاجر").assertIsDisplayed()
+    }
+
+    @Test
+    fun registerDialogShowsEmailAndPassword() {
+        render()
+        compose.onNodeWithText("سجّل كتاجر بالإيميل").performScrollTo().performClick()
+        compose.onNodeWithText("البريد الإلكتروني").assertIsDisplayed()
+        compose.onNodeWithText("كلمة السر").assertIsDisplayed()
+        compose.onNodeWithText("إنشاء الحساب").assertIsDisplayed()
+    }
+
+    @Test
+    fun pendingTraderSeesConfirmationHint() {
+        render(pendingEmail = "trader@example.dz")
+        compose.onNodeWithText("trader@example.dz").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("إعادة إرسال رسالة التأكيد").assertIsDisplayed()
+        compose.onNodeWithText("سجّل كتاجر بالإيميل").assertDoesNotExist()
+    }
+
+    @Test
+    fun verifiedTraderSeesEmailAndLogout() {
+        var loggedOut = false
+        render(email = "trader@example.dz", confirmed = true, onLogout = { loggedOut = true })
+        compose.onNodeWithText("trader@example.dz").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("تسجيل الخروج").performScrollTo().performClick()
+        assertEquals(true, loggedOut)
+    }
+}

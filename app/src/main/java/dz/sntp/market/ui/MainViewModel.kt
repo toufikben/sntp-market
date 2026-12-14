@@ -64,6 +64,15 @@ data class UiState(
     val pendingAdRequests: List<dz.sntp.market.data.model.AdRequest> = emptyList(),
     /** This install's stable device id, to recognise the caller's own shops. */
     val myDeviceId: String = "",
+    /** Trader email account state (null email = guest). */
+    val traderEmail: String? = null,
+    val traderConfirmed: Boolean = false,
+    val isTrader: Boolean = false,
+    val traderBusy: Boolean = false,
+    /** Last trader-auth outcome for the settings dialog: pending | signed | failed. */
+    val traderResult: String? = null,
+    /** Email awaiting inbox confirmation (no session yet, so claims are empty). */
+    val traderPendingEmail: String? = null,
     val voting: Boolean = false,
     val toast: VoteMessage? = null,
     val configured: Boolean = false,
@@ -379,6 +388,26 @@ class MainViewModel : ViewModel() {
                 val pending = repo.loadPendingAdRequests(session)
                 if (generation == refreshGeneration) {
                     _ui.update { it.copy(pendingAdRequests = pending) }
+                }
+            }
+
+            // Trader identity rides the same session: email claims come from
+            // the JWT itself, the role from is_trader() - asked only when an
+            // email is actually present, so guests cost no round trip.
+            val (traderEmail, traderConfirmed) = app.auth.traderClaims()
+            val trader = if (traderEmail != null && traderConfirmed) {
+                val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+                repo.loadIsTrader(s)
+            } else {
+                false
+            }
+            if (generation == refreshGeneration) {
+                _ui.update {
+                    it.copy(
+                        traderEmail = traderEmail,
+                        traderConfirmed = traderConfirmed,
+                        isTrader = trader,
+                    )
                 }
             }
 
@@ -712,12 +741,156 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    // ---------------------------------------------------------- trader auth
+
+    fun registerTrader(email: String, password: String) {
+        if (_ui.value.traderBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(traderBusy = true, traderResult = null) }
+            val result = runCatching { app.auth.registerTrader(email.trim(), password) }
+            val outcome = result.getOrNull() ?: "failed"
+            _ui.update {
+                it.copy(
+                    traderBusy = false,
+                    traderResult = outcome,
+                    traderPendingEmail = if (outcome == "pending") email.trim() else it.traderPendingEmail,
+                )
+            }
+            refreshTraderState()
+        }
+    }
+
+    fun loginTrader(email: String, password: String) {
+        if (_ui.value.traderBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(traderBusy = true, traderResult = null) }
+            val result = runCatching { app.auth.loginTrader(email.trim(), password) }
+            _ui.update {
+                it.copy(
+                    traderBusy = false,
+                    traderResult = if (result.isSuccess) "signed" else "failed",
+                    traderPendingEmail = if (result.isSuccess) null else it.traderPendingEmail,
+                )
+            }
+            refreshTraderState()
+        }
+    }
+
+    fun logoutTrader() {
+        viewModelScope.launch {
+            app.auth.signOut()
+            _ui.update {
+                it.copy(
+                    traderEmail = null,
+                    traderConfirmed = false,
+                    isTrader = false,
+                    traderResult = null,
+                    traderPendingEmail = null,
+                )
+            }
+        }
+    }
+
+    fun resendTraderConfirmation() {
+        val email = _ui.value.traderEmail ?: _ui.value.traderPendingEmail ?: return
+        viewModelScope.launch { runCatching { app.auth.resendTraderConfirmation(email) } }
+    }
+
+    fun recoverTraderPassword(email: String) {
+        viewModelScope.launch { runCatching { app.auth.recoverTraderPassword(email.trim()) } }
+    }
+
+    private suspend fun refreshTraderState() {
+        val (email, confirmed) = app.auth.traderClaims()
+        val trader = if (email != null && confirmed) {
+            val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            repo.loadIsTrader(s)
+        } else {
+            false
+        }
+        _ui.update {
+            it.copy(traderEmail = email, traderConfirmed = confirmed, isTrader = trader)
+        }
+    }
+
     /** Owner only: refuse a pending advertiser request. */
     fun rejectAdRequest(id: Long) {
         viewModelScope.launch {
             val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
             repo.rejectAdRequest(id, session)
             refresh()
+        }
+    }
+
+    // ---------------------------------------------------------- trader auth
+
+    fun registerTrader(email: String, password: String) {
+        if (_ui.value.traderBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(traderBusy = true, traderResult = null) }
+            val result = runCatching { app.auth.registerTrader(email.trim(), password) }
+            val outcome = result.getOrNull() ?: "failed"
+            _ui.update {
+                it.copy(
+                    traderBusy = false,
+                    traderResult = outcome,
+                    traderPendingEmail = if (outcome == "pending") email.trim() else it.traderPendingEmail,
+                )
+            }
+            refreshTraderState()
+        }
+    }
+
+    fun loginTrader(email: String, password: String) {
+        if (_ui.value.traderBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(traderBusy = true, traderResult = null) }
+            val result = runCatching { app.auth.loginTrader(email.trim(), password) }
+            _ui.update {
+                it.copy(
+                    traderBusy = false,
+                    traderResult = if (result.isSuccess) "signed" else "failed",
+                    traderPendingEmail = if (result.isSuccess) null else it.traderPendingEmail,
+                )
+            }
+            refreshTraderState()
+        }
+    }
+
+    fun logoutTrader() {
+        viewModelScope.launch {
+            app.auth.signOut()
+            _ui.update {
+                it.copy(
+                    traderEmail = null,
+                    traderConfirmed = false,
+                    isTrader = false,
+                    traderResult = null,
+                    traderPendingEmail = null,
+                )
+            }
+        }
+    }
+
+    fun resendTraderConfirmation() {
+        val email = _ui.value.traderEmail ?: _ui.value.traderPendingEmail ?: return
+        viewModelScope.launch { runCatching { app.auth.resendTraderConfirmation(email) } }
+    }
+
+    fun recoverTraderPassword(email: String) {
+        viewModelScope.launch { runCatching { app.auth.recoverTraderPassword(email.trim()) } }
+    }
+
+    private suspend fun refreshTraderState() {
+        val (email, confirmed) = app.auth.traderClaims()
+        val trader = if (email != null && confirmed) {
+            val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            repo.loadIsTrader(s)
+        } else {
+            false
+        }
+        _ui.update {
+            it.copy(traderEmail = email, traderConfirmed = confirmed, isTrader = trader)
         }
     }
 
@@ -790,8 +963,16 @@ class MainViewModel : ViewModel() {
             // A throw here (a location SecurityException, an unexpected I/O fault)
             // used to leave voting = true for the rest of the session, which
             // disables both buttons with no way back short of restarting the app.
-            val outcome = runCatching { votes.vote(status, opensAt, closesAt, reason, market) }
-                .getOrElse { VoteOutcome(false, false, VoteMessage.FAILED) }
+            // Traders vote through their account (one editable vote per day,
+            // remote traders within 20 km at reduced weight); guests keep the
+            // anonymous path unchanged.
+            val outcome = runCatching {
+                if (_ui.value.isTrader) {
+                    votes.traderVote(status, opensAt, closesAt, reason, market)
+                } else {
+                    votes.vote(status, opensAt, closesAt, reason, market)
+                }
+            }.getOrElse { VoteOutcome(false, false, VoteMessage.FAILED) }
             _ui.update {
                 it.copy(
                     voting = false,

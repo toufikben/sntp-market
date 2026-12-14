@@ -517,6 +517,16 @@ private fun MainContent(
                         onFeedback = { vm.showFeedback(true) },
                         onDeleteAccount = { vm.requestDeleteAccount() },
                         onClose = { vm.setShowSettings(false) },
+                        traderEmail = ui.traderEmail,
+                        traderConfirmed = ui.traderConfirmed,
+                        traderPendingEmail = ui.traderPendingEmail,
+                        traderBusy = ui.traderBusy,
+                        traderResult = ui.traderResult,
+                        onRegisterTrader = { e, p -> vm.registerTrader(e, p) },
+                        onLoginTrader = { e, p -> vm.loginTrader(e, p) },
+                        onLogoutTrader = { vm.logoutTrader() },
+                        onResendConfirmation = { vm.resendTraderConfirmation() },
+                        onRecoverPassword = { vm.recoverTraderPassword(it) },
                     )
                 }
             }
@@ -1062,6 +1072,7 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.AD_REQUESTED -> R.string.ad_request_sent
         VoteMessage.AD_REQUEST_PENDING -> R.string.ad_request_pending
         VoteMessage.AD_REQUEST_FAILED -> R.string.ad_request_failed
+        VoteMessage.VOTE_CLOSED -> R.string.vote_closed
     }
     val (icon, foreground, background) = when (message) {
         VoteMessage.SENT -> Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
@@ -1082,6 +1093,8 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
             Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
         VoteMessage.AD_REQUEST_FAILED ->
             Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
+        VoteMessage.VOTE_CLOSED ->
+            Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
     }
     LaunchedEffect(message) {
         delay(4000)

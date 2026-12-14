@@ -205,6 +205,67 @@ class VoteRepository(
     }
 
     /**
+     * A registered trader's vote: one current position per day, editable until
+     * the market closes. Unlike the guest path there is no 20-minute cooldown
+     * (editing is the point) and no offline queue in this phase - an offline
+     * edit fails honestly instead of promising a replay the cutoff may have
+     * passed by arrival time. Distance tiers mirror the server: inside the
+     * market full weight, near reduced, remote within 20 km discounted,
+     * beyond refused here before the round trip.
+     */
+    suspend fun traderVote(
+        status: String,
+        opensAt: String? = null,
+        closesAt: String? = null,
+        reason: String? = null,
+        market: MarketInfo = marketRepository.seedMarketInfo(),
+    ): VoteOutcome = withContext(Dispatchers.IO) {
+        if (!marketRepository.isConfigured) {
+            return@withContext VoteOutcome(false, false, VoteMessage.FAILED)
+        }
+        val bearer = session.ensureIdentity().getOrNull()
+            ?: return@withContext VoteOutcome(false, false, VoteMessage.FAILED)
+        val (integrityToken, nonce) = integrity.tokenAndNonce("vote", market.slug)
+        if (integrityToken.isEmpty()) {
+            return@withContext VoteOutcome(false, false, VoteMessage.FAILED)
+        }
+        val loc = currentLocation()
+            ?: return@withContext VoteOutcome(false, false, VoteMessage.NEED_LOCATION)
+        val dist = Geo.distanceMeters(loc.latitude, loc.longitude, market.lat, market.lng)
+        if (dist > REMOTE_MAX_M) {
+            return@withContext VoteOutcome(false, false, VoteMessage.TOO_FAR)
+        }
+        val payload = buildJsonObject {
+            put("market_slug", market.slug)
+            put("status", status)
+            opensAt?.let { put("opens_at", it) }
+            closesAt?.let { put("closes_at", it) }
+            reason?.let { put("reason", it) }
+            put("nonce", nonce)
+            put("integrity_token", integrityToken)
+            put("lat", loc.latitude)
+            put("lng", loc.longitude)
+            put("accuracy_m", loc.accuracy.toDouble())
+            put("client_time", MarketTime.now().toString())
+        }.toString()
+
+        val result = marketRepository.postFunction("trader-vote", payload, bearer)
+        if (result.isSuccess) {
+            prefs.setLastVoteDay(MarketTime.isoDay())
+            VoteOutcome(true, false, VoteMessage.SENT)
+        } else {
+            val text = result.exceptionOrNull()?.message.orEmpty()
+            val message = when {
+                text.contains("voting closed") -> VoteMessage.VOTE_CLOSED
+                text.contains("too far") -> VoteMessage.TOO_FAR
+                text.contains("location required") -> VoteMessage.NEED_LOCATION
+                else -> VoteMessage.FAILED
+            }
+            VoteOutcome(false, false, message)
+        }
+    }
+
+    /**
      * Sends everything recorded while the network was down. Items the server
      * rejects for good (stale, duplicate, blocked) are dropped rather than
      * requeued; only transport failures are retried.
@@ -289,6 +350,9 @@ class VoteRepository(
     private companion object {
         /** Same gap the server enforces; a client that disagrees only gets errors. */
         const val VOTE_COOLDOWN_MS = 20 * 60 * 1000L
+
+        /** Remote-trader ceiling, mirroring the server's trader_vote_weight tiers. */
+        const val REMOTE_MAX_M = 20_000.0
 
         /**
          * How long to wait for a fix before telling the trader we could not place
