@@ -71,6 +71,10 @@ fun ShopDetailScreen(
     ownShop: Boolean = false,
     /** Asks the server to queue an ad for this shop. Null hides the action entirely. */
     onRequestAd: (() -> Unit)? = null,
+    /** Play prices for the one-time 7-day ad boosts, keyed by SKU. Empty hides purchase. */
+    boostPrices: Map<String, String> = emptyMap(),
+    /** Starts the Play purchase flow for a boost SKU. */
+    onBuyBoost: ((String) -> Unit)? = null,
 ) {
     val handler = LocalUriHandler.current
     val context = LocalContext.current
@@ -302,16 +306,41 @@ fun ShopDetailScreen(
             }
         }
 
-        if (ownShop && onRequestAd != null) {
+        if (ownShop && (onRequestAd != null || onBuyBoost != null)) {
             Spacer(Modifier.height(12.dp))
             SntpCard {
-                SntpButton(
-                    text = stringResource(R.string.ad_request_shop),
-                    icon = Icons.Filled.Star,
-                    onClick = onRequestAd,
-                    style = SntpButtonStyle.Secondary,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                onRequestAd?.let { request ->
+                    SntpButton(
+                        text = stringResource(R.string.ad_request_shop),
+                        icon = Icons.Filled.Star,
+                        onClick = request,
+                        style = SntpButtonStyle.Secondary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                // Instant Play boosts (7 days, consumable): shown only when
+                // Play returned real prices for this device's country.
+                onBuyBoost?.let { buy ->
+                    boostPrices[dz.sntp.market.data.billing.BillingManager.SKU_AD_MARKET_7D]?.let { price ->
+                        if (onRequestAd != null) Spacer(Modifier.height(10.dp))
+                        SntpButton(
+                            text = stringResource(R.string.ad_boost_buy_market, price),
+                            icon = Icons.Filled.Star,
+                            onClick = { buy(dz.sntp.market.data.billing.BillingManager.SKU_AD_MARKET_7D) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    boostPrices[dz.sntp.market.data.billing.BillingManager.SKU_AD_NATIONAL_7D]?.let { price ->
+                        Spacer(Modifier.height(10.dp))
+                        SntpButton(
+                            text = stringResource(R.string.ad_boost_buy_national, price),
+                            icon = Icons.Filled.LocationOn,
+                            onClick = { buy(dz.sntp.market.data.billing.BillingManager.SKU_AD_NATIONAL_7D) },
+                            style = SntpButtonStyle.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
 

@@ -1,4 +1,8 @@
-import { verifyPurchase, type PurchaseState } from "../_shared/billing.ts";
+import {
+  ONE_TIME_AD_SKUS,
+  verifyPurchase,
+  type PurchaseState,
+} from "../_shared/billing.ts";
 import { grantPlayPurchase, revokePlayPurchase } from "../_shared/entitlements.ts";
 
 export interface Deps {
@@ -40,6 +44,25 @@ export async function handleNotification(
     token,
     deps.secret ?? Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON"),
   );
+
+  // One-time ad boosts: the grant already happened at verify time (consumed
+  // there); RTDN's only job is the refund path - take that campaign down.
+  if (ONE_TIME_AD_SKUS[sku]) {
+    if (verdict.active) {
+      return { granted: false, reason: "one-time already granted at verify" };
+    }
+    const { data: adPurchase } = await deps.db.from("ad_purchases")
+      .select("campaign_id").eq("purchase_token", token).maybeSingle();
+    if (adPurchase?.campaign_id) {
+      await deps.db.from("ad_purchases")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("purchase_token", token);
+      await deps.db.from("ad_campaigns")
+        .update({ active: false })
+        .eq("id", adPurchase.campaign_id);
+    }
+    return { granted: false, reason: "ad revoked" };
+  }
 
   const existing = await deps.db.from("purchases")
     .select("device_id").eq("purchase_token", token).maybeSingle();

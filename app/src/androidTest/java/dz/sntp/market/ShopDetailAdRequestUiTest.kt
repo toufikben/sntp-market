@@ -58,6 +58,49 @@ class ShopDetailAdRequestUiTest {
     }
 
     @Test
+    fun instantBoostButtonsAppearWithPlayPrices() {
+        var bought: String? = null
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    ownShop = true,
+                    onRequestAd = {},
+                    boostPrices = mapOf(
+                        "ad_market_7d" to "1 000,00 دج",
+                        "ad_national_7d" to "2 500,00 دج",
+                    ),
+                    onBuyBoost = { bought = it },
+                )
+            }
+        }
+        compose.onNodeWithText("إعلان في السوق ٧ أيام — 1 000,00 دج")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("إعلان في السوق ٧ أيام — 1 000,00 دج").performClick()
+        assertEquals("ad_market_7d", bought)
+    }
+
+    @Test
+    fun noBoostButtonsWithoutPlayPrices() {
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    ownShop = true,
+                    onRequestAd = {},
+                    boostPrices = emptyMap(),
+                    onBuyBoost = {},
+                )
+            }
+        }
+        compose.onNodeWithText("إعلان في السوق ٧ أيام", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("إعلان وطني ٧ أيام", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun someoneElsesShopNeverOffersIt() {
         compose.setContent {
             SntpTheme(darkTheme = false) {

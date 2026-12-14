@@ -148,6 +148,25 @@ class BillingManager(private val context: Context) {
         else "flow_${result.responseCode}"
     }
 
+    /**
+     * Buys a one-time ad boost (7 days). No offer token exists for INAPP
+     * products; the server consumes the purchase after verifying it, which is
+     * also the acknowledgement - the client must not acknowledge separately.
+     */
+    fun buyOneTime(activity: Activity, sku: String): String? {
+        val c = client ?: return "billing_unavailable"
+        val product = _products.value[sku] ?: return "product_unavailable"
+        val params = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(product)
+            .build()
+        val flow = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(listOf(params))
+            .build()
+        val result = c.launchBillingFlow(activity, flow)
+        return if (result.responseCode == BillingClient.BillingResponseCode.OK) null
+        else "flow_${result.responseCode}"
+    }
+
     /** Replays an active subscription after a reinstall or a new device. */
     fun restore() {
         val c = client ?: return
@@ -192,9 +211,41 @@ class BillingManager(private val context: Context) {
                 }.filterValues { it.isNotBlank() }
                 // Only now is a purchase actually possible.
                 _ready.value = bySku.isNotEmpty()
+                queryOneTimeProducts()
             } else {
                 _ready.value = false
             }
+        }
+    }
+
+    /**
+     * One-time ad boosts live at a different product type. Their absence is
+     * normal until the Console products exist, so failure here only leaves
+     * the shop page without buy buttons (availability is read from [prices]).
+     */
+    private fun queryOneTimeProducts() {
+        val c = client ?: return
+        val products = ONE_TIME_SKUS.map { sku ->
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(sku)
+                .setProductType(BillingClient.ProductType.INAPP)
+                .build()
+        }
+        val params = QueryProductDetailsParams.newBuilder()
+            .setProductList(products)
+            .build()
+        c.queryProductDetailsAsync(params) { result, queryResult ->
+            if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryProductDetailsAsync
+            val bySku = queryResult.productDetailsList.associateBy { it.productId }
+            if (bySku.isEmpty()) return@queryProductDetailsAsync
+            _products.value = _products.value + bySku
+            val boostPrices = bySku.mapValues { (_, d) ->
+                d.oneTimePurchaseOfferDetails
+                    ?.pricingPhases?.pricingPhaseList?.firstOrNull()
+                    ?.formattedPrice
+                    ?: ""
+            }.filterValues { it.isNotBlank() }
+            _prices.value = _prices.value + boostPrices
         }
     }
 
@@ -202,8 +253,12 @@ class BillingManager(private val context: Context) {
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
 
         val sku = purchase.products.firstOrNull() ?: return
+        // One-time boosts are consumed server-side during verification (that
+        // consumption is the acknowledgement); acknowledging here as well is
+        // harmless but pointless, and skipped to keep one owner of the act.
+        val serverConsumes = sku in ONE_TIME_SKUS
         onPurchased?.invoke(sku, purchase.purchaseToken) { verified ->
-            if (verified && !purchase.isAcknowledged) {
+            if (verified && !purchase.isAcknowledged && !serverConsumes) {
                 val ack = AcknowledgePurchaseParams.newBuilder()
                     .setPurchaseToken(purchase.purchaseToken)
                     .build()
@@ -215,6 +270,12 @@ class BillingManager(private val context: Context) {
     companion object {
         const val SKU_PRO_MONTHLY = "pro_monthly"
         const val SKU_PRO_YEARLY = "pro_yearly"
+
+        /** One-time 7-day ad boosts (market-local / nationwide), consumable. */
+        const val SKU_AD_MARKET_7D = "ad_market_7d"
+        const val SKU_AD_NATIONAL_7D = "ad_national_7d"
+        val ONE_TIME_SKUS = setOf(SKU_AD_MARKET_7D, SKU_AD_NATIONAL_7D)
+        const val BOOST_DAYS = 7
 
         /**
          * Only what the app actually offers. `boutique_monthly` is defined in Play

@@ -8,6 +8,23 @@ function db(profile: Row | null = { device_id: "device1" }) {
   const purchases: Row[] = [];
   const events: Row[] = [];
   const entitlements: Row[] = [];
+  const campaigns: Row[] = [];
+  const items: Row[] = [];
+  const adPurchases: Row[] = [];
+  const shop: Row = {
+    id: "shop-1",
+    market_slug: "sntp-el-hamiz",
+    name: "محل النور",
+    phone: "0550123456",
+    whatsapp: null,
+    description_ar: "أحذية بالجملة",
+    image_path: null,
+    lat: 36.7246,
+    lng: 3.222,
+    owner_device: "device1",
+    owner_id: null,
+    active: true,
+  };
   const products = [
     { sku: "pro_lifetime", tier: "pro", active: true },
     { sku: "pro_monthly", tier: "pro", active: true },
@@ -16,6 +33,10 @@ function db(profile: Row | null = { device_id: "device1" }) {
     purchases,
     events,
     entitlements,
+    campaigns,
+    items,
+    adPurchases,
+    shop,
     auth: {
       getUser: (t: string) =>
         Promise.resolve({ data: { user: t === "jwt" ? { id: "u1" } : null }, error: null }),
@@ -79,16 +100,61 @@ function db(profile: Row | null = { device_id: "device1" }) {
       if (table === "billing_events") {
         return { insert: (r: Row) => { events.push(r); return Promise.resolve({ error: null }); } };
       }
+      if (table === "shops") {
+        return {
+          select: () => ({
+            eq: (_c: string, id: string) => ({
+              maybeSingle: () =>
+                Promise.resolve({ data: id === shop.id ? shop : null, error: null }),
+            }),
+          }),
+        };
+      }
+      if (table === "ad_campaigns") {
+        return {
+          insert: (r: Row) => {
+            campaigns.push(r);
+            return {
+              select: () => ({
+                single: () => Promise.resolve({ data: { id: 42 }, error: null }),
+              }),
+            };
+          },
+        };
+      }
+      if (table === "ad_items") {
+        return { insert: (r: Row) => { items.push(r); return Promise.resolve({ error: null }); } };
+      }
+      if (table === "ad_purchases") {
+        return {
+          select: () => ({
+            eq: (_c: string, token: string) => ({
+              maybeSingle: () =>
+                Promise.resolve({
+                  data: adPurchases.find((p) => p.purchase_token === token) ?? null,
+                  error: null,
+                }),
+            }),
+          }),
+          insert: (r: Row) => { adPurchases.push(r); return Promise.resolve({ error: null }); },
+        };
+      }
       throw new Error(`unexpected table ${table}`);
     },
   };
 }
 
-function deps(d: ReturnType<typeof db>, state: PurchaseState, sa = "{}"): Deps {
+function deps(
+  d: ReturnType<typeof db>,
+  state: PurchaseState,
+  sa = "{}",
+  consumeOk = true,
+): Deps {
   return {
     db: d as never,
     secret: sa,
     verify: () => Promise.resolve(state),
+    consume: () => Promise.resolve(consumeOk),
   };
 }
 
@@ -121,6 +187,62 @@ Deno.test("grants a verified purchase server-side, not just a purchases row", as
   assertEquals(d.entitlements[0]!.tier, "pro");
   assertEquals(d.entitlements[0]!.source, "play");
   assertEquals(d.events.length, 1);
+});
+
+const adActive: PurchaseState = { active: true, expiresAtMs: null, state: "product" };
+
+Deno.test("a one-time ad boost consumes and grants a live campaign", async () => {
+  const d = db();
+  const res = await handler(
+    req({ token: "boost-token-1", sku: "ad_market_7d", shop_id: "shop-1" }),
+    deps(d, adActive),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.campaign_id, 42);
+  assertEquals(d.campaigns.length, 1);
+  assertEquals(d.campaigns[0]!.active, true);
+  assertEquals(d.campaigns[0]!.nationwide, false);
+  assertEquals(d.items.length, 1);
+  assertEquals(d.items[0]!.title, "محل النور");
+  assertEquals(d.adPurchases.length, 1);
+  assertEquals(d.adPurchases[0]!.campaign_id, 42);
+  // No subscription entitlement is written for a one-time ad.
+  assertEquals(d.entitlements.length, 0);
+});
+
+Deno.test("a replayed boost token answers from the ledger, no second campaign", async () => {
+  const d = db();
+  d.adPurchases.push({ purchase_token: "boost-token-2", campaign_id: 7 });
+  const res = await handler(
+    req({ token: "boost-token-2", sku: "ad_national_7d", shop_id: "shop-1" }),
+    deps(d, adActive),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.campaign_id, 7);
+  assertEquals(d.campaigns.length, 0);
+});
+
+Deno.test("a boost for someone else's shop is refused before consuming", async () => {
+  const d = db({ device_id: "other-device" });
+  const res = await handler(
+    req({ token: "boost-token-3", sku: "ad_market_7d", shop_id: "shop-1" }),
+    deps(d, adActive),
+  );
+  assertEquals(res.status, 403);
+  assertEquals(d.campaigns.length, 0);
+});
+
+Deno.test("a failed consume grants nothing", async () => {
+  const d = db();
+  const res = await handler(
+    req({ token: "boost-token-4", sku: "ad_market_7d", shop_id: "shop-1" }),
+    deps(d, adActive, "{}", false),
+  );
+  assertEquals(res.status, 502);
+  assertEquals(d.campaigns.length, 0);
+  assertEquals(d.adPurchases.length, 0);
 });
 
 Deno.test("a purchase is never attributed to a device from the request body", async () => {

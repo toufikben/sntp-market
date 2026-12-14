@@ -288,6 +288,8 @@
     <string name="my_vote_open">ouvert</string>
     <string name="my_vote_closed">fermé</string>
     <string name="shop_mine_only">Mes magasins</string>
+    <string name="ad_boost_buy_market">Annonce marché 7 jours — %1$s</string>
+    <string name="ad_boost_buy_national">Annonce nationale 7 jours — %1$s</string>
     <string name="advertise_title">Annoncer votre magasin ici</string>
     <string name="advertise_body">Contactez-nous directement : dites-nous votre magasin et ce que vous voulez mettre en avant, nous organiserons votre annonce avec vous. Le paiement se fait hors application, et rien n\'est publié avant confirmation.</string>
     <string name="advertise_whatsapp">WhatsApp</string>

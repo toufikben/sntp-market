@@ -566,6 +566,12 @@ private fun MainContent(
                     ownShop = shop.ownerDevice != null &&
                         shop.ownerDevice == ui.myDeviceId,
                     onRequestAd = { vm.requestAd(shop.id) },
+                    boostPrices = ui.prices.filterKeys {
+                        it in dz.sntp.market.data.billing.BillingManager.ONE_TIME_SKUS
+                    },
+                    onBuyBoost = { sku ->
+                        (context as? android.app.Activity)?.let { vm.buyAdBoost(it, sku, shop.id) }
+                    },
                 )
             }
         }

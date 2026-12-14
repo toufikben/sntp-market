@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +47,7 @@ fun AdvertiseDialog(onDismiss: () -> Unit) {
                 if (AdvertiseContacts.WHATSAPP_NUMBER.isNotBlank()) {
                     SntpButton(
                         text = stringResource(R.string.advertise_whatsapp),
-                        icon = Icons.Filled.Chat,
+                        icon = Icons.Filled.Send,
                         style = SntpButtonStyle.Secondary,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {

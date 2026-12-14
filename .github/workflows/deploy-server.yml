@@ -36,7 +36,7 @@ jobs:
       - name: Apply migrations (Management API SQL)
         if: ${{ inputs.step == 'migration' || inputs.step == 'all' }}
         run: |
-          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql; do
+          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql; do
             echo "applying $f"
             payload=$(jq -Rs '{query: .}' "$f")
             curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
@@ -57,7 +57,7 @@ jobs:
       - name: Deploy link-email and trader-vote
         if: ${{ inputs.step == 'functions' || inputs.step == 'all' }}
         run: |
-          supabase functions deploy link-email trader-vote vote --project-ref "$PROJECT_REF" --yes
+          supabase functions deploy link-email trader-vote vote verify-purchase rtdn --project-ref "$PROJECT_REF" --yes
 
       - name: Verify (read-only)
         run: |

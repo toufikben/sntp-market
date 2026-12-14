@@ -82,6 +82,19 @@ class EntitlementRepository(
      * modified build; only the backend, holding the Play service account, can
      * confirm the token and record it in `purchases`.
      */
+    /**
+     * Verifies a one-time ad boost purchase server-side (verify + consume +
+     * campaign grant in one call). True only when the server granted it.
+     */
+    suspend fun verifyAdBoost(sku: String, token: String, shopId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val bearer = session.ensureIdentity().getOrNull() ?: return@withContext false
+            if (!market.isConfigured || shopId.isBlank()) return@withContext false
+            val safeToken = token.filter { it.isLetterOrDigit() || it in ".-_~" }
+            val body = """{"token":"$safeToken","sku":"$sku","shop_id":"$shopId"}"""
+            market.postFunction("verify-purchase", body, bearer).isSuccess
+        }
+
     suspend fun grantFromPlay(sku: String, token: String? = null): Entitlement =
         withContext(Dispatchers.IO) {
             val previous = prefs.entitlement()

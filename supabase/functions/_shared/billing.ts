@@ -10,6 +10,17 @@ export interface PurchaseState {
 }
 
 /**
+ * One-time ad products: consumable in Play, so each purchase grants a fresh
+ * 7-day campaign and the same SKU can be bought again afterwards. The
+ * nationwide flag mirrors the campaign's own reach (one market vs every
+ * market). Keep in sync with BillingManager.ONE_TIME_SKUS on the client.
+ */
+export const ONE_TIME_AD_SKUS: Record<string, { nationwide: boolean; days: number }> = {
+  ad_market_7d: { nationwide: false, days: 7 },
+  ad_national_7d: { nationwide: true, days: 7 },
+};
+
+/**
  * Verifies a purchase token against Google Play before any entitlement is
  * granted. A missing service account fails closed; nothing here trusts a token
  * supplied by the client as evidence of payment.
@@ -63,4 +74,34 @@ export async function verifyPurchase(
     };
   }
   return empty;
+}
+
+/**
+ * Consumes a one-time purchase server-side. Consumption is what makes the
+ * same product buyable again, and it also acknowledges the purchase, so the
+ * client must not acknowledge separately (BillingManager skips its ack for
+ * one-time SKUs). Returns false on any failure; the caller treats an
+ * unconsumed purchase as not granted, and Play refunds unacknowledged
+ * purchases after three days - failing closed is the safe side.
+ */
+export async function consumeOneTimePurchase(
+  packageName: string,
+  sku: string,
+  token: string,
+  serviceAccountJson: string | undefined,
+  fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  if (!sku || !token || !serviceAccountJson) return false;
+  const access = await googleAccessToken(
+    serviceAccountJson,
+    "https://www.googleapis.com/auth/androidpublisher",
+    fetchFn,
+  );
+  if (!access) return false;
+  const url = `${PUBLISHER_URL}/${packageName}/purchases/products/${sku}/tokens/${token}:consume`;
+  const resp = await fetchFn(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${access}` },
+  });
+  return resp.ok;
 }

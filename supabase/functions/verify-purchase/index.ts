@@ -1,4 +1,9 @@
-import { verifyPurchase, type PurchaseState } from "../_shared/billing.ts";
+import {
+  consumeOneTimePurchase,
+  ONE_TIME_AD_SKUS,
+  verifyPurchase,
+  type PurchaseState,
+} from "../_shared/billing.ts";
 import { grantPlayPurchase } from "../_shared/entitlements.ts";
 
 export interface Deps {
@@ -11,6 +16,12 @@ export interface Deps {
   ) => Promise<PurchaseState>;
   secret?: string;
   fetchImpl?: typeof fetch;
+  consume?: (
+    packageName: string,
+    sku: string,
+    token: string,
+    sa: string | undefined,
+  ) => Promise<boolean>;
 }
 
 function json(status: number, body: unknown) {
@@ -48,6 +59,93 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const { data: profile } = await deps.db.from("profiles")
     .select("device_id").eq("user_id", user.id).single();
   if (!profile?.device_id) return json(403, { message: "device not linked" });
+
+  // One-time ad boost: verify -> consume -> campaign from the shop snapshot.
+  // Consumption happens before the grant so a failed consume never leaves a
+  // live campaign unpaid for; a replayed token answers from ad_purchases.
+  const adSku = ONE_TIME_AD_SKUS[cleanSku];
+  if (adSku) {
+    const shopId = typeof body.shop_id === "string" ? body.shop_id.trim() : "";
+    if (!shopId) return json(400, { message: "shop_id required" });
+
+    const { data: prior } = await deps.db.from("ad_purchases")
+      .select("campaign_id").eq("purchase_token", cleanToken).maybeSingle();
+    if (prior) {
+      return json(200, { granted: true, campaign_id: prior.campaign_id, replay: true });
+    }
+
+    const { data: shop } = await deps.db
+      .from("shops")
+      .select(
+        "id, market_slug, name, phone, whatsapp, description_ar, image_path, lat, lng, owner_device, owner_id, active",
+      )
+      .eq("id", shopId)
+      .maybeSingle();
+    if (!shop) return json(404, { message: "shop not found" });
+    const owned = shop.owner_id === user.id || shop.owner_device === profile.device_id;
+    if (!owned) return json(403, { message: "not your shop" });
+
+    const consume = deps.consume ??
+      ((p: string, s: string, t: string, sa: string | undefined) =>
+        consumeOneTimePurchase(p, s, t, sa, deps.fetchImpl));
+    const consumed = await consume(
+      Deno.env.get("ANDROID_PACKAGE_NAME") ?? "dz.sntp.market",
+      cleanSku,
+      cleanToken,
+      deps.secret ?? Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON"),
+    );
+    if (!consumed) return json(502, { message: "consume failed" });
+
+    const now = new Date();
+    const ends = new Date(now.getTime() + adSku.days * 86_400_000);
+    const { data: campaign, error: campError } = await deps.db
+      .from("ad_campaigns")
+      .insert({
+        market_slug: shop.market_slug,
+        advertiser_name: shop.name,
+        package: "ten_shops_10d",
+        starts_at: now.toISOString(),
+        ends_at: ends.toISOString(),
+        active: true,
+        nationwide: adSku.nationwide,
+      })
+      .select("id")
+      .single();
+    if (campError || !campaign) {
+      return json(500, { message: campError?.message ?? "campaign failed" });
+    }
+
+    const { error: itemError } = await deps.db.from("ad_items").insert({
+      campaign_id: campaign.id,
+      shop_id: shop.id,
+      title: shop.name,
+      description: shop.description_ar ?? null,
+      image_path: shop.image_path ?? null,
+      phone: shop.phone ?? null,
+      whatsapp: shop.whatsapp ?? null,
+      lat: shop.lat ?? null,
+      lng: shop.lng ?? null,
+      sort_order: 0,
+    });
+    if (itemError) return json(500, { message: itemError.message ?? "item failed" });
+
+    const { error: ledgerError } = await deps.db.from("ad_purchases").insert({
+      purchase_token: cleanToken,
+      user_id: user.id,
+      shop_id: shop.id,
+      product_id: cleanSku,
+      campaign_id: campaign.id,
+    });
+    if (ledgerError) return json(500, { message: "purchase ledger failed" });
+
+    await deps.db.from("billing_events").insert({
+      purchase_token: cleanToken,
+      type: "ad_verify",
+      payload: { sku: cleanSku, shop_id: shop.id, campaign_id: campaign.id },
+    });
+
+    return json(200, { granted: true, campaign_id: campaign.id });
+  }
 
   // A token belongs to the device that first verified it. Letting a second
   // account overwrite device_id would let a leaked token claim someone else's

@@ -6,6 +6,8 @@ function db() {
   const events: Record<string, unknown>[] = [];
   const purchases: Record<string, unknown>[] = [];
   const entitlements: Record<string, unknown>[] = [];
+  const adPurchases: Record<string, unknown>[] = [];
+  const campaigns: Record<string, unknown>[] = [{ id: 42, active: true }];
   const products = [{ sku: "pro_monthly", tier: "pro", active: true }];
 
   const purchaseQuery = () => ({
@@ -33,6 +35,8 @@ function db() {
     events,
     purchases,
     entitlements,
+    adPurchases,
+    campaigns,
     from(table: string) {
       if (table === "billing_events") {
         return { insert: (r: Record<string, unknown>) => { events.push(r); return Promise.resolve({ error: null }); } };
@@ -74,6 +78,37 @@ function db() {
                 return Promise.resolve({ error: null });
               },
             }),
+          }),
+        };
+      }
+      if (table === "ad_purchases") {
+        return {
+          select: () => ({
+            eq: (_c: string, token: string) => ({
+              maybeSingle: () =>
+                Promise.resolve({
+                  data: adPurchases.find((p) => p.purchase_token === token) ?? null,
+                  error: null,
+                }),
+            }),
+          }),
+          update: (r: Record<string, unknown>) => ({
+            eq: (_c: string, token: string) => {
+              const row = adPurchases.find((p) => p.purchase_token === token);
+              if (row) Object.assign(row, r);
+              return Promise.resolve({ error: null });
+            },
+          }),
+        };
+      }
+      if (table === "ad_campaigns") {
+        return {
+          update: (r: Record<string, unknown>) => ({
+            eq: (_c: string, id: number) => {
+              const row = campaigns.find((c) => c.id === id);
+              if (row) Object.assign(row, r);
+              return Promise.resolve({ error: null });
+            },
           }),
         };
       }
@@ -119,6 +154,27 @@ Deno.test("a refunded / inactive purchase revokes the Play entitlement", async (
   }, deps(d, { active: false, expiresAtMs: null, state: "subscription" }));
   assertEquals(result.granted, false);
   assertEquals(d.entitlements[0]!.tier, "free");
+});
+
+Deno.test("a refunded one-time boost takes its campaign down", async () => {
+  const d = db();
+  d.adPurchases.push({ purchase_token: "boost-tok", campaign_id: 42, revoked_at: null });
+  const result = await handleNotification({
+    oneTimeProductNotification: { notificationType: 12, purchaseToken: "boost-tok", productId: "ad_market_7d" },
+  }, deps(d, { active: false, expiresAtMs: null, state: "product" }));
+  assertEquals(result.granted, false);
+  assertEquals(d.campaigns[0]!.active, false);
+  assertEquals(d.adPurchases[0]!.revoked_at !== null, true);
+});
+
+Deno.test("an active one-time notification grants nothing twice", async () => {
+  const d = db();
+  d.adPurchases.push({ purchase_token: "boost-tok", campaign_id: 42, revoked_at: null });
+  const result = await handleNotification({
+    oneTimeProductNotification: { notificationType: 1, purchaseToken: "boost-tok", productId: "ad_market_7d" },
+  }, deps(d, { active: true, expiresAtMs: null, state: "product" }));
+  assertEquals(result.granted, false);
+  assertEquals(d.campaigns[0]!.active, true);
 });
 
 Deno.test("a notification with no token never grants anything", async () => {

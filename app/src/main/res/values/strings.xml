@@ -322,6 +322,8 @@
     <string name="my_vote_open">مفتوح</string>
     <string name="my_vote_closed">مغلق</string>
     <string name="shop_mine_only">محلاتي</string>
+    <string name="ad_boost_buy_market">إعلان في السوق ٧ أيام — %1$s</string>
+    <string name="ad_boost_buy_national">إعلان وطني ٧ أيام — %1$s</string>
     <string name="advertise_title">أعلن لمحلك هنا</string>
     <string name="advertise_body">تواصل معنا مباشرة: أخبرنا بمحلك وما تريد عرضه، وسنرتّب إعلانك معك. الدفع يتم بالتراضي خارج التطبيق، ولا يُنشر أي إعلان قبل تأكيده.</string>
     <string name="advertise_whatsapp">واتساب</string>

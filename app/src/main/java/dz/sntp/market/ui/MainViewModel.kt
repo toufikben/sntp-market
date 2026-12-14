@@ -139,11 +139,30 @@ class MainViewModel : ViewModel() {
     private val prefs get() = app.prefs
     private val billing = BillingManager(app)
 
+    /** Shop whose ad boost is being bought; set at tap time, consumed by the callback. */
+    @Volatile
+    private var pendingBoostShopId: String? = null
+
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     init {
         billing.onPurchased = { sku, token, onVerified ->
+            if (sku in BillingManager.ONE_TIME_SKUS) {
+                // Consumable ad boost: the server verifies + consumes + grants
+                // the campaign. No entitlement tier changes locally.
+                viewModelScope.launch {
+                    val ok = app.entitlements.verifyAdBoost(sku, token, pendingBoostShopId.orEmpty())
+                    pendingBoostShopId = null
+                    onVerified(ok)
+                    if (ok) {
+                        refresh()
+                    } else {
+                        showToast(VoteMessage.AD_REQUEST_FAILED)
+                    }
+                }
+                return@onPurchased
+            }
             viewModelScope.launch {
                 val e = app.entitlements.grantFromPlay(sku, token)
                 val verified = e.tier != Tier.FREE && e.source == "play"
@@ -1087,6 +1106,21 @@ class MainViewModel : ViewModel() {
         // nothing happened at all. Surface it in the sheet instead.
         val error = billing.buy(activity, sku)
         _ui.update { it.copy(buyError = error != null) }
+    }
+
+    /**
+     * Starts the Play flow for a one-time 7-day ad boost for [shopId]. The
+     * purchase callback verifies + consumes server-side (see init); a launch
+     * failure surfaces as a toast instead of silence.
+     */
+    fun buyAdBoost(activity: android.app.Activity?, sku: String, shopId: String) {
+        if (activity == null) return
+        pendingBoostShopId = shopId
+        val error = billing.buyOneTime(activity, sku)
+        if (error != null) {
+            pendingBoostShopId = null
+            showToast(VoteMessage.AD_REQUEST_FAILED)
+        }
     }
 
     /**
