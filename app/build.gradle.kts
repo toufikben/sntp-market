@@ -25,8 +25,8 @@ android {
         applicationId = "dz.sntp.market"
         minSdk = 24
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.1.8"
+        versionCode = 14
+        versionName = "0.1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("ar", "fr", "en")
