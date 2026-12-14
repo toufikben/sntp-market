@@ -93,4 +93,5 @@ enum class VoteMessage {
     AD_REQUEST_FAILED,
     VOTE_CLOSED,
     DAY_SETTLED,
+    TRADER_REQUIRED,
 }

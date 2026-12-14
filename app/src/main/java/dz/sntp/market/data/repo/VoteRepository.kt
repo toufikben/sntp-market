@@ -184,6 +184,8 @@ class VoteRepository(
                 // starting the 20-minute clock would punish the user for a failure
                 // that was not theirs and leave them unable to vote again.
                 val message = when {
+                    error?.mentions("trader account required") == true ->
+                        VoteMessage.TRADER_REQUIRED
                     error?.mentions("rate limited") == true -> {
                         prefs.setLastVoteAt(nowMs)
                         VoteMessage.RATE_LIMITED
@@ -261,6 +263,7 @@ class VoteRepository(
             val message = when {
                 text.contains("voting closed") -> VoteMessage.VOTE_CLOSED
                 text.contains("day settled") -> VoteMessage.DAY_SETTLED
+                text.contains("trader account required") -> VoteMessage.TRADER_REQUIRED
                 text.contains("too far") -> VoteMessage.TOO_FAR
                 text.contains("location required") -> VoteMessage.NEED_LOCATION
                 else -> VoteMessage.FAILED

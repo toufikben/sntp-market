@@ -38,6 +38,11 @@ export async function handler(req: Request, deps: VoteDeps): Promise<Response> {
   const { data: { user }, error } = await admin.auth.getUser(authHeader.slice(7));
   if (error || !user) return json(401, "bad jwt");
 
+  // Phase B gating: voting is traders-only. Guests keep reading everything;
+  // the client prompts registration instead of casting an anonymous vote.
+  const confirmed = (user as any).email_confirmed_at ?? (user as any).confirmed_at;
+  if (!confirmed) return json(403, "trader account required");
+
   const requestHash = `vote:${body.market_slug}:${body.nonce}`;
   const ok = await verify(body.nonce, body.integrity_token, requestHash, user.id);
   if (!ok) return json(403, "integrity failed");

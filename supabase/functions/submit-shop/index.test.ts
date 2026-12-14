@@ -3,7 +3,7 @@ import { handler } from "./index.ts";
 
 type Row = Record<string, unknown>;
 
-function db(user: { id: string } | null = { id: "u1" }) {
+function db(user: Record<string, unknown> | null = { id: "u1", email_confirmed_at: "2026-01-01T00:00:00Z" }) {
   const claims: Row[] = [];
   const uploads: { key: string; bytes: Uint8Array; contentType: string }[] = [];
   const removed: string[] = [];
@@ -234,4 +234,14 @@ Deno.test("a photo whose claim fails to insert is deleted again", async () => {
   assertEquals(d.uploads.length, 1);
   // Otherwise every rejected claim leaves a public file nothing points at.
   assertEquals(d.removed, [d.uploads[0]!.key]);
+});
+
+Deno.test("an unconfirmed (anonymous) caller cannot add shops", async () => {
+  const d = db({ id: "anon-1" });
+  const res = await handler(req({ ...base, lat: 36.7, lng: 3.2 }), {
+    db: d as never,
+    verify: () => Promise.resolve(true),
+  });
+  assertEquals(res.status, 403);
+  assertEquals(d.claims.length, 0);
 });

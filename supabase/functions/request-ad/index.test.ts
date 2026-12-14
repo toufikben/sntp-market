@@ -17,8 +17,10 @@ const SHOP: Row = {
   active: true,
 };
 
-function db(opts: { user?: { id: string } | null; device?: string | null; pending?: boolean } = {}) {
-  const user = opts.user === undefined ? { id: "u1" } : opts.user;
+function db(opts: { user?: Record<string, unknown> | null; device?: string | null; pending?: boolean } = {}) {
+  const user = opts.user === undefined
+    ? { id: "u1", email_confirmed_at: "2026-01-01T00:00:00Z" }
+    : opts.user;
   const inserts: Row[] = [];
   return {
     inserts,
@@ -134,4 +136,11 @@ Deno.test("days are clamped into the package window", async () => {
   const res = await handler(req({ shop_id: "shop-1", days: 365 }), { db: d as never });
   assertEquals(res.status, 200);
   assertEquals(d.inserts[0]!.days, 10);
+});
+
+Deno.test("an unconfirmed (anonymous) caller cannot request ads", async () => {
+  const d = db({ user: { id: "anon-1" } });
+  const res = await handler(req({ shop_id: "shop-1" }), { db: d as never });
+  assertEquals(res.status, 403);
+  assertEquals(d.inserts.length, 0);
 });

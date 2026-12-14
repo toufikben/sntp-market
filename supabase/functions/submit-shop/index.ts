@@ -58,6 +58,10 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const { data: { user }, error } = await deps.db.auth.getUser(auth.slice(7));
   if (error || !user) return json(401, "bad jwt");
 
+  // Phase B gating: adding/claiming shops is traders-only (confirmed email).
+  const confirmed = (user as any).email_confirmed_at ?? (user as any).confirmed_at;
+  if (!confirmed) return json(403, "trader account required");
+
   let body: Record<string, any>;
   try { body = await req.json(); } catch { return json(400, "bad request"); }
   if (!body.nonce || !body.integrity_token || typeof body.market !== "string") {

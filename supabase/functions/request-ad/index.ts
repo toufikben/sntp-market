@@ -30,6 +30,10 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const { data: { user }, error } = await deps.db.auth.getUser(auth.slice(7));
   if (error || !user) return json(401, { message: "bad jwt" });
 
+  // Phase B gating: ad requests are a trader action (confirmed email).
+  const confirmed = (user as any).email_confirmed_at ?? (user as any).confirmed_at;
+  if (!confirmed) return json(403, { message: "trader account required" });
+
   let body: Record<string, any>;
   try { body = await req.json(); } catch { return json(400, { message: "bad request" }); }
   const shopId = typeof body.shop_id === "string" ? body.shop_id.trim() : "";

@@ -26,11 +26,16 @@ jobs:
             exit 1
           fi
 
-      - name: Purge vote-level history older than 30 days
+      - name: Score settled trader vote days, then purge old history
         run: |
-          out=$(curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{"query": "select public.purge_old_market_data() as purged"}')
-          echo "$out"
-          echo "$out" | grep -qi 'error' && { echo "::error::purge failed"; exit 1; } || true
+          # Scoring MUST precede purging: an unscored day inside the retention
+          # window gets judged first, only then does history start expiring.
+          for q in "select public.score_all_unscored_trader_vote_days() as scored" \
+                   "select public.purge_old_market_data() as purged"; do
+            out=$(curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "{\"query\": \"$q\"}")
+            echo "$out"
+            echo "$out" | grep -qi 'error' && { echo "::error::retention step failed: $q"; exit 1; } || true
+          done

@@ -1083,6 +1083,7 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.AD_REQUEST_FAILED -> R.string.ad_request_failed
         VoteMessage.VOTE_CLOSED -> R.string.vote_window_closed
         VoteMessage.DAY_SETTLED -> R.string.vote_settled
+        VoteMessage.TRADER_REQUIRED -> R.string.trader_required_toast
     }
     val (icon, foreground, background) = when (message) {
         VoteMessage.SENT -> Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
@@ -1107,6 +1108,8 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
             Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
         VoteMessage.DAY_SETTLED ->
             Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
+        VoteMessage.TRADER_REQUIRED ->
+            Triple(Icons.Filled.Person, SntpColors.Unknown, SntpColors.UnknownBg)
     }
     LaunchedEffect(message) {
         delay(4000)

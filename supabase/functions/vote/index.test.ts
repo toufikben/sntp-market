@@ -64,7 +64,10 @@ function fakeDb(grants: Row[] = [], todays: Row[] = []) {
   };
 }
 
-function fakeAdmin(db: ReturnType<typeof fakeDb>, user: { id: string } | null = { id: "user-1" }) {
+function fakeAdmin(
+  db: ReturnType<typeof fakeDb>,
+  user: Record<string, unknown> | null = { id: "user-1", email_confirmed_at: "2026-01-01T00:00:00Z" },
+) {
   return {
     auth: {
       getUser: (token: string) =>
@@ -163,6 +166,16 @@ Deno.test("a reused nonce is refused", async () => {
   const second = await verifyIntegrity("abc", DEBUG_TOKEN, "vote:x:abc", "user-1", db, cfg);
   assertEquals(first, true);
   assertEquals(second, false);
+});
+
+Deno.test("an unconfirmed (anonymous) caller is refused: traders only", async () => {
+  const db = fakeDb();
+  const res = await handler(request({ ...valid, nonce: "anon-1" }), {
+    admin: fakeAdmin(db, { id: "anon-1" }) as never,
+    verify: (n, t, h, u) => verifyIntegrity(n, t, h, u, db, cfg),
+  });
+  assertEquals(res.status, 403);
+  assertEquals(db.inserted.length, 0);
 });
 
 Deno.test("a settled day refuses new devices with 409", async () => {
