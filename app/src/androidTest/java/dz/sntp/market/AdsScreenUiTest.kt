@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dz.sntp.market.data.model.AdCampaignRef
 import dz.sntp.market.data.model.AdItem
@@ -91,6 +92,17 @@ class AdsScreenUiTest {
         // The "nothing on offer" line must NOT appear: that would be a lie about
         // a market the phone simply could not reach.
         compose.onNodeWithText("لا توجد عروض حالياً").assertDoesNotExist()
+    }
+
+    @Test
+    fun bookButtonOpensTheManualContactDialog() {
+        compose.setContent {
+            SntpTheme(darkTheme = false) { AdsScreen(items = emptyList(), unreachable = false) }
+        }
+        compose.onNodeWithText("اطلب عرضاً").performClick()
+        compose.onNodeWithText("أعلن لمحلك هنا").assertIsDisplayed()
+        compose.onNodeWithText("واتساب").assertIsDisplayed()
+        compose.onNodeWithText("بريد إلكتروني").assertIsDisplayed()
     }
 
     @Test

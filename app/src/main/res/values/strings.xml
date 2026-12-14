@@ -322,6 +322,14 @@
     <string name="my_vote_open">مفتوح</string>
     <string name="my_vote_closed">مغلق</string>
     <string name="shop_mine_only">محلاتي</string>
+    <string name="advertise_title">أعلن لمحلك هنا</string>
+    <string name="advertise_body">تواصل معنا مباشرة: أخبرنا بمحلك وما تريد عرضه، وسنرتّب إعلانك معك. الدفع يتم بالتراضي خارج التطبيق، ولا يُنشر أي إعلان قبل تأكيده.</string>
+    <string name="advertise_whatsapp">واتساب</string>
+    <string name="advertise_email">بريد إلكتروني</string>
+    <string name="advertise_here">أعلن هنا</string>
+    <string name="advertise_prefill_whatsapp">مرحباً، أريد إعلاناً لمحلي في تطبيق سوق سانتيبي</string>
+    <string name="advertise_prefill_subject">طلب إعلان — SNTP</string>
+    <string name="advertise_prefill_body">مرحباً، أريد إعلاناً لمحلي في تطبيق سوق سانتيبي.\n\nاسم المحل:\nالسوق:\nالهاتف:\nالوصف:</string>
     <string name="trader_section_title">حساب التاجر</string>
     <string name="trader_register">سجّل كتاجر بالإيميل</string>
     <string name="trader_login">لدي حساب تاجر</string>

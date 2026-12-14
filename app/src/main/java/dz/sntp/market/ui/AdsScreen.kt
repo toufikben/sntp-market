@@ -20,6 +20,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -67,6 +71,7 @@ fun AdsScreen(
     onRejectAd: (Long) -> Unit = {},
 ) {
     val handler = LocalUriHandler.current
+    var showAdvertise by remember { mutableStateOf(false) }
     // Admin-flavor only: in the public build AdminQueueHost is an empty stub
     // from src/public, so no review UI exists in the store binary at all.
     AdminQueueHost(adminRequests, onActivateAd, onRejectAd)
@@ -101,20 +106,33 @@ fun AdsScreen(
             action = {
                 SntpButton(
                     text = stringResource(R.string.ads_book),
-                    onClick = { runCatching { handler.openUri(ADS_CONTACT_URL) } },
+                    onClick = { showAdvertise = true },
                 )
             },
         )
+        if (showAdvertise) {
+            AdvertiseDialog(onDismiss = { showAdvertise = false })
+        }
         return
     }
 
     SectionHeader(
         title = stringResource(R.string.tab_offers),
         subtitle = stringResource(R.string.ad_paid_label),
+        trailing = {
+            SntpMiniAction(
+                text = stringResource(R.string.advertise_here),
+                icon = Icons.Filled.Star,
+                onClick = { showAdvertise = true },
+            )
+        },
     )
     Spacer(Modifier.height(12.dp))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEach { ad -> AdCard(ad) }
+    }
+    if (showAdvertise) {
+        AdvertiseDialog(onDismiss = { showAdvertise = false })
     }
 }
 
@@ -272,8 +290,7 @@ private fun AdCardBody(ad: AdItem) {
         }
 }
 
-// A paying advertiser's first contact cannot be a GitHub issue tracker: that
-// reads as a developer toy, not a market with an advertising rate card. The
-// support mailbox is the channel the listing itself publishes.
-private const val ADS_CONTACT_URL =
-    "mailto:www.toufik.bendjeddah@gmail.com?subject=SNTP%20advertising%20request"
+// Manual ad sales live in AdvertiseDialog/AdvertiseContacts: WhatsApp and
+// email conversations the owner then activates in the admin app. Nothing in
+// the offers tab opens a payment link - not having a card is the whole point
+// of the manual path, and the conversation is where terms are agreed.
