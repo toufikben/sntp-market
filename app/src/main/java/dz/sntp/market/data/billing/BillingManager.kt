@@ -240,7 +240,7 @@ class BillingManager(private val context: Context) {
             if (bySku.isEmpty()) return@queryProductDetailsAsync
             _products.value = _products.value + bySku
             val boostPrices = bySku.mapValues { (_, d) ->
-                d.oneTimePurchaseOfferDetails
+                d.oneTimePurchaseOfferDetailsList.firstOrNull()
                     ?.pricingPhases?.pricingPhaseList?.firstOrNull()
                     ?.formattedPrice
                     ?: ""

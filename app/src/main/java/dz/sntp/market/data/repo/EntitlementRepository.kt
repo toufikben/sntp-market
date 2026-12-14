@@ -88,7 +88,8 @@ class EntitlementRepository(
      */
     suspend fun verifyAdBoost(sku: String, token: String, shopId: String): Boolean =
         withContext(Dispatchers.IO) {
-            val bearer = session.ensureIdentity().getOrNull() ?: return@withContext false
+            val owner = session ?: return@withContext false
+            val bearer = owner.ensureIdentity().getOrNull() ?: return@withContext false
             if (!market.isConfigured || shopId.isBlank()) return@withContext false
             val safeToken = token.filter { it.isLetterOrDigit() || it in ".-_~" }
             val body = """{"token":"$safeToken","sku":"$sku","shop_id":"$shopId"}"""

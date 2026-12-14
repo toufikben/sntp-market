@@ -161,8 +161,7 @@ class MainViewModel : ViewModel() {
                         showToast(VoteMessage.AD_REQUEST_FAILED)
                     }
                 }
-                return@onPurchased
-            }
+            } else {
             viewModelScope.launch {
                 val e = app.entitlements.grantFromPlay(sku, token)
                 val verified = e.tier != Tier.FREE && e.source == "play"
@@ -183,6 +182,7 @@ class MainViewModel : ViewModel() {
                         )
                     }
                 }
+            }
             }
         }
         billing.connect()
