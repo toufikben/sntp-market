@@ -323,6 +323,11 @@
     <string name="my_vote_open">مفتوح</string>
     <string name="my_vote_closed">مغلق</string>
     <string name="shop_mine_only">محلاتي</string>
+    <string name="shop_delete_button">حذف المحل نهائياً</string>
+    <string name="shop_delete_title">حذف هذا المحل؟</string>
+    <string name="shop_delete_body">سيُحذف المحل نهائياً من الدليل ولا يمكن استرجاعه. إعلاناته الجارية ستبقى حتى انتهائها.</string>
+    <string name="shop_delete_confirm">حذف نهائي</string>
+    <string name="shop_deleted_toast">حُذف المحل نهائياً</string>
     <string name="ad_boost_buy_market">إعلان في السوق ٧ أيام — %1$s</string>
     <string name="ad_boost_buy_national">إعلان وطني ٧ أيام — %1$s</string>
     <string name="advertise_title">أعلن لمحلك هنا</string>

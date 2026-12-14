@@ -862,6 +862,24 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Permanently deletes the caller's own shop. The server re-checks
+     * ownership inside delete_my_shop; success also drops any cached detail
+     * state by refreshing the directory.
+     */
+    fun deleteMyShop(shopId: String) {
+        viewModelScope.launch {
+            val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            val result = repo.deleteMyShop(shopId, session)
+            if (result.isSuccess) {
+                showToast(VoteMessage.SHOP_DELETED)
+                refresh()
+            } else {
+                showToast(VoteMessage.AD_REQUEST_FAILED)
+            }
+        }
+    }
+
     fun requestDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = true) }
     fun cancelDeleteAccount() = _ui.update { it.copy(confirmDeleteAccount = false) }
 

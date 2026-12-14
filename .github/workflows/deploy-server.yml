@@ -36,7 +36,7 @@ jobs:
       - name: Apply migrations (Management API SQL)
         if: ${{ inputs.step == 'migration' || inputs.step == 'all' }}
         run: |
-          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql supabase/admin/add-trader-scoring.sql; do
+          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql supabase/admin/add-trader-scoring.sql supabase/admin/add-shop-delete.sql; do
             echo "applying $f"
             payload=$(jq -Rs '{query: .}' "$f")
             curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \

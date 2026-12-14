@@ -101,6 +101,28 @@ class ShopDetailAdRequestUiTest {
     }
 
     @Test
+    fun deleteAsksForConfirmationBeforeFiring() {
+        var deletes = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    ownShop = true,
+                    onRequestAd = {},
+                    onDeleteShop = { deletes++ },
+                )
+            }
+        }
+        compose.onNodeWithText("حذف المحل نهائياً").performScrollTo().performClick()
+        // The dialog is the guard: one tap on the button must not delete.
+        compose.onNodeWithText("حذف هذا المحل؟").assertIsDisplayed()
+        org.junit.Assert.assertEquals(0, deletes)
+        compose.onNodeWithText("حذف نهائي").performClick()
+        org.junit.Assert.assertEquals(1, deletes)
+    }
+
+    @Test
     fun someoneElsesShopNeverOffersIt() {
         compose.setContent {
             SntpTheme(darkTheme = false) {

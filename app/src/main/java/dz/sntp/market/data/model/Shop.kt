@@ -94,4 +94,5 @@ enum class VoteMessage {
     VOTE_CLOSED,
     DAY_SETTLED,
     TRADER_REQUIRED,
+    SHOP_DELETED,
 }

@@ -589,6 +589,15 @@ class MarketRepository(
         return rpc("is_trader", "{}", session).getOrNull()?.trim().equals("true")
     }
 
+    /** Permanently deletes the caller's own shop (server re-checks ownership). */
+    suspend fun deleteMyShop(shopId: String, session: String?): Result<String> {
+        if (!isConfigured || session.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("unavailable"))
+        }
+        require(shopId.matches(Regex("[A-Za-z0-9_-]+"))) { "bad shop id" }
+        return rpc("delete_my_shop", "{\"p_shop_id\":\"$shopId\"}", session)
+    }
+
     /** The caller's current trader vote for [day] ("open"/"closed"), or null. RLS scopes it to own rows. */
     suspend fun loadMyTraderVoteToday(session: String?, slug: String, day: String): String? {
         if (!isConfigured || session.isNullOrBlank()) return null

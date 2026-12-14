@@ -573,6 +573,10 @@ private fun MainContent(
                     onBuyBoost = { sku ->
                         (context as? android.app.Activity)?.let { vm.buyAdBoost(it, sku, shop.id) }
                     },
+                    onDeleteShop = {
+                        detailShop = null
+                        vm.deleteMyShop(shop.id)
+                    },
                 )
             }
         }
@@ -1085,6 +1089,7 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.VOTE_CLOSED -> R.string.vote_window_closed
         VoteMessage.DAY_SETTLED -> R.string.vote_settled
         VoteMessage.TRADER_REQUIRED -> R.string.trader_required_toast
+        VoteMessage.SHOP_DELETED -> R.string.shop_deleted_toast
     }
     val (icon, foreground, background) = when (message) {
         VoteMessage.SENT -> Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
@@ -1111,6 +1116,8 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
             Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
         VoteMessage.TRADER_REQUIRED ->
             Triple(Icons.Filled.Person, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.SHOP_DELETED ->
+            Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
     }
     LaunchedEffect(message) {
         delay(4000)

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -27,6 +28,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,9 +80,12 @@ fun ShopDetailScreen(
     boostPrices: Map<String, String> = emptyMap(),
     /** Starts the Play purchase flow for a boost SKU. */
     onBuyBoost: ((String) -> Unit)? = null,
+    /** Permanently deletes this shop (owner only, server re-checks). Null hides it. */
+    onDeleteShop: (() -> Unit)? = null,
 ) {
     val handler = LocalUriHandler.current
     val context = LocalContext.current
+    var confirmDelete by remember { mutableStateOf(false) }
     // The app ships `values/` (Arabic) and `values-fr/` only, so a phone set to
     // English shows Arabic. Reading the raw device locale picked the French
     // description on a phone whose every other word is Arabic.
@@ -306,7 +314,7 @@ fun ShopDetailScreen(
             }
         }
 
-        if (ownShop && (onRequestAd != null || onBuyBoost != null)) {
+        if (ownShop && (onRequestAd != null || onBuyBoost != null || onDeleteShop != null)) {
             Spacer(Modifier.height(12.dp))
             SntpCard {
                 onRequestAd?.let { request ->
@@ -338,6 +346,45 @@ fun ShopDetailScreen(
                             onClick = { buy(dz.sntp.market.data.billing.BillingManager.SKU_AD_NATIONAL_7D) },
                             style = SntpButtonStyle.Secondary,
                             modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                onDeleteShop?.let { delete ->
+                    Spacer(Modifier.height(14.dp))
+                    SntpDivider()
+                    Spacer(Modifier.height(10.dp))
+                    SntpButton(
+                        text = stringResource(R.string.shop_delete_button),
+                        icon = Icons.Filled.Delete,
+                        onClick = { confirmDelete = true },
+                        style = SntpButtonStyle.Ghost,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (confirmDelete) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { confirmDelete = false },
+                            title = { Text(stringResource(R.string.shop_delete_title)) },
+                            text = { Text(stringResource(R.string.shop_delete_body)) },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(
+                                    onClick = {
+                                        confirmDelete = false
+                                        delete()
+                                    },
+                                ) {
+                                    Text(
+                                        stringResource(R.string.shop_delete_confirm),
+                                        color = SntpColors.Closed,
+                                    )
+                                }
+                            },
+                            dismissButton = {
+                                androidx.compose.material3.TextButton(
+                                    onClick = { confirmDelete = false },
+                                ) {
+                                    Text(stringResource(R.string.cancel))
+                                }
+                            },
                         )
                     }
                 }

@@ -289,6 +289,11 @@
     <string name="my_vote_open">ouvert</string>
     <string name="my_vote_closed">fermé</string>
     <string name="shop_mine_only">Mes magasins</string>
+    <string name="shop_delete_button">Supprimer définitivement</string>
+    <string name="shop_delete_title">Supprimer ce magasin ?</string>
+    <string name="shop_delete_body">Le magasin sera définitivement supprimé du répertoire et ne pourra pas être restauré. Ses annonces en cours resteront jusqu\'à leur fin.</string>
+    <string name="shop_delete_confirm">Suppression définitive</string>
+    <string name="shop_deleted_toast">Magasin supprimé définitivement</string>
     <string name="ad_boost_buy_market">Annonce marché 7 jours — %1$s</string>
     <string name="ad_boost_buy_national">Annonce nationale 7 jours — %1$s</string>
     <string name="advertise_title">Annoncer votre magasin ici</string>
