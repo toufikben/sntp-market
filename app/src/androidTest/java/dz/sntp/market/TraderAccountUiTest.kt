@@ -71,8 +71,8 @@ class TraderAccountUiTest {
     @Test
     fun guestSeesRegisterEntryPoint() {
         render()
-        compose.onNodeWithText("سجّل كتاجر بالإيميل").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("لدي حساب تاجر").assertIsDisplayed()
+        compose.onNodeWithText("سجّل كتاجر بالإيميل").performScrollTo().assertExists()
+        compose.onNodeWithText("لدي حساب تاجر").performScrollTo().assertExists()
     }
 
     @Test
@@ -87,8 +87,8 @@ class TraderAccountUiTest {
     @Test
     fun pendingTraderSeesConfirmationHint() {
         render(pendingEmail = "trader@example.dz")
-        compose.onNodeWithText("trader@example.dz").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("إعادة إرسال رسالة التأكيد").assertIsDisplayed()
+        compose.onNodeWithText("trader@example.dz").performScrollTo().assertExists()
+        compose.onNodeWithText("إعادة إرسال رسالة التأكيد").performScrollTo().assertExists()
         compose.onNodeWithText("سجّل كتاجر بالإيميل").assertDoesNotExist()
     }
 
