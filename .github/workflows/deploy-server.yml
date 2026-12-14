@@ -57,11 +57,20 @@ jobs:
 
       - name: Verify (read-only)
         run: |
-          echo "--- trader_votes table + cutoff helper ---"
+          echo "--- structural state of the trader-accounts layer ---"
+          q="select (select count(*) from information_schema.tables where table_schema='public' and table_name='trader_votes') as votes_table,
+                  (select count(*) from information_schema.columns where table_name='trader_votes') as votes_columns,
+                  (select count(*) from information_schema.columns where table_name='shops' and column_name='owner_id') as shops_owner_col,
+                  (select pg_get_constraintdef(oid) from pg_constraint where conname='profiles_role_check') as role_check,
+                  public.vote_cutoff('sntp-el-hamiz', date '2026-12-10') as cutoff_sample,
+                  public.trader_vote_weight(100, 100, 1200, 5000) as w_inside,
+                  public.trader_vote_weight(3000, 100, 1200, 5000) as w_near,
+                  public.trader_vote_weight(15000, 100, 1200, 5000) as w_remote,
+                  public.trader_vote_weight(60000, 100, 1200, 5000) as w_beyond"
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
-            -d '{"query": "select public.vote_cutoff('sntp-el-hamiz', date ''2026-12-10'') as cutoff, exists(select 1 from information_schema.tables where table_name=''trader_votes'') as has_votes_table"}'
+            -d "{\"query\": $(printf '%s' "$q" | jq -Rs .)}"
           echo
           echo "--- functions answer 401 without auth (deployed, gate intact) ---"
           for fn in link-email trader-vote; do
