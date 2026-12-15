@@ -32,8 +32,13 @@
   <h2>1. ما نجمعه ولماذا</h2>
   <ul>
     <li><strong>الموقع:</strong> يُقرأ فقط عند الضغط على «مفتوح» أو «مغلق». يُستخدم
-      للتأكد أنك قرب السوق (وزن كامل داخل 1.2 كم، ووزن أقل حتى 5 كم، وما بعدها
-      لا يُحتسب) ولحساب وزن التصويت. لا نتتبّعك في الخلفية ولا نقرأ موقعك دون تصويت.</li>
+      للتأكد أنك قرب السوق (وزن كامل داخل 1.2 كم، ووزن أقل حتى 5 كم، ووزن أخف
+      للتجار المسجلين حتى 20 كم، وما بعدها لا يُحتسب) ولحساب وزن التصويت.
+      لا نتتبّعك في الخلفية ولا نقرأ موقعك دون تصويت.</li>
+    <li><strong>البريد الإلكتروني (حساب التاجر):</strong> اختياري للتصفح، وإلزامي فقط
+      لمن يريد التصويت أو إضافة محل أو طلب إعلان. يُستخدم لتسجيل الدخول واستعادة
+      كلمة السر وربط بياناتك بحسابك أينما سجلت الدخول. لا يظهر لأي مستخدم آخر،
+      ولا نرسل به إلا رسائل التأكيد والاسترجاع.</li>
     <li><strong>إحداثيات التصويت:</strong> تُحفظ مع التصويت نفسه (خط الطول والعرض
       ودقة القياس) لأن الخادم يحسب بها الوزن ويعيد الحساب كل خمس دقائق، وتُحذف مع
       التصويت بعد 30 يوماً. لا تُستخدم لغير ذلك.</li>
@@ -60,7 +65,7 @@
   <h2>3. مدة الحفظ</h2>
   <ul>
     <li>التصويتات الخام: تُحذف تلقائياً بعد <strong>30 يوماً</strong>.</li>
-    <li>سجل الحالة اليومي: يبقى مجهولاً (مفتوح/مغلق لكل يوم) لعرض التقويم.</li>
+    <li>سجل الحالة اليومي: يُحذف تلقائياً بعد <strong>31 يوماً</strong>، ويعرض التقويم الشهر الأخير فقط.</li>
     <li>الاستحقاقات: تبقى ما دام الاشتراك أو المنحة ساريين.</li>
     <li>صور المحلات والبلاغات: تُحذف عند حذف الحساب.</li>
   </ul>
@@ -70,8 +75,11 @@
      قاعدة البيانات) وGoogle Play (الدفع، إن فُعّل). قد نكشف بيانات إذا ألزمنا القانون.</p>
 
   <h2>5. حقوقك وحذف البيانات</h2>
-  <p>تستخدم الهوية مجهولاً (Anonymous Auth) بلا اسم أو كلمة مرور أو SMS. يُحفظ رمز الجلسة
-     على جهازك فقط، ويُربط بمعرّف الجهاز حتى تبقى سمعتك وتوقعاتك بعد إعادة التشغيل.
+  <p>يبدأ الزائر بهوية مجهولة (Anonymous Auth) بلا اسم ولا كلمة مرور ولا SMS، ويبقى
+     التصفح كاملاً بلا حساب. من يريد التصويت أو إضافة محل أو طلب إعلان ينشئ حساب
+     تاجر ببريده الإلكتروني وكلمة سر — وعند الربط تنتقل إليه سمعتك وتصويتاتك
+     ومحلاتك واستحقاقاتك الحالية كما هي. يُحفظ رمز الجلسة على جهازك فقط (مشفراً)،
+     ويُربط بمعرّف الجهاز حتى تبقى سمعتك وتوقعاتك بعد إعادة التشغيل.
      يمكنك حذف الحساب وكل بياناته من داخل التطبيق: الإعدادات ← «حذف حسابي وبياناتي».
      الطريقة الكاملة، بما فيها الحالة التي لم يعد التطبيق مثبّتاً عندك، مشروحة في
      <a href="./delete.html">صفحة حذف البيانات</a>.
@@ -111,7 +119,13 @@
     <ul>
       <li><strong>Position :</strong> lue uniquement lors d'un vote. Elle sert à vérifier la
         proximité du marché (poids plein dans un rayon de 1,2 km, poids réduit jusqu'à 5 km,
-        aucun au-delà) et à pondérer le vote. Aucun suivi en arrière-plan.</li>
+        poids moindre pour les commerçants inscrits jusqu'à 20 km, aucun au-delà) et à
+        pondérer le vote. Aucun suivi en arrière-plan.</li>
+      <li><strong>E-mail (compte commerçant) :</strong> facultatif pour consulter,
+        obligatoire seulement pour voter, ajouter un magasin ou demander une annonce.
+        Il sert à la connexion, à la récupération du mot de passe et à retrouver vos
+        données sur n'importe quel appareil. Il n'est visible par aucun autre
+        utilisateur et ne sert qu'aux messages de confirmation et de récupération.</li>
       <li><strong>Coordonnées du vote :</strong> latitude, longitude et précision sont
         enregistrées avec le vote, car le serveur les utilise pour le poids et recalcule
         toutes les cinq minutes. Elles sont supprimées avec le vote après 30 jours et ne
@@ -142,7 +156,7 @@
     <h2>3. Durée de conservation</h2>
     <ul>
       <li>Votes bruts : suppression automatique après <strong>30 jours</strong>.</li>
-      <li>Historique quotidien : conservé de façon anonyme (ouvert/fermé par jour).</li>
+      <li>Historique quotidien : supprimé automatiquement après <strong>31 jours</strong> ; le calendrier n'affiche que le dernier mois.</li>
       <li>Droits d'accès : conservés tant que l'abonnement ou le grant est actif.</li>
       <li>Photos de magasins et signalements : supprimés à la suppression du compte.</li>
     </ul>
@@ -152,9 +166,13 @@
        Google Play (paiement, si activé). Divulgation possible si la loi l'exige.</p>
 
     <h2>5. Vos droits</h2>
-    <p>L'identité est anonyme (Anonymous Auth) : aucun nom, mot de passe ni SMS. Le jeton de
-       session reste sur votre appareil et est lié à l'identifiant de l'appareil afin que
-       votre réputation et vos prévisions survivent au redémarrage. Supprimez le compte et
+    <p>Le visiteur commence avec une identité anonyme (Anonymous Auth) : aucun nom, mot de
+       passe ni SMS, et la consultation reste complète sans compte. Pour voter, ajouter un
+       magasin ou demander une annonce, le commerçant crée un compte par e-mail et mot de
+       passe — ses données actuelles (réputation, votes, magasins, droits) y sont rattachées
+       sans perte. Le jeton de session reste sur votre appareil (chiffré) et est lié à
+       l'identifiant de l'appareil afin que votre réputation et vos prévisions survivent au
+       redémarrage. Supprimez le compte et
        toutes ses données depuis l'application : Paramètres ← «Supprimer mon compte et mes
        données». La procédure complète, y compris le cas où l'application n'est plus
        installée, est décrite sur la <a href="./delete.html">page de suppression</a>.
