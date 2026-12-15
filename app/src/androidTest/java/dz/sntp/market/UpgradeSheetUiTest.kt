@@ -3,6 +3,7 @@ package dz.sntp.market
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dz.sntp.market.data.billing.BillingManager
 import dz.sntp.market.data.model.Tier
@@ -60,9 +61,12 @@ class UpgradeSheetUiTest {
     fun bothPlansAreShownWithTheirLocalPrices() {
         render()
         compose.onNodeWithText("Pro شهري").assertIsDisplayed()
-        compose.onNodeWithText("Pro سنوي").assertIsDisplayed()
         compose.onNodeWithText("1000 دج").assertIsDisplayed()
-        compose.onNodeWithText("9000 دج").assertIsDisplayed()
+        // The sheet opens half-height and the content scrolls: the yearly
+        // card can sit below the fold. Scroll to it - that is also what a
+        // user does - instead of asserting the sheet's initial height.
+        compose.onNodeWithText("Pro سنوي").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("9000 دج").performScrollTo().assertIsDisplayed()
     }
 
     /** The prices are Play's, so the sheet must read them rather than the strings. */
@@ -75,7 +79,7 @@ class UpgradeSheetUiTest {
             ),
         )
         compose.onNodeWithText("1 234,00 دج").assertIsDisplayed()
-        compose.onNodeWithText("9 999,00 دج").assertIsDisplayed()
+        compose.onNodeWithText("9 999,00 دج").performScrollTo().assertIsDisplayed()
     }
 
     @Test
