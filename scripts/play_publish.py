@@ -645,7 +645,6 @@ def cmd_create_boosts(args) -> None:
                     "title": title_ar,
                     "description": "إعلان محلّك في تبويب العروض لمدة ٧ أيام قابلة للتجديد بالشراء مجدداً.",
                 },
-                {"languageCode": "en", "title": title_en, "description": title_en},
             ],
             "purchaseOptions": [
                 {
