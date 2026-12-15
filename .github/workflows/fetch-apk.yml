@@ -1,0 +1,52 @@
+name: Fetch APK from run artifact
+
+# Manual bridge: copies an artifact from a previous run into a prerelease
+# asset. Used when the workstation cannot reach the actions-results blob
+# storage (TLS stalls) but release assets (objects.githubusercontent.com)
+# work fine. The runner downloads artifact-side, uploads release-side.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run id that produced the artifact"
+        required: true
+        type: string
+      artifact:
+        description: "Artifact name"
+        required: true
+        type: choice
+        options: [sntp-debug-apk, sntp-admin-apk, sntp-release-aab]
+
+permissions:
+  contents: write
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download artifact from the source run
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk-out
+
+      - name: Publish as prerelease asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="apk-${{ inputs.run_id }}-${{ inputs.artifact }}"
+          FILES=$(find apk-out -name '*.apk' -o -name '*.aab')
+          echo "publishing: $FILES"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" $FILES \
+              --repo "$GITHUB_REPOSITORY" \
+              --prerelease \
+              --title "APK bridge ${{ inputs.artifact }} from run ${{ inputs.run_id }}" \
+              --notes "Transient bridge asset for device installation. Safe to delete."
+          fi
+          echo "release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
