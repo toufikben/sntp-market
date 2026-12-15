@@ -665,6 +665,7 @@ def cmd_create_boosts(args) -> None:
             params={
                 "regionsVersion.version": version,
                 "allowMissing": "true",
+                "updateMask": "listings,purchaseOptions",
                 "latencyTolerance": "PRODUCT_UPDATE_LATENCY_TOLERANCE_LATENCY_TOLERANT",
             },
             json=body,
