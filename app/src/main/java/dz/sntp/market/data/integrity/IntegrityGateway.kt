@@ -1,9 +1,9 @@
 package dz.sntp.market.data.integrity
 
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCancellableCoroutine
 
 /**
  * Play Integrity behind a one-method seam. The gateway only needs "give me a
