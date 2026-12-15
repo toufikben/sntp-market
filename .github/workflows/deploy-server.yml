@@ -72,7 +72,9 @@ jobs:
                   public.trader_vote_weight(15000, 100, 1200, 5000) as w_remote,
                   public.trader_vote_weight(60000, 100, 1200, 5000) as w_beyond,
                   (select count(*) from information_schema.routines where routine_name='purge_old_market_data') as purge_fn,
-                  (select max_voters_per_day from public.markets where slug='sntp-el-hamiz') as max_voters"
+                  (select max_voters_per_day from public.markets where slug='sntp-el-hamiz') as max_voters,
+                  (select public.recompute_market_state('sntp-el-hamiz')) as recomputed_ok,
+                  (select status from public.market_state where market_slug='sntp-el-hamiz') as live_status"
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
