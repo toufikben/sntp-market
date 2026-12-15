@@ -946,3 +946,18 @@ Owner chose manual-contact-first, then approved the ads plan with the correction
 
 **Remaining (owner-gated, in order):** Play declaration updates for trader accounts (Data safety account creation = Yes + email; reviewer sign-in note gains the trader test-account instructions - needs a confirmed test trader account; privacy policy already updated in docs for email collection... verify at submission); create consumable products in Play Console (`ad_market_7d`/`ad_national_7d`, owner-set prices) so instant boost buttons appear; license-tester enrolment + purchase test; 12 closed testers x 14 days; production rollout.
 _(Correction to the session-46 entry above: docs/privacy.html has NOT been updated for trader email collection yet — that edit belongs with the Play declaration changes at submission time.)_
+
+## Session 47 - live recompute switch verified; admin APK rebuilt and on-device PIN gate verified (2026-12-15)
+
+| # | Item | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 215 | **Live tally reads trader votes.** Migration 0009 rewires recompute branch 2: today's trader_votes (distance-tier weighted x reputation, recency-aged on update time) union with guest reports, deduplicated per device (trader row supersedes their reports); trader devices excluded from immediate judging (cutoff owns them, no double adjustment); evidence timestamps include trader updates. trader-vote calls recompute after upsert so edits reflect instantly. Known limitation kept: card hours still come from reports rows (first trader vote writes one). | P1 | `recompute_market_state` replaced surgically (extract-patch-verify anchors); deploy-server step=all. | Live verify readback: recompute executed clean, `live_status=unknown` at 06:42 (pre-vote morning, correct), weights 1/0.35/0.15/0 unchanged; functions 401-gated. |
+| 216 | **Privacy policy updated** (ar/fr): trader email collection + purpose, 20km remote tier wording, 31-day history, identity paragraph (guest anon vs trader account, merge on link, encrypted session). | P2 | docs/privacy.html; pages-check green. | Pages CI success on 8b81e6c line. |
+| 217 | **Admin APK rebuilt + on-device PIN gate verified.** admin-build run 49481833582 green (emulator admin tests + build with seeded device id); installed over the previous admin build on the owner's phone (data preserved); launched: PIN gate renders in enter mode («أدخل رمز الدخول» - a PIN was set by an earlier session on this install), morning notification from the public app also visible. App force-stopped right after; device handed back at launcher. | P1 | Artifact downloaded via API+curl (gh download TLS-flaky). | Screencap inspected; foreground ours during check, launcher after close. |
+
+**Remaining — owner Console actions (browser Play Console would not hydrate in this session):**
+1. Create consumable products `ad_market_7d` (suggested DZD 1000) and `ad_national_7d` (DZD 2500), activate both.
+2. Settings -> License testing: add the owner's Google email; then purchase-test Pro + both boosts on device.
+3. Create one confirmed trader test account (owner email) for the reviewer note; update Data safety (account creation = Yes, email collected) and the sign-in details note at submission time.
+4. Custom SMTP in Supabase Auth settings when confirmation volume outgrows the default mailer.
+5. Closed testing: 12 tester emails (alpha track ready with v14 draft), then production decision.
