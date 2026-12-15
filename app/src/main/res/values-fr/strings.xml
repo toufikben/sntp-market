@@ -41,7 +41,7 @@
     <string name="widget_stale">Dernière information connue — non confirmée</string>
 
     <string name="vote_question">Le marché est-il ouvert maintenant ?</string>
-    <string name="vote_question_hint">Votre vote ne compte que si vous êtes près du marché · un vote toutes les 20 minutes</string>
+    <string name="vote_question_hint">Commerçants uniquement — un vote par jour modifiable jusqu\'à la fermeture du marché, pondéré selon votre distance</string>
     <string name="vote_queued_count">%1$d vote(s) en attente, envoyés au retour du réseau</string>
     <string name="vote_open">Je suis au marché — ouvert</string>
     <string name="vote_closed">Le marché est fermé</string>

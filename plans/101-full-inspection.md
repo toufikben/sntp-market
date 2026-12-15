@@ -167,3 +167,24 @@ Evidence locations:
 3. Install admin APK, run B87-B95 (gate shot; queue shots), close admin app BEFORE any code edit.
 4. Fix any defect found → close phone app → edit → push → CI green → reinstall → re-verify affected rows.
 5. Ledger outcomes recorded here per row (PASS/FAIL/skip-reason) + audit session entry.
+
+## Phone session 1 outcomes (2026-12-15, public debug v15 APK, device RMX3910)
+
+Evidence in `evidence/phone-v15/` (01-15). Device handed over mid-flow when a
+ProductChat inspector launched their app; our app was force-stopped (hand-off)
+before any further edit. Remaining rows resume when the device frees.
+
+| Rows | Outcome |
+|---|---|
+| 1 launch | PASS — cold launch to Today, no crash (shot 02) |
+| 6-13 hero/details | PASS with note: device identity is Pro (exact 0% shown, shops numbers direct) — free-tier lock visuals are emulator-verified, not phone-verifiable on this device |
+| 15 vote tap | PASS — «أنت بعيد عن السوق» too-far toast (shot 06) |
+| refresh | PASS button works; state stayed seed (no today row on server = honest fallback, shops proved live fetch) |
+| 30 search | PASS — typed Tamim → single result (shot 12) |
+| 33/40 detail | PASS — layout, LTR number «+213550142552» unflipped, call/whatsapp/claim present (shots 13-14) |
+| 45 claim tap | INTERRUPTED — device taken by ProductChat inspector at tap moment (shot 15 = their splash); emulator-covered, phone re-check pending |
+| D1 defect | vote_question_hint still described the legacy anon model («تصويت واحد كل 20 دقيقة») under the trader 1/day-editable model → fixed ar/fr copy (traders-only, daily editable, distance-weighted) |
+
+Emulator (9798d34→1e29478): 3 ambiguous-text failures in the NEW tests only,
+fixed by composition-order selection; reruns green — Emulator UI run
+49556625160 success, Admin build run 49557640789 success, Android CI success.

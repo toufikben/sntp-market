@@ -67,7 +67,7 @@
 
     <!-- Voting -->
     <string name="vote_question">هل السوق مفتوح الآن؟</string>
-    <string name="vote_question_hint">صوّتك يُحسب فقط إذا كنت قريباً من السوق · تصويت واحد كل 20 دقيقة</string>
+    <string name="vote_question_hint">للتجار فقط — صوت واحد يومياً قابل للتعديل حتى إغلاق السوق، ويُحسب بحسب قربك منه</string>
     <string name="vote_queued_count">%1$d تصويت في الانتظار سيُرسل عند عودة الشبكة</string>
     <string name="vote_open">أنا في السوق — مفتوح</string>
     <string name="vote_closed">السوق مغلق</string>
