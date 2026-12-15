@@ -33,6 +33,7 @@ create or replace function auth.role() returns text language sql stable as $$ se
 create table if not exists auth.users (
     id uuid primary key,
     email text,
+    email_confirmed_at timestamptz,
     created_at timestamptz not null default now()
 );
 
