@@ -211,6 +211,13 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   );
   if (upsertError) return json(400, { message: upsertError.message ?? "vote failed" });
 
+  // Edits write no reports row, so nothing else would recompute live state.
+  // Best effort: a failed recompute leaves the previous card until the next
+  // vote or scoring pass, never a failed vote response.
+  try {
+    await deps.db.rpc("recompute_market_state", { p_slug: body.market_slug });
+  } catch { /* live card refreshes on next event */ }
+
   return json(200, {
     message: "ok",
     day,

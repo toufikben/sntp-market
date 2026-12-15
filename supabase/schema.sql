@@ -932,6 +932,7 @@ declare
     v_prev_status text;
     v_evidence   timestamptz;
     v_snapshot   timestamptz;
+    v_evidence_trader timestamptz;
 begin
     select * into m from public.markets where slug = p_slug and active;
     if not found then return; end if;
@@ -1001,6 +1002,12 @@ begin
         from public.reports
         where market_slug = p_slug
           and counted
+          -- A trader's current vote supersedes their reports rows today;
+          -- counting both would double-count the same person.
+          and not exists (select 1 from public.trader_votes tv
+                where tv.device_id = reports.device_id
+                  and tv.market_slug = p_slug
+                  and tv.day = (now() at time zone m.timezone)::date)
           -- The window is on when the trader saw it, not on when the vote
           -- reached us: a queue flushed at noon must not resurrect last night.
           and public.observed_at(client_time, server_time) > now() - interval '3 hours'
@@ -1017,6 +1024,23 @@ begin
                 else 0.0
             end) as w
         from latest
+        union all
+        -- Trader votes: one current row per trader, weighted by distance
+        -- tier (inside / near / remote-20km) x reputation, recency on update.
+        select
+            tv.status, tv.opens_at, tv.closes_at,
+            public.trader_vote_weight(tv.distance_m, coalesce(d.reputation, 100), m.vote_radius_m, m.far_radius_m)
+            * (case
+                when extract(epoch from (now() - tv.updated_at)) / 60.0 <= 45  then 1.0
+                when extract(epoch from (now() - tv.updated_at)) / 60.0 <= 90  then 0.7
+                when extract(epoch from (now() - tv.updated_at)) / 60.0 <= 180 then 0.4
+                else 0.0
+            end) as w
+        from public.trader_votes tv
+        left join public.devices d on d.device_id = tv.device_id
+        where tv.market_slug = p_slug
+          and tv.day = (now() at time zone m.timezone)::date
+          and tv.updated_at > now() - interval '3 hours'
     )
     select
         coalesce(sum(case when status = 'open'   then w else 0 end), 0),
@@ -1098,6 +1122,13 @@ begin
        and counted
        and public.observed_at(client_time, server_time) > now() - interval '3 hours';
 
+    select max(updated_at) into v_evidence_trader
+      from public.trader_votes
+     where market_slug = p_slug
+       and day = (now() at time zone m.timezone)::date
+       and updated_at > now() - interval '3 hours';
+    v_evidence := greatest(v_evidence, v_evidence_trader);
+
     -- The day written into the archive is the day of the evidence that *won*, not
     -- the newest vote of any side. Three traders seeing «open» at 23:50 and one
     -- dissenter at 00:02 still produce «open», but v_evidence would be 00:02 and
@@ -1112,6 +1143,14 @@ begin
            and counted
            and status = v_status
            and public.observed_at(client_time, server_time) > now() - interval '3 hours';
+
+        select max(updated_at) into v_evidence_trader
+          from public.trader_votes
+         where market_slug = p_slug
+           and day = (now() at time zone m.timezone)::date
+           and status = v_status
+           and updated_at > now() - interval '3 hours';
+        v_snapshot := greatest(v_snapshot, v_evidence_trader);
     end if;
 
     -- Same upsert, same reason: the traders' verdict must survive a market whose
@@ -1201,6 +1240,12 @@ begin
                -- above would have made an older, already-superseded vote the
                -- "latest" the moment the real one was scored.
                and l.scored_at is null
+               -- Trader devices are judged once at cutoff scoring instead;
+               -- scoring their reports row here too would double-adjust.
+               and not exists (select 1 from public.trader_votes tv
+                     where tv.device_id = l.device_id
+                       and tv.market_slug = p_slug
+                       and tv.day = (now() at time zone m.timezone)::date)
                -- Only a *fresh* contradiction is judged at all. A trader who
                -- reported "open" at 12:30 was right at the time; when the market
                -- closes at 14:00 his vote is still inside the 3-hour window but
