@@ -16,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,9 +69,14 @@ fun UpgradeSheet(
     // subscription that is already running.
     val canBuy = billingReady && productsKnown && activeSku == null && tier == Tier.FREE
 
+    // Fully expanded on open: this sheet exists to compare two plans, and a
+    // half-height sheet hid the yearly price below the fold once the feature
+    // list grew (monthly free ad, live countdown, trust details). The user
+    // came to choose; show both choices.
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = SntpColors.Sand,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
             Modifier
