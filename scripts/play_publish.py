@@ -623,12 +623,17 @@ def cmd_create_boosts(args) -> None:
         configs = []
         for region, entry in sorted(converted.items()):
             money = entry.get("price") or {}
-            micros = int(money.get("units", "0")) * 1_000_000 + int(money.get("nanos", 0))
             configs.append(
                 {
                     "regionCode": region,
                     "availability": "AVAILABLE",
-                    "price": {"currency": money.get("currencyCode", ""), "priceMicros": str(micros)},
+                    # Regional config prices are Money objects here, not the
+                    # {currency, priceMicros} shape used elsewhere in the API.
+                    "price": {
+                        "currencyCode": money.get("currencyCode", ""),
+                        "units": str(money.get("units", "0")),
+                        "nanos": int(money.get("nanos", 0)),
+                    },
                 }
             )
 
