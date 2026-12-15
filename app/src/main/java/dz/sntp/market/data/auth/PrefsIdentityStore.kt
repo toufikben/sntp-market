@@ -26,7 +26,9 @@ class PrefsIdentityStore(private val prefs: Prefs) : IdentityStore {
         prefs.pendingAnonRefresh()?.let(TokenCipher::decrypt)
 
     override suspend fun savePendingAnonRefresh(refreshToken: String) {
-        prefs.setPendingAnonRefresh(TokenCipher.encrypt(refreshToken))
+        // Encryption failure stores nothing: a plaintext stash would leak
+        // the anon refresh token in the clear, against the fail-closed rule.
+        TokenCipher.encrypt(refreshToken)?.let { prefs.setPendingAnonRefresh(it) }
     }
 
     override suspend fun clearPendingAnonRefresh() {

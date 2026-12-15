@@ -73,7 +73,9 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const reviewedAt = now.toISOString();
 
   if (action === "reject") {
-    const { error: updError } = await deps.db
+    // Guarded on status='pending': two reviewers (or a double-tap) must not
+    // both "win" — the second write affects zero rows and answers 409.
+    const { data: claimed, error: updError } = await deps.db
       .from("ad_requests")
       .update({
         status: "rejected",
@@ -81,8 +83,13 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
         reviewed_at: reviewedAt,
         reviewed_by: user.id,
       })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id");
     if (updError) return json(400, { message: updError.message ?? "reject failed" });
+    if (!claimed || claimed.length === 0) {
+      return json(409, { message: "already reviewed" });
+    }
     return json(200, { message: "rejected" });
   }
 
@@ -118,9 +125,18 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     lng: request.lng ?? null,
     sort_order: 0,
   });
-  if (itemError) return json(400, { message: itemError.message ?? "item failed" });
+  if (itemError) {
+    // No orphan live campaigns: an item-less active campaign is paid space
+    // showing nothing, with no request pointing at it.
+    await deps.db.from("ad_campaigns").delete().eq("id", campaign.id);
+    return json(400, { message: itemError.message ?? "item failed" });
+  }
 
-  const { error: updError } = await deps.db
+  // Claim the row LAST but atomically: only the reviewer whose guarded
+  // update lands owns the activation. A concurrent reviewer who loses the
+  // race gets 409 and the campaign just built for them is torn down, so
+  // exactly one live campaign per request can exist.
+  const { data: claimed, error: updError } = await deps.db
     .from("ad_requests")
     .update({
       status: "activated",
@@ -128,8 +144,15 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
       reviewed_at: reviewedAt,
       reviewed_by: user.id,
     })
-    .eq("id", id);
-  if (updError) return json(400, { message: updError.message ?? "update failed" });
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id");
+  if (updError || !claimed || claimed.length === 0) {
+    await deps.db.from("ad_items").delete().eq("campaign_id", campaign.id);
+    await deps.db.from("ad_campaigns").delete().eq("id", campaign.id);
+    if (updError) return json(400, { message: updError.message ?? "update failed" });
+    return json(409, { message: "already reviewed" });
+  }
 
   return json(200, { message: "activated", campaign_id: campaign.id });
 }

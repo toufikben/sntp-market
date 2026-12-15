@@ -15,10 +15,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +54,20 @@ fun AdminPinGate(content: @Composable () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    // Guess hardening for the possession lock: five wrong attempts earn a
+    // one-minute pause. The server role check remains the real boundary —
+    // this only stops a borrowed phone from being brute-forced in seconds.
+    var fails by remember { mutableIntStateOf(0) }
+    var lockedUntil by remember { mutableLongStateOf(0L) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val locked = nowMs < lockedUntil
+    LaunchedEffect(lockedUntil) {
+        while (System.currentTimeMillis() < lockedUntil) {
+            delay(1_000L)
+            nowMs = System.currentTimeMillis()
+        }
+        nowMs = System.currentTimeMillis()
+    }
 
     SntpTheme(darkTheme = isSystemInDarkTheme()) {
         Box(
@@ -102,11 +120,20 @@ fun AdminPinGate(content: @Composable () -> Unit) {
                             Text(it, color = SntpColors.Closed, style = MaterialTheme.typography.bodyMedium)
                         }
                         Spacer(Modifier.height(16.dp))
+                        if (locked) {
+                            Text(
+                                text = stringResource(R.string.admin_pin_locked),
+                                color = SntpColors.Closed,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
                         SntpButton(
                             text = stringResource(
                                 if (setup) R.string.admin_pin_save else R.string.admin_pin_unlock,
                             ),
                             modifier = Modifier.fillMaxWidth(),
+                            enabled = !locked,
                             onClick = {
                                 when {
                                     pin.length < 4 -> error = context.getString(R.string.admin_pin_short)
@@ -114,10 +141,23 @@ fun AdminPinGate(content: @Composable () -> Unit) {
                                         error = context.getString(R.string.admin_pin_mismatch)
                                     setup -> {
                                         AdminPinStore.setPin(context, pin)
+                                        fails = 0
                                         unlocked = true
                                     }
-                                    AdminPinStore.verify(context, pin) -> unlocked = true
-                                    else -> error = context.getString(R.string.admin_pin_wrong)
+                                    AdminPinStore.verify(context, pin) -> {
+                                        fails = 0
+                                        unlocked = true
+                                    }
+                                    else -> {
+                                        fails++
+                                        if (fails >= 5) {
+                                            lockedUntil = System.currentTimeMillis() + 60_000L
+                                            fails = 0
+                                            error = context.getString(R.string.admin_pin_locked)
+                                        } else {
+                                            error = context.getString(R.string.admin_pin_wrong)
+                                        }
+                                    }
                                 }
                             },
                         )

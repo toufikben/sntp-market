@@ -15,9 +15,13 @@ import javax.crypto.spec.GCMParameterSpec
  * app's private files (backup extraction, rooted device) owned the identity.
  *
  * Encrypted values carry an `enc:v1:` prefix; anything else is legacy
- * plaintext and reads back as-is (migrated on next save). Every failure path
- * falls back to plaintext rather than losing the session - a token that
- * cannot be encrypted must still let the trader vote.
+ * plaintext and reads back as-is (migrated on next save). Failures fail
+ * CLOSED: an undecryptable value reads as "no token" and an encryption
+ * failure stores nothing, so the auth layer refreshes or re-signs instead of
+ * ever sending ciphertext (or silently downgraded plaintext) as a bearer.
+ * The old fallbacks returned the ciphertext / plaintext itself: a corrupt
+ * stored value has no JWT dots, so expiry checks passed it forever and every
+ * write 401'd with a token that could never refresh.
  */
 object TokenCipher {
 
@@ -26,7 +30,7 @@ object TokenCipher {
     private const val IV_LEN = 12
     private const val TAG_BITS = 128
 
-    fun encrypt(plain: String): String = runCatching {
+    fun encrypt(plain: String): String? = runCatching {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val iv = cipher.iv
@@ -34,21 +38,22 @@ object TokenCipher {
         PREFIX +
             Base64.encodeToString(iv, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(data, Base64.NO_WRAP)
-    }.getOrDefault(plain)
+    }.getOrNull()
 
-    fun decrypt(stored: String): String {
+    fun decrypt(stored: String): String? {
         if (!stored.startsWith(PREFIX)) return stored
         return runCatching {
             val parts = stored.removePrefix(PREFIX).split(":", limit = 2)
-            if (parts.size != 2) return stored
+            if (parts.size != 2) return null
             val iv = Base64.decode(parts[0], Base64.NO_WRAP)
             val data = Base64.decode(parts[1], Base64.NO_WRAP)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
             String(cipher.doFinal(data), Charsets.UTF_8)
-        }.getOrDefault(stored)
+        }.getOrNull()
     }
 
+    @Synchronized
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }

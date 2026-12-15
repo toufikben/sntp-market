@@ -87,4 +87,28 @@ class VoteSectionUiTest {
         compose.onNodeWithText("أنا في السوق — مفتوح").assertIsNotEnabled()
         compose.onNodeWithText("السوق مغلق").assertIsNotEnabled()
     }
+
+    @Test
+    fun guestSeesRegisterPromptInsteadOfDeadVoteButtons() {
+        var registrations = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    VoteSection(
+                        voting = false,
+                        pending = 0,
+                        onVote = {},
+                        isTrader = false,
+                        onRegisterTrader = { registrations++ },
+                    )
+                }
+            }
+        }
+        // No buttons that can only end in a server refusal after the
+        // location dance: one prompt into trader registration instead.
+        compose.onNodeWithText("أنا في السوق — مفتوح").assertDoesNotExist()
+        compose.onNodeWithText("السوق مغلق").assertDoesNotExist()
+        compose.onNodeWithText("سجّل كتاجر بالإيميل").performScrollTo().performClick()
+        org.junit.Assert.assertEquals(1, registrations)
+    }
 }

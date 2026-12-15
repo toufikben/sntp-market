@@ -41,6 +41,11 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     await deps.db.auth.getUser(auth.slice(7));
   if (newError || !newUser) return json(401, { message: "bad jwt" });
   if (!newUser.email) return json(403, { message: "email account required" });
+  // The surviving identity must be a confirmed account: merging INTO an
+  // unconfirmed email JWT would crown an unverified identity with the anon
+  // side's whole history (and role) before the inbox proof ever happened.
+  const confirmed = (newUser as any).email_confirmed_at ?? (newUser as any).confirmed_at;
+  if (!confirmed) return json(403, { message: "email not confirmed" });
 
   let body: Record<string, any>;
   try { body = await req.json(); } catch { return json(400, { message: "bad request" }); }
@@ -63,6 +68,18 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     .select("user_id, device_id, role, reputation")
     .eq("user_id", newUser.id)
     .maybeSingle();
+
+  // Both profiles linked to DIFFERENT devices means two phones' identities
+  // are being folded into one account — that is a token export, not a
+  // sign-in on the same device. Refuse; the legitimate same-phone flow
+  // always has at most one of them linked (link_device frees the anon side
+  // before the merge runs).
+  if (
+    anonProfile.device_id && newProfile?.device_id &&
+    anonProfile.device_id !== newProfile.device_id
+  ) {
+    return json(403, { message: "device mismatch" });
+  }
 
   const deviceId = (anonProfile.device_id as string | null) ??
     (newProfile?.device_id as string | null) ??
@@ -99,14 +116,54 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     await deps.db.from("profiles").insert(profileRow);
   }
 
-  // User-keyed history follows the account. Each move is independent: a
-  // conflict on one table (e.g. a forecast slug already present under the new
-  // uid) must not strand the whole merge.
-  for (const table of ["shop_claims", "market_forecast", "ad_requests", "integrity_grants"]) {
-    await deps.db
+  // Trader votes first, with their conflict handled: the PK is
+  // (user, market, day), so an anon vote for a day the email account also
+  // voted on cannot be repointed. The email account's current vote wins
+  // (same person, same device — the anon row is the stale copy), the rest
+  // move. Deleting the anon user afterwards would cascade-delete every
+  // unmoved row instead.
+  const { data: anonVotes } = await deps.db
+    .from("trader_votes")
+    .select("market_slug, day")
+    .eq("user_id", anonUser.id);
+  for (const v of (anonVotes ?? []) as any[]) {
+    const { data: clash } = await deps.db.from("trader_votes")
+      .select("user_id")
+      .eq("user_id", newUser.id)
+      .eq("market_slug", v.market_slug)
+      .eq("day", v.day)
+      .maybeSingle();
+    if (clash) {
+      await deps.db.from("trader_votes").delete()
+        .eq("user_id", anonUser.id)
+        .eq("market_slug", v.market_slug)
+        .eq("day", v.day);
+    }
+  }
+  const { error: votesError } = await deps.db.from("trader_votes")
+    .update({ user_id: newUser.id })
+    .eq("user_id", anonUser.id);
+  if (votesError) return json(500, { message: "merge failed: trader_votes" });
+
+  // Every other user-keyed table follows, each with ITS owner column
+  // (ad_requests keys the requester as requested_by, not user_id — updating
+  // a nonexistent column errored silently for as long as nobody read the
+  // result). Any failure aborts BEFORE the anon user is deleted: a retried
+  // call re-runs the moves idempotently.
+  const moves: Array<[string, string]> = [
+    ["shop_claims", "user_id"],
+    ["market_forecast", "user_id"],
+    ["ad_requests", "requested_by"],
+    ["integrity_grants", "user_id"],
+    ["ad_purchases", "user_id"],
+    ["free_boost_claims", "user_id"],
+  ];
+  for (const [table, column] of moves) {
+    const { error: moveError } = await deps.db
       .from(table)
-      .update({ user_id: newUser.id })
-      .eq("user_id", anonUser.id);
+      .update({ [column]: newUser.id })
+      .eq(column, anonUser.id);
+    if (moveError) return json(500, { message: `merge failed: ${table}` });
   }
 
   // Shops owned from this device gain the account owner for good measure;

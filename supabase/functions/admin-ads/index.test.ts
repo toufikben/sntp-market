@@ -58,11 +58,16 @@ function db(opts: { role?: string | null; request?: Row | null } = {}) {
                 Promise.resolve({ data: opts.request === undefined ? REQUEST : opts.request, error: null }),
             }),
           }),
+          // Guarded claim: update(...).eq(id).eq(status,"pending").select()
           update: (r: Row) => ({
-            eq: () => {
-              updates.push(r);
-              return Promise.resolve({ error: null });
-            },
+            eq: () => ({
+              eq: () => {
+                updates.push(r);
+                return {
+                  select: () => Promise.resolve({ data: [{ id: 7 }], error: null }),
+                };
+              },
+            }),
           }),
         };
       }
@@ -76,6 +81,13 @@ function db(opts: { role?: string | null; request?: Row | null } = {}) {
               }),
             };
           },
+          delete: () => ({
+            eq: (_c: string, id: number) => {
+              const i = campaigns.findIndex((c) => c.id === id);
+              if (i >= 0) campaigns.splice(i, 1);
+              return Promise.resolve({ error: null });
+            },
+          }),
         };
       }
       if (table === "ad_items") {
@@ -84,6 +96,14 @@ function db(opts: { role?: string | null; request?: Row | null } = {}) {
             items.push(r);
             return Promise.resolve({ error: null });
           },
+          delete: () => ({
+            eq: (_c: string, campaignId: number) => {
+              for (let i = items.length - 1; i >= 0; i--) {
+                if (items[i]!.campaign_id === campaignId) items.splice(i, 1);
+              }
+              return Promise.resolve({ error: null });
+            },
+          }),
         };
       }
       throw new Error(`unexpected table ${table}`);

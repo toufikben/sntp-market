@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -179,11 +181,15 @@ fun StatusCard(ui: UiState, onProRequired: (() -> Unit)? = null) {
                         Spacer(Modifier.height(4.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = if (onProRequired != null) {
-                                Modifier.clickable { onProRequired() }
-                            } else {
-                                Modifier
-                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .then(
+                                    if (onProRequired != null) {
+                                        Modifier.clickable(role = Role.Button) { onProRequired() }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Lock,
@@ -224,11 +230,15 @@ fun StatusCard(ui: UiState, onProRequired: (() -> Unit)? = null) {
                     // below still carries the coarse reading for free.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = if (onProRequired != null) {
-                            Modifier.clickable { onProRequired() }
-                        } else {
-                            Modifier
-                        },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (onProRequired != null) {
+                                    Modifier.clickable(role = Role.Button) { onProRequired() }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Lock,
@@ -307,7 +317,10 @@ private fun liveCountdownMinutes(s: MarketState): Int {
 @Composable
 private fun countdownLine(s: MarketState): String? {
     val target = liveCountdownTarget(s) ?: return null
-    val tick = remember(target, s.updatedAtEpochMs) { mutableLongStateOf(0L) }
+    // Keyed on target ONLY: including updatedAtEpochMs minted a fresh state
+    // on every refresh while LaunchedEffect(target) kept writing the captured
+    // old one — the countdown froze after the first same-target refresh.
+    val tick = remember(target) { mutableLongStateOf(0L) }
     LaunchedEffect(target) {
         while (true) {
             tick.longValue = System.currentTimeMillis()

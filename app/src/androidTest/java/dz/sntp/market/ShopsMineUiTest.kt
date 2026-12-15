@@ -27,7 +27,7 @@ class ShopsMineUiTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun shop(id: String, name: String, owner: String?) = Shop(
+    private fun shop(id: String, name: String, mine: Boolean) = Shop(
         id = id,
         name = name,
         category = "أحذية",
@@ -35,10 +35,10 @@ class ShopsMineUiTest {
         whatsapp = null,
         isVerified = false,
         shopNumber = null,
-        ownerDevice = owner,
+        mine = mine,
     )
 
-    private fun render(shops: List<Shop>, myDeviceId: String?) {
+    private fun render(shops: List<Shop>) {
         compose.setContent {
             SntpTheme(darkTheme = false) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -49,7 +49,6 @@ class ShopsMineUiTest {
                         onUnlock = {},
                         onOpenShop = {},
                         onAddShop = {},
-                        myDeviceId = myDeviceId,
                     )
                 }
             }
@@ -60,10 +59,9 @@ class ShopsMineUiTest {
     fun mineChipFiltersToOwnShops() {
         render(
             shops = listOf(
-                shop("1", "محل النور", "dev-1"),
-                shop("2", "محل الأمل", "dev-2"),
+                shop("1", "محل النور", true),
+                shop("2", "محل الأمل", false),
             ),
-            myDeviceId = "dev-1",
         )
         compose.onNodeWithText("محلاتي").performScrollTo().performClick()
         compose.onNodeWithText("محل النور").assertExists()
@@ -73,8 +71,7 @@ class ShopsMineUiTest {
     @Test
     fun noMineChipWhenDeviceOwnsNothing() {
         render(
-            shops = listOf(shop("2", "محل الأمل", "dev-2")),
-            myDeviceId = "dev-1",
+            shops = listOf(shop("2", "محل الأمل", false)),
         )
         compose.onNodeWithText("محلاتي").assertDoesNotExist()
     }

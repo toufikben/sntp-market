@@ -5,7 +5,7 @@ import { verifyIntegrity, DEBUG_TOKEN } from "../_shared/integrity.ts";
 type Row = Record<string, unknown>;
 
 /** In-memory Supabase mock: insert with ignoreDuplicates mimics the real PK. */
-function fakeDb(grants: Row[] = [], todays: Row[] = []) {
+function fakeDb(grants: Row[] = [], todays: Row[] = [], role = "trader") {
   const inserted: Row[] = [];
   return {
     grants,
@@ -15,7 +15,8 @@ function fakeDb(grants: Row[] = [], todays: Row[] = []) {
         return {
           select: () => ({
             eq: () => ({
-              single: () => Promise.resolve({ data: { device_id: "real-device" }, error: null }),
+              single: () =>
+                Promise.resolve({ data: { device_id: "real-device", role }, error: null }),
             }),
           }),
         };
@@ -73,6 +74,9 @@ function fakeAdmin(
       getUser: (token: string) =>
         Promise.resolve({ data: { user: token === "goodjwt" ? user : null }, error: null }),
     },
+    rpc: (_name: string, _args: Row) => ({
+      single: () => Promise.resolve({ data: "2999-01-01T00:00:00Z", error: null }),
+    }),
     from: (table: string) => db.from(table),
   };
 }
@@ -190,6 +194,16 @@ Deno.test("a settled day refuses new devices with 409", async () => {
     verify: (n, t, h, u) => verifyIntegrity(n, t, h, u, db, cfg),
   });
   assertEquals(res.status, 409);
+  assertEquals(db.inserted.length, 0);
+});
+
+Deno.test("a confirmed non-trader role is refused: traders only", async () => {
+  const db = fakeDb([], [], "user");
+  const res = await handler(request({ ...valid, nonce: "role-1" }), {
+    admin: fakeAdmin(db) as never,
+    verify: (n, t, h, u) => verifyIntegrity(n, t, h, u, db, cfg),
+  });
+  assertEquals(res.status, 403);
   assertEquals(db.inserted.length, 0);
 });
 

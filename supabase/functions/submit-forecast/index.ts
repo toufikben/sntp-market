@@ -61,6 +61,13 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const { data: { user }, error } = await deps.db.auth.getUser(auth.slice(7));
   if (error || !user) return json(401, "bad jwt");
 
+  // Forecasts feed the trader consensus the week screen shows: confirmed
+  // trader accounts only, like every other write that shapes the market's
+  // public claim. An anonymous caller with a device link and an integrity
+  // token could otherwise stuff the tally.
+  const confirmed = (user as any).email_confirmed_at ?? (user as any).confirmed_at;
+  if (!confirmed) return json(403, "trader account required");
+
   let body: Record<string, any>;
   try { body = await req.json(); } catch { return json(400, "bad request"); }
 
@@ -102,6 +109,10 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     .select("device_id").eq("user_id", user.id).single();
   if (!profile?.device_id) return json(400, "link a device first");
 
+  const { data: market } = await deps.db.from("markets")
+    .select("slug").eq("slug", body.market).maybeSingle();
+  if (!market) return json(400, "bad market");
+
   const rows = days.map((d) => ({
     market_slug: body.market,
     applies_on: d.date,
@@ -116,7 +127,9 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
 
   const { error: upsertError } = await deps.db.from("market_forecast")
     .upsert(rows, { onConflict: "market_slug,applies_on,user_id" });
-  if (upsertError) return json(400, upsertError.message ?? "upsert failed");
+  // Raw DB errors (constraint names, column lists) are reconnaissance, not
+  // feedback: the client already maps any failure to its generic message.
+  if (upsertError) return json(400, "upsert failed");
   return json(200, "ok");
 }
 

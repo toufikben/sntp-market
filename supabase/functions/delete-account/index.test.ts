@@ -43,6 +43,12 @@ function db(deviceId: string | null = "device1") {
         return Promise.resolve({ error: null });
       },
     }),
+    update: (_row: unknown) => ({
+      eq: (col: string, value: unknown) => {
+        calls.push(`${name}.update(${col}=${value})`);
+        return Promise.resolve({ error: null });
+      },
+    }),
   });
   return {
     calls,

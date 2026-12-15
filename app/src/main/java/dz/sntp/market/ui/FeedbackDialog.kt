@@ -50,8 +50,8 @@ fun FeedbackDialog(
         "ad" to R.string.feedback_ad,
         "other" to R.string.feedback_other,
     )
-    var kind by remember { mutableStateOf(kinds[0].first) }
-    var text by remember { mutableStateOf("") }
+    var kind by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(kinds[0].first) }
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val sent = result == "sent"
 
     AlertDialog(

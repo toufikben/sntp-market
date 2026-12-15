@@ -10,11 +10,28 @@ function db(deviceId: string | null = "dev-1") {
     auth: {
       getUser: (t: string) =>
         Promise.resolve({
-          data: { user: t === "jwt" ? { id: "u1" } : null },
+          data: {
+            user: t === "jwt"
+              ? { id: "u1", email_confirmed_at: "2026-01-01T00:00:00Z" }
+              : null,
+          },
           error: null,
         }),
     },
     from(table: string) {
+      if (table === "markets") {
+        return {
+          select: () => ({
+            eq: (_c: string, slug: string) => ({
+              maybeSingle: () =>
+                Promise.resolve({
+                  data: slug === "sntp-el-hamiz" ? { slug } : null,
+                  error: null,
+                }),
+            }),
+          }),
+        };
+      }
       if (table === "profiles") {
         return {
           select: () => ({

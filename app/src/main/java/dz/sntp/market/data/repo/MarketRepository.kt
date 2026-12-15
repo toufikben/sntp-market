@@ -101,16 +101,36 @@ class MarketRepository(
             .ifEmpty { listOf(seedMarketInfo(marketSlug)) }
     }
 
-    /** Same seed coordinates the status card and vote radius use. */
-    fun seedMarketInfo(slug: String = marketSlug) = MarketInfo(
-        slug = slug,
-        nameAr = SntpSeed.MARKET_NAME_AR,
-        nameFr = SntpSeed.MARKET_NAME_FR,
-        lat = SntpSeed.LAT,
-        lng = SntpSeed.LNG,
-        voteRadiusM = SntpSeed.VOTE_RADIUS_M,
-        farRadiusM = SntpSeed.FAR_RADIUS_M,
-    )
+    /**
+     * Offline fallback identity. Only the seeded market may borrow SNTP's
+     * name and coordinates: labelling any other slug with SNTP's centre put
+     * that market's votes inside SNTP's radius (and its name in SNTP's
+     * notifications) whenever the directory read failed. An unknown market
+     * gets its own slug as its name and 0,0 — fail-safe far, never falsely
+     * inside.
+     */
+    fun seedMarketInfo(slug: String = marketSlug): MarketInfo =
+        if (slug == SntpSeed.MARKET_ID) {
+            MarketInfo(
+                slug = slug,
+                nameAr = SntpSeed.MARKET_NAME_AR,
+                nameFr = SntpSeed.MARKET_NAME_FR,
+                lat = SntpSeed.LAT,
+                lng = SntpSeed.LNG,
+                voteRadiusM = SntpSeed.VOTE_RADIUS_M,
+                farRadiusM = SntpSeed.FAR_RADIUS_M,
+            )
+        } else {
+            MarketInfo(
+                slug = slug,
+                nameAr = slug,
+                nameFr = slug,
+                lat = 0.0,
+                lng = 0.0,
+                voteRadiusM = SntpSeed.VOTE_RADIUS_M,
+                farRadiusM = SntpSeed.FAR_RADIUS_M,
+            )
+        }
 
     // ---------------------------------------------------------------- state
 
@@ -308,10 +328,16 @@ class MarketRepository(
                     kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), body
                 )
             }.getOrNull()
-            if (!parsed.isNullOrEmpty()) {
-                prefs.saveCachedWeek(json.encodeToString(
-                    kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), parsed
-                ), slug)
+            // A successful answer that parses is authoritative even when it
+            // is empty: falling through to cache/seed presented the usual
+            // timetable as this market's current week after the server had
+            // deliberately emptied it. Only failures fall back.
+            if (parsed != null) {
+                if (parsed.isNotEmpty()) {
+                    prefs.saveCachedWeek(json.encodeToString(
+                        kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), parsed
+                    ), slug)
+                }
                 return@withContext parsed
             }
         }
@@ -329,9 +355,14 @@ class MarketRepository(
 
     // ---------------------------------------------------------------- shops
 
-    suspend fun loadShops(slug: String = marketSlug): List<Shop> = withContext(Dispatchers.IO) {
+    suspend fun loadShops(slug: String = marketSlug, bearer: String? = null): List<Shop> =
+        withContext(Dispatchers.IO) {
+        // shops_public, never the table: the view withholds owner_device
+        // (an anon-readable device-link theft key) and computes `mine`
+        // server-side instead. Requires the caller's JWT for auth.uid();
+        // without one the rows still read, with mine=false for every shop.
         val body = runCatching {
-            client.get("shops?market_slug=eq.$slug&select=*&order=name.asc").getOrNull()
+            client.get("shops_public?market_slug=eq.$slug&select=*&order=name.asc", bearer).getOrNull()
         }.getOrNull()
 
         if (!body.isNullOrBlank()) {
@@ -340,10 +371,15 @@ class MarketRepository(
                     kotlinx.serialization.builtins.ListSerializer(ShopDto.serializer()), body
                 )
             }.getOrNull()
-            if (!parsed.isNullOrEmpty()) {
-                prefs.saveCachedShops(json.encodeToString(
-                    kotlinx.serialization.builtins.ListSerializer(ShopDto.serializer()), parsed
-                ), slug)
+            // Successful-but-empty is authoritative (the directory really is
+            // empty); seed shops with their phone numbers must not be
+            // presented as current directory data after it empties.
+            if (parsed != null) {
+                if (parsed.isNotEmpty()) {
+                    prefs.saveCachedShops(json.encodeToString(
+                        kotlinx.serialization.builtins.ListSerializer(ShopDto.serializer()), parsed
+                    ), slug)
+                }
                 return@withContext parsed.map { it.toDomain() }
             }
         }
@@ -476,9 +512,13 @@ class MarketRepository(
             // nothing about what went wrong.
             android.util.Log.w("SNTP", "loadAdItems failed: ${it::class.java.name}: ${it.message}")
         }.getOrNull() ?: return@withContext AdFeed(emptyList(), unreachable = true)
+        // A body we cannot parse is not an authoritative empty feed: it is
+        // "unreachable" in the contract's own terms. Defaulting to emptyList
+        // here told the trader the market has no offers when the answer was
+        // simply unreadable.
         val all = runCatching { json.decodeFromString<List<AdItem>>(body) }
             .onFailure { android.util.Log.w("SNTP", "loadAdItems decode: ${it.message}") }
-            .getOrDefault(emptyList())
+            .getOrElse { return@withContext AdFeed(emptyList(), unreachable = true) }
         val live = filterLiveAds(all, java.time.Instant.now().toString(), slug)
         android.util.Log.i("SNTP", "loadAdItems rows=${all.size} live=${live.size}")
         AdFeed(live, unreachable = false)
@@ -785,7 +825,7 @@ fun ShopDto.toDomain() = Shop(
     descriptionFr = descriptionFr,
     imagePath = imagePath,
     tags = tags,
-    ownerDevice = ownerDevice,
+    mine = mine,
 )
 
 @kotlinx.serialization.Serializable

@@ -8,6 +8,7 @@ import dz.sntp.market.SntpApp
 import dz.sntp.market.data.billing.BillingManager
 import dz.sntp.market.data.model.AdItem
 import dz.sntp.market.data.model.DaySchedule
+import dz.sntp.market.data.model.Entitlement
 import dz.sntp.market.data.model.ForecastSummary
 import dz.sntp.market.data.model.Freshness
 import dz.sntp.market.data.model.MarketState
@@ -124,6 +125,8 @@ data class UiState(
     val addShopSending: Boolean = false,
     /** Shop being claimed, when the dialog is an ownership claim rather than a new shop. */
     val claimingShop: String? = null,
+    /** Display name for the claim dialog heading (the id alone read as a UUID). */
+    val claimingShopName: String? = null,
     /** Prepared WebP bytes for the claim, kept in memory only until submitted. */
     val pendingPhoto: Boolean = false,
     /** A fix the user accepted for the claim; null means "no pin". */
@@ -156,8 +159,14 @@ class MainViewModel : ViewModel() {
                 // Consumable ad boost: the server verifies + consumes + grants
                 // the campaign. No entitlement tier changes locally.
                 viewModelScope.launch {
-                    val ok = app.entitlements.verifyAdBoost(sku, token, pendingBoostShopId.orEmpty())
+                    // Persisted shop wins: the in-memory field dies with the
+                    // process, and a relaunch replaying this purchase would
+                    // otherwise verify a paid boost against no shop (or the
+                    // wrong one after overlapping buys).
+                    val shopId = prefs.pendingBoostShop() ?: pendingBoostShopId.orEmpty()
+                    val ok = app.entitlements.verifyAdBoost(sku, token, shopId)
                     pendingBoostShopId = null
+                    runCatching { prefs.setPendingBoostShop(null) }
                     onVerified(ok)
                     if (ok) {
                         refresh()
@@ -167,8 +176,10 @@ class MainViewModel : ViewModel() {
                 }
             } else {
             viewModelScope.launch {
-                val e = app.entitlements.grantFromPlay(sku, token)
-                val verified = e.tier != Tier.FREE && e.source == "play"
+                val (e, serverVerified) = app.entitlements.grantFromPlay(sku, token)
+                // Verification is what the server decided, not the stored
+                // source: a kept promo/admin grant must still acknowledge.
+                val verified = serverVerified && e.tier != Tier.FREE
                 onVerified(verified)
                 _ui.update { state ->
                     if (!verified) {
@@ -187,6 +198,14 @@ class MainViewModel : ViewModel() {
                     }
                 }
             }
+            }
+        }
+        billing.onBillingError = { kind ->
+            if (kind == "pending") {
+                showToast(VoteMessage.BILLING_PENDING)
+            } else {
+                _ui.update { it.copy(buyError = true) }
+                showToast(VoteMessage.BILLING_FAILED)
             }
         }
         billing.connect()
@@ -283,6 +302,10 @@ class MainViewModel : ViewModel() {
                 ?: markets.firstOrNull { it.slug == repo.marketSlug }
                 ?: markets.firstOrNull()
                 ?: repo.seedMarketInfo()
+            // A newer refresh owns the screen now: applying this run's market
+            // (config slug + UI) would rewrite the market the user just
+            // selected, before the generation check further down ever ran.
+            if (generation != refreshGeneration) return@launch
             repo.config.marketSlug = chosen.slug
             val slug = chosen.slug
             _ui.update { it.copy(markets = markets, currentMarket = chosen) }
@@ -293,14 +316,23 @@ class MainViewModel : ViewModel() {
             // gate. They do not depend on each other: run them together.
             val state = async { repo.loadState(slug) }
             val week = async { repo.loadWeek(slug) }
-            val shops = async { repo.loadShops(slug) }
+            val shops = async {
+                // shops_public computes `mine` from auth.uid(): the read needs
+                // the real session JWT, established here on cold start rather
+                // than hoping another path cached one first.
+                val bearer = app.auth.ensureIdentity().getOrNull() ?: app.auth.bearer()
+                repo.loadShops(slug, bearer = bearer)
+            }
             val sponsors = async { repo.loadSponsors() }
             val history = async { repo.loadHistory(slug) }
             // Offers are granted to `authenticated` only, so the read needs the
             // anonymous session JWT; without it the answer is 401 and the tab
             // shows the empty state forever.
             val ads = async {
-                val bearer = app.auth.bearer() ?: app.auth.ensureIdentity().getOrNull()
+                // bearer() falls back to the anon key when no session exists
+                // yet, which silently 401'd this authenticated-only read on
+                // cold start. Establish identity first, fall back second.
+                val bearer = app.auth.ensureIdentity().getOrNull() ?: app.auth.bearer()
                 repo.loadAdItems(slug, bearer = bearer)
             }
             val forecasts = async { repo.loadForecasts(slug = slug) }
@@ -326,7 +358,11 @@ class MainViewModel : ViewModel() {
             val forecastV = runCatching {
                 val days = forecasts.await()
                 val ann = announcements.await()
-                days.keys.associate { key ->
+                // Announcement-only days (ranges with no forecast rows) must
+                // reach the week screen too: mergeDay already handles a
+                // missing forecast map entry, but iterating days.keys alone
+                // dropped those days before it ever ran.
+                (days.keys + ann.keys).associate { key ->
                     key.toString() to repo.mergeDay(days, ann, key)
                 }
             }.getOrElse { emptyMap() }
@@ -340,6 +376,11 @@ class MainViewModel : ViewModel() {
             if (generation != refreshGeneration) return@launch
 
             notifyStateChange(stateV)
+
+            // notifyStateChange suspends: a newer refresh may have started
+            // meanwhile, and writing this run's rows over theirs is exactly
+            // the stale-overwrite the guard exists to prevent.
+            if (generation != refreshGeneration) return@launch
 
             _ui.update {
                 it.copy(
@@ -372,7 +413,9 @@ class MainViewModel : ViewModel() {
             val sent = runCatching { votes.flushPending() }.getOrDefault(0)
             if (sent > 0 && generation == refreshGeneration) {
                 runCatching { repo.loadState(slug) }.getOrNull()?.let { fresh ->
+                    if (generation != refreshGeneration) return@launch
                     notifyStateChange(fresh)
+                    if (generation != refreshGeneration) return@launch
                     _ui.update { it.copy(state = fresh) }
                 }
                 // The calendar is written by the same server function that recomputes
@@ -382,13 +425,14 @@ class MainViewModel : ViewModel() {
                 // tap away, still drew today as "لا سجل" — the app contradicting
                 // itself about the same vote.
                 runCatching { repo.loadHistory(slug) }.getOrNull()?.let { fresh ->
+                    if (generation != refreshGeneration) return@launch
                     _ui.update { it.copy(history = fresh.first, historyCached = fresh.second) }
                 }
             }
             // The counter above was read before the flush, so a queue that just
             // drained kept advertising "votes waiting to send" over an empty file.
             val left = PendingVotes.count(app)
-            if (left != _ui.value.pendingVotes) {
+            if (left != _ui.value.pendingVotes && generation == refreshGeneration) {
                 _ui.update { it.copy(pendingVotes = left) }
             }
 
@@ -404,6 +448,7 @@ class MainViewModel : ViewModel() {
                 null
             }
             val admin = session != null && repo.loadIsAdmin(session)
+            if (generation != refreshGeneration) return@launch
             _ui.update {
                 it.copy(
                     isAdmin = admin,
@@ -574,6 +619,7 @@ class MainViewModel : ViewModel() {
             showAddShop = show,
             addShopResult = null,
             claimingShop = null,
+            claimingShopName = null,
             pendingPhoto = false,
             shopLat = null,
             shopLng = null,
@@ -586,6 +632,7 @@ class MainViewModel : ViewModel() {
             showAddShop = true,
             addShopResult = null,
             claimingShop = shopId,
+            claimingShopName = shopName,
             pendingPhoto = false,
             shopLat = null,
             shopLng = null,
@@ -697,9 +744,18 @@ class MainViewModel : ViewModel() {
                 }
                 val result = repo.postFunction("submit-shop", body, session)
                 if (result.isSuccess) photoBytes = null
+                // A guest's 403 must say an account is required, not the
+                // generic "check your connection" the dialog shows for
+                // "failed" — the connection is fine, the identity is not.
+                val failure = when {
+                    result.isSuccess -> "pending"
+                    result.exceptionOrNull()?.message.orEmpty()
+                        .contains("trader account required") -> "trader_required"
+                    else -> "failed"
+                }
                 _ui.update {
                     it.copy(
-                        addShopResult = if (result.isSuccess) "pending" else "failed",
+                        addShopResult = failure,
                         pendingPhoto = if (result.isSuccess) false else it.pendingPhoto,
                     )
                 }
@@ -773,7 +829,8 @@ class MainViewModel : ViewModel() {
     fun activateAdRequest(id: Long) {
         viewModelScope.launch {
             val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
-            repo.activateAdRequest(id, session)
+            val result = repo.activateAdRequest(id, session)
+            if (result.isFailure) showToast(VoteMessage.AD_REQUEST_FAILED)
             refresh()
         }
     }
@@ -837,11 +894,19 @@ class MainViewModel : ViewModel() {
 
     fun resendTraderConfirmation() {
         val email = _ui.value.traderEmail ?: _ui.value.traderPendingEmail ?: return
-        viewModelScope.launch { runCatching { app.auth.resendTraderConfirmation(email) } }
+        viewModelScope.launch {
+            val ok = runCatching { app.auth.resendTraderConfirmation(email) }
+                .getOrNull()?.isSuccess == true
+            _ui.update { it.copy(traderResult = if (ok) "resent" else "failed") }
+        }
     }
 
     fun recoverTraderPassword(email: String) {
-        viewModelScope.launch { runCatching { app.auth.recoverTraderPassword(email.trim()) } }
+        viewModelScope.launch {
+            val ok = runCatching { app.auth.recoverTraderPassword(email.trim()) }
+                .getOrNull()?.isSuccess == true
+            _ui.update { it.copy(traderResult = if (ok) "recovered" else "failed") }
+        }
     }
 
     private suspend fun refreshTraderState() {
@@ -902,7 +967,8 @@ class MainViewModel : ViewModel() {
     fun rejectAdRequest(id: Long) {
         viewModelScope.launch {
             val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
-            repo.rejectAdRequest(id, session)
+            val result = repo.rejectAdRequest(id, session)
+            if (result.isFailure) showToast(VoteMessage.AD_REQUEST_FAILED)
             refresh()
         }
     }
@@ -935,6 +1001,14 @@ class MainViewModel : ViewModel() {
         viewModelScope.launch {
             val result = runCatching { app.auth.deleteAccount() }
                 .getOrElse { Result.failure(it) }
+            if (result.isSuccess) {
+                // Local remnants must not resurrect the deleted identity:
+                // queued votes would flush under the next identity, and a
+                // stored Play entitlement would keep Pro alive server-side
+                // downgrades cannot reach (syncFromServer never downgrades).
+                runCatching { PendingVotes.clear(app) }
+                runCatching { prefs.setPlayEntitlement(Entitlement(), null, null) }
+            }
             _ui.update {
                 it.copy(
                     deletingAccount = false,
@@ -1179,9 +1253,11 @@ class MainViewModel : ViewModel() {
     fun buyAdBoost(activity: android.app.Activity?, sku: String, shopId: String) {
         if (activity == null) return
         pendingBoostShopId = shopId
+        viewModelScope.launch { runCatching { prefs.setPendingBoostShop(shopId) } }
         val error = billing.buyOneTime(activity, sku)
         if (error != null) {
             pendingBoostShopId = null
+            viewModelScope.launch { runCatching { prefs.setPendingBoostShop(null) } }
             showToast(VoteMessage.AD_REQUEST_FAILED)
         }
     }

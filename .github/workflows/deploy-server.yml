@@ -17,7 +17,9 @@ on:
 
 env:
   PROJECT_REF: achhfcaxesujgglcjqdk
-  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  # SUPABASE_ACCESS_TOKEN is scoped to the steps that use it (below), never
+  # job-wide: setup-cli and every future step must not inherit a token they
+  # do not need.
 
 jobs:
   deploy:
@@ -27,6 +29,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Guard — token present
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
             echo "::error::SUPABASE_ACCESS_TOKEN secret is missing. Create it at https://supabase.com/dashboard/account/tokens and add it under Settings > Secrets > Actions."
@@ -35,11 +39,15 @@ jobs:
 
       - name: Apply migrations (Management API SQL)
         if: ${{ inputs.step == 'migration' || inputs.step == 'all' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql supabase/admin/add-trader-scoring.sql supabase/admin/add-shop-delete.sql supabase/admin/add-live-trader-tally.sql supabase/admin/add-free-boost.sql; do
+          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql supabase/admin/add-trader-scoring.sql supabase/admin/add-shop-delete.sql supabase/admin/add-live-trader-tally.sql supabase/admin/add-free-boost.sql supabase/admin/add-ad-requests.sql supabase/admin/add-nationwide-ads.sql supabase/admin/add-audit-fixes.sql; do
             echo "applying $f"
             payload=$(jq -Rs '{query: .}' "$f")
-            curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            # --fail-with-body: an HTTP error must fail the step even when the
+            # error payload happens not to contain the substring 'error'.
+            curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
               -H "Content-Type: application/json" \
               -d "$payload" | tee migration-result.json
@@ -56,10 +64,14 @@ jobs:
 
       - name: Deploy link-email and trader-vote
         if: ${{ inputs.step == 'functions' || inputs.step == 'all' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          supabase functions deploy link-email trader-vote vote verify-purchase rtdn submit-shop request-ad claim-free-boost --project-ref "$PROJECT_REF" --yes
+          supabase functions deploy link-email trader-vote vote verify-purchase rtdn submit-shop request-ad claim-free-boost admin-ads admin-offer submit-forecast submit-feedback delete-account --project-ref "$PROJECT_REF" --yes
 
       - name: Verify (read-only)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           echo "--- structural state of the trader-accounts layer ---"
           q="select (select count(*) from information_schema.tables where table_schema='public' and table_name='trader_votes') as votes_table,
@@ -73,7 +85,7 @@ jobs:
                   public.trader_vote_weight(60000, 100, 1200, 5000) as w_beyond,
                   (select count(*) from information_schema.routines where routine_name='purge_old_market_data') as purge_fn,
                   (select max_voters_per_day from public.markets where slug='sntp-el-hamiz') as max_voters,
-                  (select public.recompute_market_state('sntp-el-hamiz')) as recomputed_ok,
+                  (select count(*) from information_schema.routines where routine_name='recompute_market_state') as recompute_fn,
                   (select status from public.market_state where market_slug='sntp-el-hamiz') as live_status"
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \

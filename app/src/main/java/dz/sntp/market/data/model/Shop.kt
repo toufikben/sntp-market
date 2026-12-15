@@ -30,8 +30,13 @@ data class ShopDto(
     @SerialName("description_fr") val descriptionFr: String? = null,
     @SerialName("image_path") val imagePath: String? = null,
     @SerialName("tags") val tags: List<String> = emptyList(),
-    /** Device recorded as the shop's owner at approval; drives "request an ad". */
-    @SerialName("owner_device") val ownerDevice: String? = null,
+    /**
+     * Server-computed on the `shops_public` view: this caller owns the shop
+     * (by account or by linked device). The raw owner_device string is never
+     * shipped to clients any more — it was an anon-readable device-link theft
+     * key (see migration 0011).
+     */
+    @SerialName("mine") val mine: Boolean = false,
 )
 
 data class Shop(
@@ -48,7 +53,8 @@ data class Shop(
     val descriptionFr: String? = null,
     val imagePath: String? = null,
     val tags: List<String> = emptyList(),
-    val ownerDevice: String? = null,
+    /** Server-computed ownership for this caller (shops_public.mine). */
+    val mine: Boolean = false,
 ) {
     val hasPhone: Boolean get() = !phone.isNullOrBlank()
     /** No pin means no directions button; a fake map is worse than none. */
@@ -95,6 +101,8 @@ enum class VoteMessage {
     FREE_BOOST_ALREADY,
     FREE_BOOST_PRO_REQUIRED,
     FREE_BOOST_FAILED,
+    BILLING_FAILED,
+    BILLING_PENDING,
     VOTE_CLOSED,
     DAY_SETTLED,
     TRADER_REQUIRED,

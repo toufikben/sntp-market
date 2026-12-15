@@ -74,6 +74,16 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     return json(403, { message: "trader account required" });
   }
 
+  // Blocked devices are refused on EVERY vote, edits included: the reports
+  // trigger enforces this for first votes, but edits skip the trigger, so
+  // without this check a blocked trader kept a fully editable vote.
+  const { data: deviceRow } = await deps.db
+    .from("devices")
+    .select("blocked")
+    .eq("device_id", profile.device_id)
+    .maybeSingle();
+  if (deviceRow?.blocked) return json(403, { message: "device blocked" });
+
   const hash = `vote:${body.market_slug}:${body.nonce}`;
   const verify = deps.verify ?? verifyIntegrity;
   const ok = await (verify as (...args: any[]) => Promise<boolean>)(
@@ -107,6 +117,11 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   if (lat === null || lng === null) {
     return json(400, { message: "location required" });
   }
+  // Out-of-globe coordinates are not a fix: haversine periodicity would let
+  // lat+360 spoof "inside the market" from anywhere on Earth at full weight.
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return json(400, { message: "location required" });
+  }
 
   // Remote traders count, discounted - never beyond 20 km. The market centre
   // and radii come from the row, and the fix must be a plausible measurement.
@@ -121,7 +136,18 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const dLng = toRad(lng - market.lng);
   const a = Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(market.lat)) * Math.cos(toRad(lat)) * Math.sin(dLng / 2) ** 2;
-  const distanceM = 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+  const rawDistanceM = 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+  // Worst-case distance, mirroring the reports trigger: raw fix + the
+  // reported accuracy error, clamped to [0, far_radius]. A cell-tower fix
+  // 3 km wide must not weigh like a GPS lock, and the stored distance_m is
+  // what cutoff scoring tiers on — storing the raw fix let a trader at
+  // 1.1 km with ±3 km accuracy claim the inside tier. The 20 km gate reads
+  // the same worst case, so accuracy cannot buy eligibility either.
+  const accuracyRaw = typeof body.accuracy_m === "number" && Number.isFinite(body.accuracy_m)
+    ? body.accuracy_m
+    : 0;
+  const accuracyM = Math.min(Math.max(accuracyRaw, 0), Number(market.far_radius_m ?? 5000));
+  const distanceM = rawDistanceM + accuracyM;
   if (distanceM > 20000) return json(403, { message: "too far" });
 
   const { data: existing } = await deps.db
@@ -191,7 +217,13 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
       accuracy_m: typeof body.accuracy_m === "number" ? body.accuracy_m : null,
       client_time: typeof body.client_time === "string" ? body.client_time : null,
     });
-    if (insertError) return json(400, { message: insertError.message ?? "insert failed" });
+    if (insertError && !/rate limited/i.test(insertError.message ?? "")) {
+      return json(400, { message: insertError.message ?? "insert failed" });
+    }
+    // A rate-limit rejection here only means the same device voted (guest
+    // path) within the trigger's ±20-minute window. The trader's current
+    // position still belongs in trader_votes — refusing the whole vote
+    // would punish the editable daily vote for the guest path's audit row.
   }
 
   const { error: upsertError } = await deps.db.from("trader_votes").upsert(

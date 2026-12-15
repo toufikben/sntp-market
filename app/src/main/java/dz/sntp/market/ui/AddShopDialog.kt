@@ -68,9 +68,11 @@ fun AddShopDialog(
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
-    var name by remember(claiming) { mutableStateOf("") }
-    var category by remember(claiming) { mutableStateOf("") }
-    var phone by remember(claiming) { mutableStateOf("") }
+    // rememberSaveable: the dialog itself is VM-driven and survives activity
+    // recreation; plain remember silently emptied the typed fields with it.
+    var name by androidx.compose.runtime.saveable.rememberSaveable(claiming) { mutableStateOf("") }
+    var category by androidx.compose.runtime.saveable.rememberSaveable(claiming) { mutableStateOf("") }
+    var phone by androidx.compose.runtime.saveable.rememberSaveable(claiming) { mutableStateOf("") }
 
     val submitted = result == "pending"
     val info = when (result) {
@@ -78,6 +80,7 @@ fun AddShopDialog(
         else -> null
     }
     val error = when (result) {
+        "trader_required" -> stringResource(R.string.shop_trader_required)
         "invalid_name" -> stringResource(R.string.shop_invalid_name)
         "bad_phone" -> stringResource(R.string.shop_bad_phone)
         "incomplete_location", "bad_location" -> stringResource(R.string.shop_bad_location)

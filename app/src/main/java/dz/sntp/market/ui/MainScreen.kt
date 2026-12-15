@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -436,6 +437,7 @@ private fun MainContent(
                                 week = ui.week,
                                 forecasts = ui.forecasts,
                                 onForecast = { vm.openForecast(it) },
+                                isPro = ui.isPro,
                             )
                         }
                         2 -> ScrollTab {
@@ -446,7 +448,6 @@ private fun MainContent(
                                 onUnlock = { adShop = it },
                                 onOpenShop = { detailShop = it },
                                 onAddShop = { vm.showAddShop(true) },
-                                myDeviceId = ui.myDeviceId.takeIf { it.isNotBlank() },
                             )
                             if (!ui.isPro) {
                                 Spacer(Modifier.height(18.dp))
@@ -564,8 +565,7 @@ private fun MainContent(
                         detailShop = null
                         vm.showClaimShop(shop.id, shop.name)
                     },
-                    ownShop = shop.ownerDevice != null &&
-                        shop.ownerDevice == ui.myDeviceId,
+                    ownShop = shop.mine,
                     onRequestAd = { vm.requestAd(shop.id) },
                     isPro = ui.isPro,
                     freeBoostClaimed = ui.freeBoostClaimed,
@@ -606,7 +606,7 @@ private fun MainContent(
             visible = ui.showAddShop,
             result = ui.addShopResult,
             sending = ui.addShopSending,
-            claiming = ui.claimingShop,
+            claiming = ui.claimingShopName ?: ui.claimingShop,
             onPickPhoto = { photoPicker.launch("image/*") },
             onUseLocation = { vm.useCurrentLocationForShop() },
             onSubmit = { name, category, phone -> vm.submitShop(name, category, phone) },
@@ -755,7 +755,8 @@ private fun MarketTopBar(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { expanded = true }
+                            .heightIn(min = 48.dp)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { expanded = true }
                             .padding(end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -856,6 +857,8 @@ private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
             onVote = onVote,
             myVoteStatus = ui.myVoteStatus,
             myVoteCutoff = ui.myVoteCutoff,
+            isTrader = ui.isTrader,
+            onRegisterTrader = { vm.setShowSettings(true) },
         )
         Spacer(Modifier.height(14.dp))
         SntpButton(
@@ -1094,6 +1097,8 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.FREE_BOOST_ALREADY -> R.string.free_boost_already
         VoteMessage.FREE_BOOST_PRO_REQUIRED -> R.string.free_boost_pro_required
         VoteMessage.FREE_BOOST_FAILED -> R.string.free_boost_failed
+        VoteMessage.BILLING_FAILED -> R.string.billing_failed
+        VoteMessage.BILLING_PENDING -> R.string.billing_pending
         VoteMessage.VOTE_CLOSED -> R.string.vote_window_closed
         VoteMessage.DAY_SETTLED -> R.string.vote_settled
         VoteMessage.TRADER_REQUIRED -> R.string.trader_required_toast
@@ -1126,6 +1131,10 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
             Triple(Icons.Filled.Star, SntpColors.AmberDark, SntpColors.Amber.copy(alpha = 0.16f))
         VoteMessage.FREE_BOOST_FAILED ->
             Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
+        VoteMessage.BILLING_FAILED ->
+            Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
+        VoteMessage.BILLING_PENDING ->
+            Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
         VoteMessage.VOTE_CLOSED ->
             Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
         VoteMessage.DAY_SETTLED ->

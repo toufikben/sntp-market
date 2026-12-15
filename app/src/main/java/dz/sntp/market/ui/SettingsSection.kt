@@ -460,6 +460,11 @@ private fun TraderAccountBlock(
     onRecover: (String) -> Unit,
 ) {
     var dialogMode by remember { mutableStateOf<String?>(null) }
+    // A signed-in result closes the auth dialog: leaving it open showed a
+    // blank form again over the now-signed-in account block.
+    androidx.compose.runtime.LaunchedEffect(result) {
+        if (result == "signed") dialogMode = null
+    }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(
             text = stringResource(R.string.trader_section_title),
@@ -506,6 +511,18 @@ private fun TraderAccountBlock(
                     TextButton(onClick = onLogout, enabled = !busy) {
                         Text(stringResource(R.string.trader_logout))
                     }
+                }
+                when (result) {
+                    "resent" -> Text(
+                        stringResource(R.string.trader_resent_done),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.Open,
+                    )
+                    "failed" -> Text(
+                        stringResource(R.string.trader_failed),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.Closed,
+                    )
                 }
             }
             else -> {
@@ -581,6 +598,14 @@ private fun TraderAuthDialog(
                 if (result == "pending") {
                     Text(stringResource(R.string.trader_pending_hint))
                 } else {
+                    if (result == "recovered") {
+                        Text(
+                            stringResource(R.string.trader_recover_done),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = SntpColors.Open,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },

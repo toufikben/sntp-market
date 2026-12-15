@@ -4,11 +4,17 @@ import { handler } from "./index.ts";
 type Row = Record<string, any>;
 
 const ANON = { id: "anon-1" };
-const EMAIL = { id: "email-1", email: "trader@example.dz" };
+const EMAIL = {
+  id: "email-1",
+  email: "trader@example.dz",
+  email_confirmed_at: "2026-01-01T00:00:00Z",
+};
 
 function db(opts: {
   anonProfile?: Row | null;
   emailProfile?: Row | null;
+  anonVotes?: Row[];
+  newVotes?: Row[];
 } = {}) {
   const updates: { table: string; row: Row; where: string }[] = [];
   const inserts: { table: string; row: Row }[] = [];
@@ -65,6 +71,44 @@ function db(opts: {
     },
     from: (table: string) => {
       if (table === "profiles") return byTable(table);
+      if (table === "trader_votes") {
+        const rowsFor = (uid: string) => uid === "anon-1" ? (opts.anonVotes ?? []) : (opts.newVotes ?? []);
+        return {
+          select: () => ({
+            eq: (_c1: string, v1: string) => {
+              const rows = rowsFor(v1);
+              const chain: any = {
+                eq: (_c2: string, market: string) => ({
+                  eq: (_c3: string, day: string) => ({
+                    maybeSingle: () =>
+                      Promise.resolve({
+                        data: rows.find((r) => r.market_slug === market && r.day === day) ?? null,
+                        error: null,
+                      }),
+                    then: (resolve: any) => resolve({ data: rows, error: null }),
+                  }),
+                  then: (resolve: any) => resolve({ data: rows, error: null }),
+                }),
+                then: (resolve: any) => resolve({ data: rows, error: null }),
+              };
+              return chain;
+            },
+          }),
+          update: (row: Row) => ({
+            eq: (col: string, v: string) => {
+              updates.push({ table, row, where: `${col}=${v}` });
+              return Promise.resolve({ error: null });
+            },
+          }),
+          delete: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => Promise.resolve({ error: null }),
+              }),
+            }),
+          }),
+        };
+      }
       return {
         update: (row: Row) => ({
           eq: (col: string, v: string) => {
@@ -115,7 +159,7 @@ Deno.test("merge carries role, best reputation and the device", async () => {
   assertEquals(emailRow.reputation, 150);
   // History tables were pointed at the email uid.
   const tables = d.updates.map((u) => u.table);
-  for (const t of ["shop_claims", "market_forecast", "ad_requests", "integrity_grants", "shops"]) {
+  for (const t of ["shop_claims", "market_forecast", "ad_requests", "integrity_grants", "shops", "trader_votes", "ad_purchases", "free_boost_claims"]) {
     assertEquals(tables.includes(t), true, `expected update on ${t}`);
   }
   assertEquals(d.deleted, ["anon-1"]);

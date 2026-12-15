@@ -67,9 +67,18 @@ class BillingManager(private val context: Context) {
      * removes the three-day refund safety net for a purchase we never granted. */
     var onPurchased: ((String, String, (Boolean) -> Unit) -> Unit)? = null
 
+    /**
+     * Mid-flow billing failures the launch path cannot see: a non-OK result
+     * from Play, or a purchase stuck in PENDING. Silently swallowing both
+     * made a billing outage look exactly like the user cancelling.
+     */
+    var onBillingError: ((String) -> Unit)? = null
+
     private val listener = PurchasesUpdatedListener { result, purchases ->
         if (result.responseCode == BillingClient.BillingResponseCode.OK) {
             purchases?.forEach(::handle)
+        } else if (result.responseCode != BillingClient.BillingResponseCode.USER_CANCELED) {
+            onBillingError?.invoke("billing_${result.responseCode}")
         }
     }
 
@@ -102,6 +111,10 @@ class BillingManager(private val context: Context) {
                 } else if (attempt < MAX_CONNECT_ATTEMPTS) {
                     retryLater(c, attempt)
                 } else {
+                    // Budget exhausted: release the client so a later
+                    // connect() can build a fresh one. Keeping it made
+                    // connect() a permanent no-op for the VM's lifetime.
+                    if (client === c) client = null
                     _ready.value = false
                 }
             }
@@ -249,6 +262,10 @@ class BillingManager(private val context: Context) {
     }
 
     private fun handle(purchase: Purchase) {
+        if (purchase.purchaseState == Purchase.PurchaseState.PENDING) {
+            onBillingError?.invoke("pending")
+            return
+        }
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
 
         val sku = purchase.products.firstOrNull() ?: return

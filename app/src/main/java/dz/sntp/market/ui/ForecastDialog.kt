@@ -54,9 +54,9 @@ fun ForecastDialog(
     onDismiss: () -> Unit,
 ) {
     if (day == null) return
-    var open by remember(day) { mutableStateOf(true) }
-    var opensAt by remember(day) { mutableStateOf("") }
-    var closesAt by remember(day) { mutableStateOf("") }
+    var open by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf(true) }
+    var opensAt by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf("") }
+    var closesAt by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf("") }
 
     val saved = result == "saved"
     val error = when (result) {

@@ -16,4 +16,5 @@
     <string name="admin_pin_short">Code trop court — 4 chiffres minimum</string>
     <string name="admin_pin_mismatch">Les codes ne correspondent pas</string>
     <string name="admin_pin_wrong">Code incorrect</string>
+    <string name="admin_pin_locked">Trop d\'essais — attendez une minute</string>
 </resources>

@@ -96,7 +96,15 @@ class EntitlementRepository(
             market.postFunction("verify-purchase", body, bearer).isSuccess
         }
 
-    suspend fun grantFromPlay(sku: String, token: String? = null): Entitlement =
+    /**
+     * Returns the stored entitlement plus whether the SERVER verified this
+     * purchase. The pair matters: when the server keeps a pre-existing
+     * promo/admin grant instead of the Play row, the stored source is not
+     * "play" — deriving verification from it withheld the Play
+     * acknowledgement for a purchase the server had accepted, leaving it
+     * inside the three-day refund window forever.
+     */
+    suspend fun grantFromPlay(sku: String, token: String? = null): Pair<Entitlement, Boolean> =
         withContext(Dispatchers.IO) {
             val previous = prefs.entitlement()
             if (!token.isNullOrBlank() && session != null && market.isConfigured) {
@@ -104,21 +112,34 @@ class EntitlementRepository(
                 if (bearer != null) {
                     val safeToken = token.filter { it.isLetterOrDigit() || it in ".-_~" }
                     val body = """{"token":"$safeToken","sku":"${sku.filter { it.isLetterOrDigit() || it in "._-" }}"}"""
-                    if (market.postFunction("verify-purchase", body, bearer).isSuccess) {
-                        // Server accepted and recorded the purchase. Re-read what
-                        // it decided instead of trusting a local SKU-to-tier map.
+                    val result = market.postFunction("verify-purchase", body, bearer)
+                    if (result.isSuccess) {
+                        // Server accepted and recorded the purchase. Persist
+                        // the Play row (tier + expiry from its verdict, with
+                        // the token+SKU atomically) before re-reading: the
+                        // stored pair is what restore() replays next launch,
+                        // and it previously had no production writer at all.
+                        parsePlayGrant(result.getOrThrow())?.let { granted ->
+                            prefs.setPlayEntitlement(granted, token, sku)
+                        }
                         syncFromServer()
-                        return@withContext current()
+                        return@withContext current() to true
                     }
                 }
             }
             // No token (free restore of an already-known purchase) or no server:
             // keep the locally stored state, but never invent a new entitlement.
-            if (token.isNullOrBlank()) {
-                return@withContext previous.effective()
-            }
-            previous.effective()
+            previous.effective() to false
         }
+
+    /** The server's verify verdict: `{granted, tier, expires_at}` (epoch ms). */
+    private fun parsePlayGrant(body: String): Entitlement? = runCatching {
+        val obj = json.parseToJsonElement(body).jsonObject
+        val tier = obj["tier"]?.jsonPrimitive?.text() ?: return null
+        val expires = obj["expires_at"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
+        Entitlement.fromServer(tier = tier, source = "play", expiresAtMs = expires)
+            .takeIf { it.tier != Tier.FREE }
+    }.getOrNull()
 
     private sealed interface Answer {
         data class Found(val e: Entitlement) : Answer
@@ -151,7 +172,17 @@ class EntitlementRepository(
                 source = row["source"]?.jsonPrimitive?.text(),
                 expiresAtMs = parseTime(row["expires_at"]?.jsonPrimitive?.text()),
             )
-            if (e.tier == Tier.FREE) Answer.Empty else Answer.Found(e)
+            // A Play row without a parseable expiry is not a lifetime grant:
+            // expiresAtMs 0 reads as "never expires" for promo/admin, so a
+            // Play verdict that omitted its date (or garbled it) would become
+            // permanent Pro. Nothing was decided — Unreachable, not Found.
+            if (e.source == "play" && e.expiresAtMs <= 0L) {
+                Answer.Unreachable
+            } else if (e.tier == Tier.FREE) {
+                Answer.Empty
+            } else {
+                Answer.Found(e)
+            }
         }.getOrElse { Answer.Unreachable }
     }
 
@@ -166,7 +197,13 @@ class EntitlementRepository(
         // paying relationship from the device while the charge kept coming, and
         // the next restore() then re-dated the period from scratch.
         val local = prefs.entitlement()
-        if (local.source == "play" && !local.isExpired()) return
+        if (local.source == "play" && !local.isExpired()) {
+            // Refuse non-Play overwrites outright, and Play writes that are
+            // not newer: a renewal verified elsewhere (second device, web
+            // restore) carries a later expiry and must be able to land.
+            if (e.source != "play") return
+            if (local.expiresAtMs >= e.expiresAtMs && local.expiresAtMs > 0L) return
+        }
         prefs.setEntitlement(e)
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -74,8 +75,6 @@ fun ShopsSection(
     onUnlock: (Shop) -> Unit,
     onOpenShop: (Shop) -> Unit,
     onAddShop: () -> Unit,
-    /** This device's id; shops it owns get a «محلاتي» filter chip. */
-    myDeviceId: String? = null,
 ) {
     var query by remember { mutableStateOf("") }
     // Category chips over the same list the search filters: a trader who knows
@@ -86,18 +85,14 @@ fun ShopsSection(
     val categories = remember(shops) {
         shops.mapNotNull { it.category?.takeIf { c -> c.isNotBlank() } }.distinct()
     }
-    val hasMine = myDeviceId != null && shops.any { it.ownerDevice == myDeviceId }
+    val hasMine = shops.any { it.mine }
     // Folded on both sides. The directory is Arabic, and a trader types «شلبي»
     // or «السعيد» with whichever hamza and final letter the keyboard offers: the
     // raw `contains` treated every variant as a different word, so a correct
     // search over seven shop names came back empty and the screen said there was
     // no match.
-    val filtered = remember(query, shops, category, mineOnly, myDeviceId) {
-        val mine = if (mineOnly && myDeviceId != null) {
-            shops.filter { it.ownerDevice == myDeviceId }
-        } else {
-            shops
-        }
+    val filtered = remember(query, shops, category, mineOnly) {
+        val mine = if (mineOnly) shops.filter { it.mine } else shops
         val byCategory = if (category == null) mine else mine.filter { it.category == category }
         if (query.isBlank()) byCategory
         else byCategory.filter {
@@ -366,6 +361,7 @@ private fun CategoryChip(label: String, selected: Boolean, onClick: () -> Unit) 
         modifier = Modifier
             .clip(RoundedCornerShape(50.dp))
             .background(bg)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 14.dp, vertical = 8.dp),

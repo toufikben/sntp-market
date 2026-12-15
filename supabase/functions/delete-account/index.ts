@@ -71,11 +71,29 @@ export async function deleteAccount(userId: string, deps: Deps): Promise<{ delet
   await removeShopPhotos(db, userId);
   await db.from("shop_claims").delete().eq("user_id", userId);
   await db.from("admin_actions").delete().eq("actor", userId);
+  // User-keyed rows the auth cascade would take anyway — deleted explicitly
+  // so the erasure does not depend on cascade assumptions.
+  for (const table of ["trader_votes", "ad_purchases", "free_boost_claims"]) {
+    await db.from(table).delete().eq("user_id", userId);
+  }
+  await db.from("ad_requests").delete().eq("requested_by", userId);
   if (deviceId) {
-    for (const table of ["reports", "entitlements", "purchases"]) {
+    // Device-keyed remnants: promo_grants above all — a surviving row pays
+    // out a fresh lifetime entitlement the moment the device re-links.
+    // devices holds the reputation record itself; shops lose their owner
+    // pointers (the directory row stays, the claim on it does not).
+    for (const table of ["reports", "entitlements", "purchases", "promo_grants"]) {
       await db.from(table).delete().eq("device_id", deviceId);
     }
+    await db.from("devices").delete().eq("device_id", deviceId);
+    await db.from("ad_requests").delete().eq("requested_device", deviceId);
+    await db.from("shops")
+      .update({ owner_id: null, owner_device: null })
+      .eq("owner_device", deviceId);
   }
+  await db.from("shops")
+    .update({ owner_device: null })
+    .eq("owner_id", userId);
   await db.from("profiles").delete().eq("user_id", userId);
   await deps.deleteUser(userId);
   return { deleted: true };

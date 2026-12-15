@@ -15,8 +15,14 @@ export interface IntegrityConfig {
 }
 
 function config(): IntegrityConfig {
+  // The debug-token bypass must be structurally impossible on the production
+  // project, not one env flag away from it: honoured only when the flag is
+  // set AND this project is not the store project. A stray env edit on prod
+  // then fails closed (real verification) instead of opening the gate.
+  const isProduction = (Deno.env.get("SUPABASE_URL") ?? "")
+    .includes("achhfcaxesujgglcjqdk");
   return {
-    allowUnofficial: Deno.env.get("ALLOW_UNOFFICIAL_INTEGRITY") === "true",
+    allowUnofficial: Deno.env.get("ALLOW_UNOFFICIAL_INTEGRITY") === "true" && !isProduction,
     serviceAccountJson: Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON"),
     packageName: Deno.env.get("ANDROID_PACKAGE_NAME") ?? "dz.sntp.market",
   };

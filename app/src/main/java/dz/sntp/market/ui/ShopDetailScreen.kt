@@ -65,7 +65,9 @@ fun ShopDetailScreen(
      * same rule. It used to print the phone and the WhatsApp link unconditionally,
      * which made the rewarded unlock a tap away from being free.
      */
-    unlocked: Boolean = true,
+    // No default: the number is the paid slot, so every caller must state
+    // the unlock explicitly. A forgotten argument used to mean "unlocked".
+    unlocked: Boolean,
     onUnlock: () -> Unit = {},
     /** Opens the ownership-claim dialog. Every claim is reviewed; nothing publishes. */
     onClaim: () -> Unit = {},

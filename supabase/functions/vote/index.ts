@@ -43,13 +43,33 @@ export async function handler(req: Request, deps: VoteDeps): Promise<Response> {
   const confirmed = (user as any).email_confirmed_at ?? (user as any).confirmed_at;
   if (!confirmed) return json(403, "trader account required");
 
+  const { data: profile } = await admin.from("profiles")
+    .select("device_id, role").eq("user_id", user.id).single();
+  if (!profile?.device_id) return json(403, "device not linked");
+  // A confirmed email alone is not a trader: this path inserts straight
+  // into reports (which recompute and count), so it must clear the same
+  // role bar as trader-vote, or any registered email bypasses both the
+  // trader gate and the editable-vote model.
+  if (!["trader", "admin", "owner"].includes(profile.role)) {
+    return json(403, "trader account required");
+  }
+
   const requestHash = `vote:${body.market_slug}:${body.nonce}`;
   const ok = await verify(body.nonce, body.integrity_token, requestHash, user.id);
   if (!ok) return json(403, "integrity failed");
 
-  const { data: profile } = await admin.from("profiles")
-    .select("device_id").eq("user_id", user.id).single();
-  if (!profile?.device_id) return json(403, "device not linked");
+  // Same cutoff as trader-vote: after the scheduled close the day is
+  // settled history, and a late reports row must not rewrite it.
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const { data: cutoff, error: cutoffError } = await admin
+    .rpc("vote_cutoff", { p_slug: body.market_slug, p_day: day })
+    .single();
+  if (cutoffError || !cutoff) return json(400, "bad market");
+  if (Date.now() >= new Date(cutoff as string).getTime()) {
+    return json(409, "voting closed");
+  }
 
   const reason = typeof body.reason === "string" && body.reason.length <= 200
     ? body.reason

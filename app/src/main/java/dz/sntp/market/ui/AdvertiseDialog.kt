@@ -13,6 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -31,6 +34,7 @@ import dz.sntp.market.ui.components.SntpButtonStyle
 @Composable
 fun AdvertiseDialog(onDismiss: () -> Unit) {
     val handler = LocalUriHandler.current
+    var launchFailed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val whatsappPrefill = stringResource(R.string.advertise_prefill_whatsapp)
     val emailSubject = stringResource(R.string.advertise_prefill_subject)
     val emailBody = stringResource(R.string.advertise_prefill_body)
@@ -43,6 +47,14 @@ fun AdvertiseDialog(onDismiss: () -> Unit) {
                     stringResource(R.string.advertise_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (launchFailed) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(R.string.advertise_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = dz.sntp.market.ui.theme.SntpColors.Closed,
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 if (AdvertiseContacts.WHATSAPP_NUMBER.isNotBlank()) {
                     SntpButton(
@@ -52,12 +64,17 @@ fun AdvertiseDialog(onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             val text = Uri.encode(whatsappPrefill)
-                            runCatching {
+                            // Dismiss only when a handler actually took the
+                            // intent: with neither WhatsApp nor a browser the
+                            // old code closed the dialog anyway, telling the
+                            // advertiser they had reached the owner when
+                            // nothing had happened at all.
+                            val opened = runCatching {
                                 handler.openUri(
                                     "https://wa.me/${AdvertiseContacts.WHATSAPP_NUMBER}?text=$text",
                                 )
-                            }
-                            onDismiss()
+                            }.isSuccess
+                            if (opened) onDismiss() else launchFailed = true
                         },
                     )
                     Spacer(Modifier.height(10.dp))
@@ -71,12 +88,12 @@ fun AdvertiseDialog(onDismiss: () -> Unit) {
                         onClick = {
                             val subject = Uri.encode(emailSubject)
                             val body = Uri.encode(emailBody)
-                            runCatching {
+                            val opened = runCatching {
                                 handler.openUri(
                                     "mailto:${AdvertiseContacts.EMAIL}?subject=$subject&body=$body",
                                 )
-                            }
-                            onDismiss()
+                            }.isSuccess
+                            if (opened) onDismiss() else launchFailed = true
                         },
                     )
                 }

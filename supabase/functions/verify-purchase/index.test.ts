@@ -65,6 +65,20 @@ function db(profile: Row | null = { device_id: "device1" }) {
             else purchases.push(r);
             return Promise.resolve({ error: null });
           },
+          // Conditional pending-attach: update ... eq(token).eq(device_id, "pending").select()
+          update: (r: Row) => ({
+            eq: (_c: string, token: string) => ({
+              eq: (_c2: string, device: string) => ({
+                select: () => {
+                  const row = purchases.find((p) =>
+                    p.purchase_token === token && p.device_id === device
+                  );
+                  if (row) Object.assign(row, r);
+                  return Promise.resolve({ data: row ? [row] : [], error: null });
+                },
+              }),
+            }),
+          }),
         };
       }
       if (table === "products") {
@@ -113,17 +127,34 @@ function db(profile: Row | null = { device_id: "device1" }) {
       if (table === "ad_campaigns") {
         return {
           insert: (r: Row) => {
-            campaigns.push(r);
+            campaigns.push({ id: 42, ...r });
             return {
               select: () => ({
                 single: () => Promise.resolve({ data: { id: 42 }, error: null }),
               }),
             };
           },
+          delete: () => ({
+            eq: (_c: string, id: number) => {
+              const i = campaigns.findIndex((c) => c.id === id);
+              if (i >= 0) campaigns.splice(i, 1);
+              return Promise.resolve({ error: null });
+            },
+          }),
         };
       }
       if (table === "ad_items") {
-        return { insert: (r: Row) => { items.push(r); return Promise.resolve({ error: null }); } };
+        return {
+          insert: (r: Row) => { items.push(r); return Promise.resolve({ error: null }); },
+          delete: () => ({
+            eq: (_c: string, campaignId: number) => {
+              for (let i = items.length - 1; i >= 0; i--) {
+                if (items[i]!.campaign_id === campaignId) items.splice(i, 1);
+              }
+              return Promise.resolve({ error: null });
+            },
+          }),
+        };
       }
       if (table === "ad_purchases") {
         return {
@@ -137,6 +168,20 @@ function db(profile: Row | null = { device_id: "device1" }) {
             }),
           }),
           insert: (r: Row) => { adPurchases.push(r); return Promise.resolve({ error: null }); },
+          update: (r: Row) => ({
+            eq: (_c: string, token: string) => {
+              const row = adPurchases.find((p) => p.purchase_token === token);
+              if (row) Object.assign(row, r);
+              return Promise.resolve({ error: null });
+            },
+          }),
+          delete: () => ({
+            eq: (_c: string, token: string) => {
+              const i = adPurchases.findIndex((p) => p.purchase_token === token);
+              if (i >= 0) adPurchases.splice(i, 1);
+              return Promise.resolve({ error: null });
+            },
+          }),
         };
       }
       throw new Error(`unexpected table ${table}`);
@@ -260,6 +305,27 @@ Deno.test("a token already bound to another device is refused", async () => {
     active: true, expiresAtMs: Date.now() + 1000, state: "subscription",
   }));
   assertEquals(res.status, 409);
+  assertEquals(d.entitlements.length, 0);
+});
+
+Deno.test("an RTDN-first pending row attaches to the verified device", async () => {
+  const d = db();
+  d.purchases.push({ purchase_token: "token12345", device_id: "pending", sku: "pro_monthly" });
+  const res = await handler(req({ token: "token12345", sku: "pro_monthly" }), deps(d, {
+    active: true, expiresAtMs: Date.now() + 1000, state: "subscription",
+  }));
+  assertEquals(res.status, 200);
+  assertEquals(d.purchases[0]!.device_id, "device1");
+  assertEquals(d.entitlements.length, 1);
+});
+
+Deno.test("an unverifiable verdict answers 502 and writes nothing", async () => {
+  const d = db();
+  const res = await handler(req({ token: "token12345", sku: "pro_monthly" }), deps(d, {
+    active: false, expiresAtMs: null, state: "UNKNOWN", unverifiable: true,
+  }));
+  assertEquals(res.status, 502);
+  assertEquals(d.purchases.length, 0);
   assertEquals(d.entitlements.length, 0);
 });
 

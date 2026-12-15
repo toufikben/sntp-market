@@ -45,6 +45,13 @@ export async function handleNotification(
     deps.secret ?? Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON"),
   );
 
+  // Unverifiable is not inactive: a Google outage or missing service account
+  // must neither grant nor revoke. The caller answers 500 so Pub/Sub retries
+  // instead of treating the notification as handled.
+  if (verdict.unverifiable) {
+    return { granted: false, reason: "unverifiable" };
+  }
+
   // One-time ad boosts: the grant already happened at verify time (consumed
   // there); RTDN's only job is the refund path - take that campaign down.
   if (ONE_TIME_AD_SKUS[sku]) {
@@ -66,6 +73,8 @@ export async function handleNotification(
 
   const existing = await deps.db.from("purchases")
     .select("device_id").eq("purchase_token", token).maybeSingle();
+  // `existing` is the full PostgREST response here (not destructured), so
+  // the row lives under .data — verified against the working tests.
   const deviceId = existing?.data?.device_id ?? "pending";
 
   await deps.db.from("purchases").upsert({
@@ -127,6 +136,10 @@ if (import.meta.main) {
       db,
       verify: (p, s, t, sa) => verifyPurchase(p, s, t, sa),
     });
-    return new Response(JSON.stringify(result), { status: result.granted ? 200 : 202 });
+    // 500 asks Pub/Sub to redeliver: only for the unverifiable case, where
+    // nothing was decided and a retry may succeed. Everything else is a
+    // handled notification (202) — redelivering a settled revoke loops.
+    const status = result.granted ? 200 : result.reason === "unverifiable" ? 500 : 202;
+    return new Response(JSON.stringify(result), { status });
   });
 }

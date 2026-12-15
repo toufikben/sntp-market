@@ -92,7 +92,9 @@ class OnboardingUiTest {
     fun lastPageIsThePrivacyAndNoAccountPromise() {
         launch()
         repeat(4) { compose.onNodeWithText("التالي").performClick() }
-        // The one promise that must survive every rewording of the intro.
-        compose.onNodeWithText("بلا حساب، وبلا تتبّع").assertIsDisplayed()
+        // The one promise that must survive every rewording of the intro:
+        // free anonymous browsing, no tracking. (Bodies explain the trader
+        // account the write actions need; the title must not promise none.)
+        compose.onNodeWithText("التصفح حر، بلا تتبّع").assertIsDisplayed()
     }
 }

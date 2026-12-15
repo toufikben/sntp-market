@@ -44,6 +44,13 @@ object PendingVotes {
      * recover from. `enqueue` takes the same lock, so it either lands before this
      * (and is kept) or after (and is appended to the new file).
      */
+    /** Drops the whole queue. Account deletion: votes cast by the deleted
+     * identity must never flush under the fresh one that replaces it. */
+    @Synchronized
+    fun clear(context: Context) {
+        runCatching { file(context).delete() }
+    }
+
     @Synchronized
     fun remove(context: Context, done: List<String>) {
         if (done.isEmpty()) return

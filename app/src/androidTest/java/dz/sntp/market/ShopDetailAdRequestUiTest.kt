@@ -39,7 +39,7 @@ class ShopDetailAdRequestUiTest {
         shopNumber = "12",
         lat = 36.7246,
         lng = 3.222,
-        ownerDevice = "dev-1",
+        mine = true,
     )
 
     @Test
@@ -49,6 +49,7 @@ class ShopDetailAdRequestUiTest {
             SntpTheme(darkTheme = false) {
                 ShopDetailScreen(
                     shop = shop,
+                    unlocked = true,
                     onBack = {},
                     ownShop = true,
                     onRequestAd = { taps++ },
@@ -67,6 +68,7 @@ class ShopDetailAdRequestUiTest {
             SntpTheme(darkTheme = false) {
                 ShopDetailScreen(
                     shop = shop,
+                    unlocked = true,
                     onBack = {},
                     ownShop = true,
                     onRequestAd = {},
@@ -91,6 +93,7 @@ class ShopDetailAdRequestUiTest {
             SntpTheme(darkTheme = false) {
                 ShopDetailScreen(
                     shop = shop,
+                    unlocked = true,
                     onBack = {},
                     ownShop = true,
                     onRequestAd = {},
@@ -110,6 +113,7 @@ class ShopDetailAdRequestUiTest {
             SntpTheme(darkTheme = false) {
                 ShopDetailScreen(
                     shop = shop,
+                    unlocked = true,
                     onBack = {},
                     ownShop = true,
                     onRequestAd = {},
@@ -132,6 +136,7 @@ class ShopDetailAdRequestUiTest {
             SntpTheme(darkTheme = false) {
                 ShopDetailScreen(
                     shop = shop,
+                    unlocked = true,
                     onBack = {},
                     ownShop = true,
                     onRequestAd = {},
@@ -154,6 +159,7 @@ class ShopDetailAdRequestUiTest {
             SntpTheme(darkTheme = false) {
                 ShopDetailScreen(
                     shop = shop,
+                    unlocked = true,
                     onBack = {},
                     ownShop = true,
                     onRequestAd = {},
@@ -177,6 +183,7 @@ class ShopDetailAdRequestUiTest {
             SntpTheme(darkTheme = false) {
                 ShopDetailScreen(
                     shop = shop,
+                    unlocked = true,
                     onBack = {},
                     ownShop = true,
                     onRequestAd = {},
@@ -199,6 +206,7 @@ class ShopDetailAdRequestUiTest {
             SntpTheme(darkTheme = false) {
                 ShopDetailScreen(
                     shop = shop,
+                    unlocked = true,
                     onBack = {},
                     ownShop = false,
                     onRequestAd = {},
@@ -215,7 +223,7 @@ class ShopDetailAdRequestUiTest {
         var backs = 0
         compose.setContent {
             SntpTheme(darkTheme = false) {
-                ShopDetailScreen(shop = shop, onBack = { backs++ })
+                ShopDetailScreen(shop = shop, onBack = { backs++ }, unlocked = true)
             }
         }
         compose.onNodeWithContentDescription("رجوع").performClick()
@@ -227,7 +235,7 @@ class ShopDetailAdRequestUiTest {
         var claims = 0
         compose.setContent {
             SntpTheme(darkTheme = false) {
-                ShopDetailScreen(shop = shop, onBack = {}, onClaim = { claims++ })
+                ShopDetailScreen(shop = shop, onBack = {}, onClaim = { claims++ }, unlocked = true)
             }
         }
         compose.onNodeWithText("ادّعِ ملكية المحل").performScrollTo().performClick()
@@ -278,7 +286,7 @@ class ShopDetailAdRequestUiTest {
     fun someoneElsesShopNeverOffersIt() {
         compose.setContent {
             SntpTheme(darkTheme = false) {
-                ShopDetailScreen(shop = shop, onBack = {}, ownShop = false, onRequestAd = {})
+                ShopDetailScreen(shop = shop, onBack = {}, ownShop = false, onRequestAd = {}, unlocked = true)
             }
         }
         compose.onNodeWithText("اطلب إعلاناً لهذا المحل").assertDoesNotExist()

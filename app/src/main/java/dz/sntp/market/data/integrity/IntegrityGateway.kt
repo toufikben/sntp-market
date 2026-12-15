@@ -1,8 +1,9 @@
 package dz.sntp.market.data.integrity
 
+import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlin.coroutines.suspendCancellableCoroutine
 
 /**
  * Play Integrity behind a one-method seam. The gateway only needs "give me a
@@ -29,9 +30,16 @@ class IntegrityGateway(
     suspend fun tokenAndNonce(action: String, market: String): Pair<String, String> {
         val nonce = newNonce()
         val requestHash = "$action:$market:$nonce"
+        // Bounded wait: a signer that never calls back used to hang the
+        // caller forever (voting spinner until process death). Timeout reads
+        // exactly like a null token — the caller reports a failed vote.
         val token = runCatching {
-            suspendCoroutine<String?> { cont ->
-                signer.requestToken(requestHash) { cont.resume(it) }
+            withTimeoutOrNull(15_000L) {
+                suspendCancellableCoroutine<String?> { cont ->
+                    signer.requestToken(requestHash) {
+                        if (cont.isActive) cont.resume(it)
+                    }
+                }
             }
         }.getOrNull()
         // An empty token is a normal outcome (no Play Services, debug stub off,

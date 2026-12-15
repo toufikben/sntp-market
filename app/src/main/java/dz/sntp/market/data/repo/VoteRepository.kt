@@ -264,6 +264,7 @@ class VoteRepository(
                 text.contains("voting closed") -> VoteMessage.VOTE_CLOSED
                 text.contains("day settled") -> VoteMessage.DAY_SETTLED
                 text.contains("trader account required") -> VoteMessage.TRADER_REQUIRED
+                text.contains("rate limited") -> VoteMessage.RATE_LIMITED
                 text.contains("too far") -> VoteMessage.TOO_FAR
                 text.contains("location required") -> VoteMessage.NEED_LOCATION
                 else -> VoteMessage.FAILED

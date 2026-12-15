@@ -76,6 +76,13 @@ class Prefs(private val context: Context) {
         val PENDING_ANON_REFRESH = stringPreferencesKey("pending_anon_refresh")
         /** Slug of the market shown now. Widget reads the same value. */
         val SELECTED_MARKET = stringPreferencesKey("selected_market")
+        /**
+         * Shop a one-time ad boost purchase was started for. Persisted because
+         * the purchase callback carries only sku+token: an in-memory field
+         * died with the process, leaving a paid boost verified against the
+         * wrong shop (or none) after a relaunch.
+         */
+        val PENDING_BOOST_SHOP = stringPreferencesKey("pending_boost_shop")
         /** True once the short intro has been shown; never shown again. */
         val ONBOARDED = booleanPreferencesKey("onboarded")
     }
@@ -202,6 +209,15 @@ class Prefs(private val context: Context) {
         context.dataStore.edit { d ->
             if (token == null) d.remove(K.AUTH_TOKEN) else d[K.AUTH_TOKEN] = token
             if (refresh == null) d.remove(K.AUTH_REFRESH) else d[K.AUTH_REFRESH] = refresh
+        }
+    }
+
+    suspend fun pendingBoostShop(): String? =
+        context.dataStore.data.map { it[K.PENDING_BOOST_SHOP] }.first()
+
+    suspend fun setPendingBoostShop(shopId: String?) {
+        context.dataStore.edit { d ->
+            if (shopId == null) d.remove(K.PENDING_BOOST_SHOP) else d[K.PENDING_BOOST_SHOP] = shopId
         }
     }
 

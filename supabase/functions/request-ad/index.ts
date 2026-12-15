@@ -53,16 +53,18 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   const { data: shop } = await deps.db
     .from("shops")
     .select(
-      "id, market_slug, name, phone, whatsapp, description_ar, image_path, lat, lng, owner_device, active",
+      "id, market_slug, name, phone, whatsapp, description_ar, image_path, lat, lng, owner_device, owner_id, active",
     )
     .eq("id", shopId)
     .maybeSingle();
   if (!shop) return json(404, { message: "shop not found" });
   if (!shop.active) return json(400, { message: "shop inactive" });
-  // The shop's recorded owner device must be this caller. claim_verified alone
-  // is not enough: verification says someone proved ownership once, and the
-  // device recorded for the shop says who currently acts for it.
-  if (!shop.owner_device || shop.owner_device !== callerDevice) {
+  // Ownership is account OR device — the same rule verify-purchase,
+  // claim-free-boost and delete_my_shop apply. Device-only here refused
+  // legitimate trader accounts whose shops carry owner_id (the normal
+  // post-0004 shape) whenever the device label differed.
+  const owned = shop.owner_id === user.id || shop.owner_device === callerDevice;
+  if (!owned) {
     return json(403, { message: "not your shop" });
   }
 

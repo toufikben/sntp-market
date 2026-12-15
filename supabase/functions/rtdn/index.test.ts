@@ -177,6 +177,24 @@ Deno.test("an active one-time notification grants nothing twice", async () => {
   assertEquals(d.campaigns[0]!.active, true);
 });
 
+Deno.test("an unverifiable verdict revokes nothing and asks for retry", async () => {
+  const d = db();
+  d.purchases.push({
+    purchase_token: "tok1",
+    device_id: "existing-device",
+    state: "ACTIVE",
+    sku: "pro_monthly",
+  });
+  d.entitlements.push({ device_id: "existing-device", tier: "pro", source: "play" });
+  const result = await handleNotification({
+    subscriptionNotification: { notificationType: 13, purchaseToken: "tok1", productId: "pro_monthly" },
+  }, deps(d, { active: false, expiresAtMs: null, state: "subscription", unverifiable: true }));
+  assertEquals(result.granted, false);
+  assertEquals(result.reason, "unverifiable");
+  // The paying subscriber keeps Pro: unreachable Google is not a refund.
+  assertEquals(d.entitlements[0]!.tier, "pro");
+});
+
 Deno.test("a notification with no token never grants anything", async () => {
   const d = db();
   const result = await handleNotification({ testNotification: { version: 1 } }, deps(d, {

@@ -1,7 +1,10 @@
 package dz.sntp.market.data.auth
 
+import dz.sntp.market.data.remote.ApiException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -73,9 +76,16 @@ class AuthManager(
 
     private val mutex = Mutex()
 
-    /** The token to send, or the anon key when no identity could be established. */
+    /**
+     * The token to send, or the anon key when no identity could be established.
+     * An expired cached JWT is never handed out: after its hour the server
+     * 401s every write, and the client classifies that as permanent — queued
+     * votes were dropped instead of refreshed-and-retried. Non-JWT values
+     * (legacy test tokens) count as unexpired, as [isExpired] has always done.
+     */
     override fun bearer(): String? =
-        cached ?: if (deleted) null else anonKey.takeIf { it.isNotBlank() }
+        cached?.takeIf { !isExpired(it) }
+            ?: if (deleted) null else anonKey.takeIf { it.isNotBlank() }
 
     /**
      * Establishes an identity once. Concurrent callers share the single in-flight
@@ -85,10 +95,18 @@ class AuthManager(
     override suspend fun ensureIdentity(): Result<String> {
         if (deleted) return Result.failure(IllegalStateException("account deleted"))
         if (anonKey.isBlank()) return Result.failure(IllegalStateException("not configured"))
-        cached?.let { return Result.success(it) }
+        cached?.takeIf { !isExpired(it) }?.let { return Result.success(it) }
 
-        return mutex.withLock {
-            cached?.let { return@withLock Result.success(it) }
+        // Every caller runs on the Main dispatcher (viewModelScope) and the
+        // api is blocking OkHttp: without this hop a cold start or an
+        // expired-token refresh froze the UI for the whole round trip, and
+        // slow networks read as "offline" failures despite connectivity.
+        return withContext(Dispatchers.IO) { ensureIdentityLocked() }
+    }
+
+    private suspend fun ensureIdentityLocked(): Result<String> =
+        mutex.withLock {
+            cached?.takeIf { !isExpired(it) }?.let { return@withLock Result.success(it) }
 
             store.savedToken()?.let { saved ->
                 // Supabase access tokens live one hour. Reusing an expired one
@@ -110,9 +128,23 @@ class AuthManager(
                         persist(token, refresh)
                         return@withLock Result.success(token)
                     }
+                    // A 200 we cannot parse (captive portal HTML, truncated
+                    // body) decides nothing: keep the refresh token and fail
+                    // this attempt instead of minting a replacement identity.
+                    return@withLock Result.failure(IllegalStateException("malformed refresh"))
                 }
-                // The refresh token is dead: drop it so we do not retry a value
-                // the server has already rejected on every future launch.
+                val failure = refreshed.exceptionOrNull()
+                // Only a permanent rejection (4xx from the auth server) proves
+                // the refresh token itself is dead. A timeout, DNS failure or
+                // 5xx says nothing about the token: clearing it here used to
+                // strand a trader delivered to a brand-new anonymous identity
+                // — reputation, trader role and forecasts gone — because the
+                // market's signal blinked once.
+                if (failure !is ApiException || !failure.isPermanent) {
+                    return@withLock Result.failure(
+                        failure ?: IllegalStateException("refresh failed"),
+                    )
+                }
                 store.saveSession(null, null)
             }
 
@@ -134,7 +166,6 @@ class AuthManager(
 
             Result.success(session.first)
         }
-    }
 
     /**
      * Deletes the account and all server-side data, then forgets the local
@@ -157,11 +188,14 @@ class AuthManager(
             store.saveSession(null, null)
             return Result.success(Unit)
         }
-        val result = api.deleteAccount(jwt)
+        val result = withContext(Dispatchers.IO) { api.deleteAccount(jwt) }
         if (result.isSuccess) {
             cached = null
             deleted = true
             store.saveSession(null, null)
+            // The stashed anon refresh would resurrect the deleted identity
+            // at the next email login's merge step.
+            store.clearPendingAnonRefresh()
         }
         return result
     }
@@ -195,12 +229,12 @@ class AuthManager(
     suspend fun registerTrader(email: String, password: String): Result<String> {
         if (anonKey.isBlank()) return Result.failure(IllegalStateException("not configured"))
         stashAnonRefresh()
-        val res = api.signUpEmail(email, password)
+        val res = withContext(Dispatchers.IO) { api.signUpEmail(email, password) }
         if (res.isFailure) return Result.failure(res.exceptionOrNull() ?: IllegalStateException("signup failed"))
         val session = parseSession(res.getOrThrow()) ?: return Result.success("pending")
         persist(session.first, session.second)
-        runCatching { api.linkDevice(store.deviceId, session.first) }
-        runCatching { api.becomeTrader(session.first) }
+        withContext(Dispatchers.IO) { runCatching { api.linkDevice(store.deviceId, session.first) } }
+        withContext(Dispatchers.IO) { runCatching { api.becomeTrader(session.first) } }
         mergePendingAnon()
         return Result.success("signed")
     }
@@ -209,13 +243,13 @@ class AuthManager(
     suspend fun loginTrader(email: String, password: String): Result<String> {
         if (anonKey.isBlank()) return Result.failure(IllegalStateException("not configured"))
         stashAnonRefresh()
-        val res = api.signInEmail(email, password)
+        val res = withContext(Dispatchers.IO) { api.signInEmail(email, password) }
         if (res.isFailure) return Result.failure(res.exceptionOrNull() ?: IllegalStateException("sign-in failed"))
         val session = parseSession(res.getOrThrow())
             ?: return Result.failure(IllegalStateException("malformed session"))
         persist(session.first, session.second)
-        runCatching { api.linkDevice(store.deviceId, session.first) }
-        runCatching { api.becomeTrader(session.first) }
+        withContext(Dispatchers.IO) { runCatching { api.linkDevice(store.deviceId, session.first) } }
+        withContext(Dispatchers.IO) { runCatching { api.becomeTrader(session.first) } }
         mergePendingAnon()
         return Result.success("signed")
     }
@@ -229,10 +263,10 @@ class AuthManager(
     }
 
     suspend fun resendTraderConfirmation(email: String): Result<Unit> =
-        api.resendConfirmation(email)
+        withContext(Dispatchers.IO) { api.resendConfirmation(email) }
 
     suspend fun recoverTraderPassword(email: String): Result<Unit> =
-        api.recoverPassword(email)
+        withContext(Dispatchers.IO) { api.recoverPassword(email) }
 
     /**
      * Keeps the anonymous refresh token alive across the email switch. Only
@@ -251,12 +285,12 @@ class AuthManager(
      * server to fold that identity into the email account. Best effort: on
      * failure the stash stays for the next login attempt.
      */
-    private suspend fun mergePendingAnon() {
-        val pending = store.pendingAnonRefresh() ?: return
-        val emailJwt = cached ?: return
-        val refreshed = api.refresh(pending).getOrNull() ?: return
-        val anonSession = parseSession(refreshed) ?: return
-        if (anonSession.first == emailJwt) return
+    private suspend fun mergePendingAnon() = withContext(Dispatchers.IO) {
+        val pending = store.pendingAnonRefresh() ?: return@withContext
+        val emailJwt = cached ?: return@withContext
+        val refreshed = api.refresh(pending).getOrNull() ?: return@withContext
+        val anonSession = parseSession(refreshed) ?: return@withContext
+        if (anonSession.first == emailJwt) return@withContext
         if (api.mergeEmail(anonSession.first, emailJwt).isSuccess) {
             runCatching { store.clearPendingAnonRefresh() }
         }
@@ -268,8 +302,13 @@ class AuthManager(
         val payload = runCatching {
             java.util.Base64.getUrlDecoder().decode(parts[1])
         }.getOrNull() ?: return emptyMap()
-        val obj = runCatching { Json.parseToJsonElement(String(payload, Charsets.UTF_8)) }
-            .getOrNull()?.jsonObject ?: return emptyMap()
+        // jsonObject is INSIDE the runCatching: a decodable payload that is
+        // not a JSON object (e.g. `123`) made the extension throw outside the
+        // guard and crash refresh, where the chunk's safe-cast comment
+        // claimed protection.
+        val obj = runCatching {
+            Json.parseToJsonElement(String(payload, Charsets.UTF_8)).jsonObject
+        }.getOrNull() ?: return emptyMap()
         // Real Supabase JWTs nest objects (app_metadata, user_metadata):
         // jsonPrimitive throws on those. Only primitives become claims.
         return obj.entries.associate { (k, v) ->
@@ -300,7 +339,8 @@ class AuthManager(
     private fun parseSession(body: String): Pair<String, String?>? {
         val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
         fun field(name: String): String? =
-            obj[name]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() && it != "null" }
+            (obj[name] as? kotlinx.serialization.json.JsonPrimitive)
+                ?.content?.takeIf { it.isNotBlank() && it != "null" }
         val token = field("access_token") ?: return null
         return token to field("refresh_token")
     }

@@ -234,6 +234,12 @@
     <string name="shop_bad_phone">رقم الهاتف غير صالح</string>
     <string name="shop_integrity_failed">تعذر التحقق من التطبيق</string>
     <string name="shop_submit_failed">تعذر الإرسال</string>
+    <string name="shop_trader_required">إضافة المحلات وطلبات الملكية للتجار المسجلين — سجّل بالإيميل من الإعدادات أولاً</string>
+    <string name="billing_failed">تعذّر إتمام الدفع عبر Google Play. تحقق من الاتصال وحاول مجدداً</string>
+    <string name="billing_pending">الدفع قيد الانتظار — سيُفعّل تلقائياً عند اكتماله</string>
+    <string name="trader_resent_done">أُرسل رابط التأكيد مجدداً إلى بريدك — تحقق من الوارد</string>
+    <string name="trader_recover_done">أُرسل رابط استعادة كلمة السر إلى بريدك</string>
+    <string name="advertise_failed">تعذّر فتح قناة التواصل على هذا الهاتف — راسلنا بالبريد الإلكتروني مباشرة</string>
     <string name="ads_empty">لا توجد عروض حالياً</string>
     <string name="ads_offline_title">لا يوجد اتصال</string>
     <string name="ads_offline_body">لم نتمكن من جلب العروض. تحقّق من الشبكة ثم أعد المحاولة.</string>
@@ -291,8 +297,8 @@
     <string name="onboard_body_3">تصفّح سوق باب الزوار للأحذية بالجملة، وأضف محلك أو ادّعِ ملكيته؛ كل إضافة تُراجع قبل النشر.</string>
     <string name="onboard_title_4">محلّك يراه كل الجزائر</string>
     <string name="onboard_body_4">باقة VIP تعرض محلك في تبويب «العروض» لكل من يفتح التطبيق، لا داخل سوق واحد فقط: حتى 10 محلات لمدة 10 أيام، بصورة ورقم هاتف وواتساب وزر اتجاهات. كل عرض موسوم «إعلان مدفوع» ويُراجع قبل النشر.</string>
-    <string name="onboard_title_5">بلا حساب، وبلا تتبّع</string>
-    <string name="onboard_body_5">لا تسجيل ولا رقم هاتف ولا بريد: معرّف عشوائي على جهازك فقط. الموقع يُقرأ لحظة التصويت وحده، والتصويتات الخام تُحذف بعد 30 يوماً. لا شبكة إعلانات ولا تتبّع.</string>
+    <string name="onboard_title_5">التصفح حر، بلا تتبّع</string>
+    <string name="onboard_body_5">التصفح مجاني بلا حساب: معرف عشوائي على جهازك فقط. للتصويت وإضافة المحلات وطلب الإعلانات تحتاج حساب تاجر بالبريد الإلكتروني. الموقع يُقرأ لحظة التصويت وحده، وبيانات السوق تُحذف بعد 30 يوماً. لا شبكة إعلانات ولا تتبّع.</string>
     <string name="onboard_next">التالي</string>
     <string name="onboard_start">ابدأ</string>
     <string name="onboard_skip">تخطي</string>

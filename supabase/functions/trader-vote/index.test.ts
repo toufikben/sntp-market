@@ -10,6 +10,7 @@ function db(opts: {
   existingVote?: Row | null;
   reportError?: string | null;
   todays?: Row[];
+  blocked?: boolean;
 } = {}) {
   const reports: Row[] = [];
   const upserts: Row[] = [];
@@ -62,6 +63,10 @@ function db(opts: {
       if (table === "devices") {
         return {
           select: () => ({
+            eq: () => ({
+              maybeSingle: () =>
+                Promise.resolve({ data: { blocked: opts.blocked ?? false }, error: null }),
+            }),
             in: (_c: string, ids: string[]) =>
               Promise.resolve({
                 data: ids.map((id) => ({ device_id: id, reputation: 100 })),
@@ -202,9 +207,50 @@ Deno.test("a settled day refuses new traders with 409", async () => {
   assertEquals(d.upserts.length, 0);
 });
 
-Deno.test("a rejected report (trigger) writes no trader vote", async () => {
+Deno.test("a rate-limited audit row does not block the trader vote", async () => {
   const d = db({ reportError: "rate limited" });
+  const res = await handler(req(), { db: d as never, verify: verifyOk as never, now: BEFORE });
+  assertEquals(res.status, 200);
+  assertEquals(d.upserts.length, 1);
+});
+
+Deno.test("a non-rate-limit report rejection still writes no trader vote", async () => {
+  const d = db({ reportError: "unknown market" });
   const res = await handler(req(), { db: d as never, verify: verifyOk as never, now: BEFORE });
   assertEquals(res.status, 400);
   assertEquals(d.upserts.length, 0);
+});
+
+Deno.test("out-of-globe coordinates are refused, not wrapped by haversine", async () => {
+  const d = db();
+  const res = await handler(req({ lat: 446.7246, lng: 3.222 }), {
+    db: d as never,
+    verify: verifyOk as never,
+    now: BEFORE,
+  });
+  assertEquals(res.status, 400);
+  assertEquals(d.upserts.length, 0);
+});
+
+Deno.test("a blocked device is refused even when editing", async () => {
+  const d = db({ blocked: true, existingVote: { user_id: "trader-1" } });
+  const res = await handler(req({ status: "closed" }), {
+    db: d as never,
+    verify: verifyOk as never,
+    now: BEFORE,
+  });
+  assertEquals(res.status, 403);
+  assertEquals(d.upserts.length, 0);
+});
+
+Deno.test("accuracy margin is stored in the weighted distance", async () => {
+  const d = db();
+  const res = await handler(req({ accuracy_m: 50_000 }), {
+    db: d as never,
+    verify: verifyOk as never,
+    now: BEFORE,
+  });
+  assertEquals(res.status, 200);
+  // Clamped to far_radius (5000): the tier at scoring reads the worst case.
+  assertEquals(d.upserts[0]!.distance_m > 4900, true);
 });

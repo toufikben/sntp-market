@@ -43,7 +43,7 @@ class DialogsUiTest {
         shopNumber = "12",
         lat = 36.7246,
         lng = 3.222,
-        ownerDevice = "dev-1",
+        mine = true,
     )
 
     // ------------------------------------------------------------ Add shop

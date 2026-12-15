@@ -7,6 +7,14 @@ export interface PurchaseState {
   active: boolean;
   expiresAtMs: number | null;
   state: string;
+  /**
+   * True when Google could not be asked at all (no service account, no
+   * access token, network/5xx failure). Distinct from a definitive
+   * inactive verdict: callers must not revoke anything on "unverifiable" —
+   * a transient Google outage once turned every paying subscriber's
+   * entitlement off because inactive and unreachable looked identical.
+   */
+  unverifiable?: boolean;
 }
 
 /**
@@ -34,14 +42,15 @@ export async function verifyPurchase(
   nowMs: number = Date.now(),
 ): Promise<PurchaseState> {
   const empty: PurchaseState = { active: false, expiresAtMs: null, state: "UNKNOWN" };
-  if (!sku || !token || !serviceAccountJson) return empty;
+  const unverifiable: PurchaseState = { ...empty, unverifiable: true };
+  if (!sku || !token || !serviceAccountJson) return unverifiable;
 
   const access = await googleAccessToken(
     serviceAccountJson,
     "https://www.googleapis.com/auth/androidpublisher",
     fetchFn,
   );
-  if (!access) return empty;
+  if (!access) return unverifiable;
 
   // Subscription and one-time products live at different paths. Try both.
   const base = `${PUBLISHER_URL}/${packageName}/purchases`;
@@ -49,9 +58,21 @@ export async function verifyPurchase(
     { url: `${base}/subscriptions/${sku}/tokens/${token}`, kind: "subscription" },
     { url: `${base}/products/${sku}/tokens/${token}`, kind: "product" },
   ];
+  let sawServerError = false;
   for (const c of candidates) {
-    const resp = await fetchFn(c.url, { headers: { Authorization: `Bearer ${access}` } });
-    if (!resp.ok) continue;
+    let resp: Response;
+    try {
+      resp = await fetchFn(c.url, { headers: { Authorization: `Bearer ${access}` } });
+    } catch {
+      sawServerError = true;
+      continue;
+    }
+    if (!resp.ok) {
+      // 404 on both paths is a definitive "not a purchase", but a 5xx (or a
+      // thrown fetch) proves nothing about the token.
+      if (resp.status >= 500) sawServerError = true;
+      continue;
+    }
     const data = await resp.json();
     const ms = Number(data.expiryTimeMillis ?? data.expirationTimeMillis ?? 0);
     // Play Billing v3: purchaseState 0 = purchased, 1 = canceled, 2 = pending.
@@ -66,14 +87,18 @@ export async function verifyPurchase(
     // deferred must not grant anything yet.
     const paymentOk = paymentState === null || paymentState === 1 || paymentState === 2;
     const notExpired = !(ms > 0) || ms > nowMs;
-    const active = purchaseState === 0 && paymentOk && notExpired;
+    // A consumed one-time purchase is spent: its token must never verify as
+    // payable again (the ledger replay in verify-purchase answers first for
+    // tokens we granted). Consumption is authoritative over purchaseState.
+    const alreadyConsumed = c.kind === "product" && data.consumptionState === 1;
+    const active = purchaseState === 0 && paymentOk && notExpired && !alreadyConsumed;
     return {
       active,
       expiresAtMs: ms > 0 ? ms : null,
       state: c.kind,
     };
   }
-  return empty;
+  return sawServerError ? unverifiable : empty;
 }
 
 /**

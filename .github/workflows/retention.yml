@@ -32,7 +32,7 @@ jobs:
           # window gets judged first, only then does history start expiring.
           for q in "select public.score_all_unscored_trader_vote_days() as scored" \
                    "select public.purge_old_market_data() as purged"; do
-            out=$(curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            out=$(curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
               -H "Content-Type: application/json" \
               -d "{\"query\": \"$q\"}")

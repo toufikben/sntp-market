@@ -57,7 +57,7 @@ class ShopsWeekHistoryUiTest {
         shopNumber = null,
         lat = null,
         lng = null,
-        ownerDevice = null,
+        mine = false,
     )
 
     private val nour = shop("shop-1", "محل النور", "أحذية")
@@ -260,6 +260,7 @@ class ShopsWeekHistoryUiTest {
                             ),
                         ),
                         onForecast = {},
+                        isPro = true,
                     )
                 }
             }
@@ -267,6 +268,35 @@ class ShopsWeekHistoryUiTest {
         compose.onNodeWithText("متوقع مفتوح — 3 مشاركين").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("80%", substring = true).assertIsDisplayed()
         assertEquals(1, compose.onAllNodesWithText("عدّل توقعك").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun weekFreeTierSeesTheLockNotVotersOrPercent() {
+        val today = MarketTime.today().toString()
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    WeekSection(
+                        week = week,
+                        forecasts = mapOf(
+                            today to ForecastSummary(
+                                voters = 3,
+                                status = "open",
+                                percent = 80,
+                                opensAt = "05:00",
+                                closesAt = "13:00",
+                            ),
+                        ),
+                        onForecast = {},
+                        isPro = false,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("نسبة الثقة مفصّلة وعدد المصوّتين في Pro")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("متوقع مفتوح — 3 مشاركين").assertDoesNotExist()
+        compose.onNodeWithText("80%", substring = true).assertDoesNotExist()
     }
 
     // ----------------------------------------------------------- History

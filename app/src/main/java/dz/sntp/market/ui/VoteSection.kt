@@ -44,6 +44,8 @@ import dz.sntp.market.data.model.DaySchedule
 import dz.sntp.market.data.model.ForecastSummary
 import dz.sntp.market.ui.components.IconTile
 import dz.sntp.market.ui.components.SectionHeader
+import dz.sntp.market.ui.components.SntpButton
+import dz.sntp.market.ui.components.SntpButtonStyle
 import dz.sntp.market.ui.components.SntpCard
 import dz.sntp.market.ui.components.SntpInfoBanner
 import dz.sntp.market.ui.components.SntpMiniAction
@@ -64,6 +66,13 @@ fun VoteSection(
     myVoteStatus: String? = null,
     /** Edit deadline label (market close), shown with the current vote. */
     myVoteCutoff: String? = null,
+    /**
+     * Guests browse read-only: instead of vote buttons that only ever end in
+     * a server refusal after the location dance, they get one honest prompt
+     * into the trader registration in Settings.
+     */
+    isTrader: Boolean = true,
+    onRegisterTrader: () -> Unit = {},
 ) {
     SntpCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -94,7 +103,23 @@ fun VoteSection(
 
         Spacer(Modifier.height(16.dp))
 
-        Row(
+        if (!isTrader) {
+            SntpButton(
+                text = stringResource(R.string.trader_register),
+                icon = Icons.Filled.Person,
+                onClick = onRegisterTrader,
+                style = SntpButtonStyle.Secondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.trader_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = SntpColors.TextSecondary,
+            )
+        }
+
+        if (isTrader) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 // Both targets take the height of the taller label: at 200% text
@@ -213,6 +238,12 @@ fun WeekSection(
     week: List<DaySchedule>,
     forecasts: Map<String, ForecastSummary> = emptyMap(),
     onForecast: (String) -> Unit = {},
+    /**
+     * Exact voter counts and agreement % are the Pro trust detail here too,
+     * exactly as on today's hero: the forecast's existence and label stay
+     * free, its numbers surface only for subscribers.
+     */
+    isPro: Boolean = false,
 ) {
     SectionHeader(
         title = stringResource(R.string.week_title),
@@ -341,7 +372,25 @@ fun WeekSection(
                             )
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!isPro) {
+                            // Free tier: the forecast exists and is traders'
+                            // (label below), but its voters/%/hours are the
+                            // same trust details the hero locks on Today.
+                            Text(
+                                text = stringResource(R.string.pro_trust_locked),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SntpColors.TextSecondary,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(
+                                    if (summary.fromAdmin) R.string.forecast_admin_label
+                                    else R.string.forecast_label,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SntpColors.TextSecondary,
+                            )
+                        } else Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Filled.Person,
                                 contentDescription = null,
@@ -367,7 +416,7 @@ fun WeekSection(
                                 )
                             }
                         }
-                        if (summary.opensAt != null || summary.closesAt != null) {
+                        if (isPro && (summary.opensAt != null || summary.closesAt != null)) {
                             val hours = listOfNotNull(summary.opensAt, summary.closesAt)
                                 .joinToString("\u2013")
                             Text(
@@ -376,13 +425,15 @@ fun WeekSection(
                                 color = SntpColors.TextPrimary,
                             )
                         }
-                        Text(
-                            text = stringResource(
-                                if (summary.fromAdmin) R.string.forecast_admin_label else R.string.forecast_label,
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SntpColors.TextSecondary,
-                        )
+                        if (isPro) {
+                            Text(
+                                text = stringResource(
+                                    if (summary.fromAdmin) R.string.forecast_admin_label else R.string.forecast_label,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SntpColors.TextSecondary,
+                            )
+                        }
                     }
                 }
 

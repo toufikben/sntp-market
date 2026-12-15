@@ -200,6 +200,12 @@
     <string name="shop_bad_phone">Numéro invalide</string>
     <string name="shop_integrity_failed">Vérification de l\'application impossible</string>
     <string name="shop_submit_failed">Envoi impossible</string>
+    <string name="shop_trader_required">Ajout de magasins réservé aux commerçants inscrits — inscrivez-vous par e-mail dans les réglages</string>
+    <string name="billing_failed">Paiement Google Play impossible. Vérifiez la connexion et réessayez</string>
+    <string name="billing_pending">Paiement en attente — il s\'activera automatiquement</string>
+    <string name="trader_resent_done">Lien de confirmation renvoyé — vérifiez votre boîte</string>
+    <string name="trader_recover_done">Lien de réinitialisation envoyé à votre e-mail</string>
+    <string name="advertise_failed">Impossible d\'ouvrir le canal de contact sur cet appareil — écrivez-nous directement par e-mail</string>
     <string name="ads_empty">Aucune offre en cours</string>
     <string name="ads_offline_title">Pas de connexion</string>
     <string name="ads_offline_body">Impossible de charger les offres. Vérifiez le réseau puis réessayez.</string>
@@ -257,8 +263,8 @@
     <string name="onboard_body_3">Parcourez le marché de chaussures en gros de Bab Ezzouar, ajoutez votre boutique ou revendiquez-la ; chaque demande est modérée avant publication.</string>
     <string name="onboard_title_4">Votre boutique vue par toute l\'Algérie</string>
     <string name="onboard_body_4">L\'offre VIP affiche votre boutique dans l\'onglet « Offres » pour tous ceux qui ouvrent l\'application, et pas seulement dans un marché : jusqu\'à 10 boutiques pendant 10 jours, avec photo, téléphone, WhatsApp et bouton d\'itinéraire. Chaque offre porte la mention « annonce payante » et est modérée avant publication.</string>
-    <string name="onboard_title_5">Sans compte, sans pistage</string>
-    <string name="onboard_body_5">Pas d\'inscription, ni téléphone, ni e-mail : juste un identifiant aléatoire sur votre appareil. La position n\'est lue qu\'au moment du vote, et les votes bruts sont supprimés après 30 jours. Aucun réseau publicitaire, aucun pistage.</string>
+    <string name="onboard_title_5">Consultation libre, sans pistage</string>
+    <string name="onboard_body_5">La consultation est gratuite sans compte : un identifiant aléatoire sur votre appareil seulement. Voter, ajouter un magasin ou demander une pub exige un compte commerçant par e-mail. La position n\'est lue qu\'au moment du vote, et les données de marché sont supprimées après 30 jours. Aucun réseau publicitaire, aucun pistage.</string>
     <string name="onboard_next">Suivant</string>
     <string name="onboard_start">Commencer</string>
     <string name="onboard_skip">Passer</string>
