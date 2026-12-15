@@ -78,6 +78,28 @@ class AdminPinGateUiTest {
     }
 
     @Test
+    fun setupRejectsShortAndMismatchedPins() {
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                AdminPinGate { Text("المحتوى المحمي") }
+            }
+        }
+        fields()[0].performTextInput("12")
+        fields()[1].performTextInput("12")
+        compose.onNodeWithText("حفظ").performClick()
+        compose.onNodeWithText("الرمز قصير — ٤ أرقام على الأقل").assertIsDisplayed()
+        compose.onNodeWithText("المحتوى المحمي").assertDoesNotExist()
+
+        fields()[0].performTextClearance()
+        fields()[1].performTextClearance()
+        fields()[0].performTextInput("1234")
+        fields()[1].performTextInput("9999")
+        compose.onNodeWithText("حفظ").performClick()
+        compose.onNodeWithText("الرمزان غير متطابقين").assertIsDisplayed()
+        compose.onNodeWithText("المحتوى المحمي").assertDoesNotExist()
+    }
+
+    @Test
     fun storeKeepsSaltedHashNotThePin() {
         AdminPinStore.setPin(context, "1234")
         val raw = context.getSharedPreferences("admin_gate", Context.MODE_PRIVATE)

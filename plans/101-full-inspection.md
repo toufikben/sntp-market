@@ -1,0 +1,169 @@
+# 101 — Full inspection ledger (every screen / button / feature, no exceptions)
+
+Owner order (2026-12-15): inspect EVERYTHING on GitHub emulator AND on the
+physical phone, with before/after screenshot evidence for each operation, in
+the public app AND the admin app. Fix anything wrong/missing. Phone protocol:
+one inspector at a time (foreground check first, wait for the other app to
+close, close ours after; >15 min unchanged screen = stuck).
+
+Evidence locations:
+- Emulator: instrumented tests (JVM assertions) + GitHub run reports.
+- Phone: screenshots saved under `evidence/phone-v15/` (before/after per flow).
+
+## A. Public app (`dz.sntp.market`)
+
+### A1. Boot + onboarding
+| # | Item | Emulator | Phone before/after |
+|---|---|---|---|
+| 1 | Cold launch, no crash (offline seed) | BootSmokeTest | Launch screenshot |
+| 2 | Onboarding pages 1-5 text | OnboardingUiTest | Page 1 shot |
+| 3 | Next / Back walk, Back absent page 1 | OnboardingUiTest | Next tap → page 2 shot |
+| 4 | Skip from any page → main | OnboardingUiTest + BootSmoke | Skip tap → Today shot |
+| 5 | Last page "start" finishes; privacy/no-account promise | OnboardingUiTest | Last page shot |
+
+### A2. Today tab
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 6 | Open verdict + office source (admin) | StatusCardUiTest | Today shot (live state) |
+| 7 | Closed verdict | StatusCardUiTest | — (state-dependent) |
+| 8 | Seed/unknown never claims open; usual hours labelled | StatusCardUiTest | Offline caveat shot if shown |
+| 9 | Weak consensus (<60%) reads unconfirmed | StatusCardUiTest | — |
+| 10 | Live countdown (Pro) / lock hint (free) tap → upgrade | StatusCardUiTest (both tiers) | Free: lock visible shot; tap → sheet shot. Pro (owner device if Pro): countdown shot |
+| 11 | Exact confidence % (Pro) / bucketed bar + Pro lock (free) | StatusCardUiTest | Free hero shot |
+| 12 | Detail rows: reason, source, updated stamp, caveats | StatusCardUiTest | Details shot |
+| 13 | Voter count (Pro) / trust-lock row (free) | StatusCardUiTest | Free details shot |
+| 14 | Share today (WhatsApp chooser intent) | — intent, phone-only | Tap share → chooser shot, back |
+| 15 | Vote open / vote closed buttons | VoteSectionUiTest (present/locked) | Guest tap → trader-required toast shot (no account write) |
+| 16 | Vote queued banner (pending>0) | VoteSectionUiTest | — |
+| 17 | My trader vote + cutoff hint | VoteSectionUiTest | Only if trader session on phone |
+| 18 | Toast banners (all VoteMessage kinds) | Mapping exhaustive in code | Toast after guest vote tap |
+
+### A3. Week tab
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 19 | 7 day rows, usual hours, today pill, notes | ShopsWeekHistoryUiTest (new) | Week tab shot |
+| 20 | Forecast summary block (status/voters/%/hours) + edit label | ShopsWeekHistoryUiTest (new) | If server has forecasts |
+| 21 | Add-forecast tap → dialog for that date; past days have no button | ShopsWeekHistoryUiTest (new) | Tap → dialog shot, cancel |
+| 22 | Ramadan advisory banner (seasonal) | — (date-gated) | Only in Ramadan |
+
+### A4. Dialogs (forecast / feedback / add-shop / claim)
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 23 | Forecast: open default, times fields, submit args | DialogsUiTest (new) | Open dialog shot, cancel (no submit on live) |
+| 24 | Forecast: closed hides times, submits closed/null | DialogsUiTest (new) | — |
+| 25 | Forecast: saved state, sending disabled, error banners | DialogsUiTest (new) | — |
+| 26 | Feedback: kind chips, text, submit args, cancel | DialogsUiTest (new) | Open, pick kind, cancel (no live submit) |
+| 27 | Feedback: sent state | DialogsUiTest (new) | — |
+| 28 | Add shop: fields, photo/location minis fire, submit args, blank→null | DialogsUiTest (new) | Open dialog shot, cancel |
+| 29 | Add shop: submitted state replaces form; claim mode names shop; invisible renders nothing | DialogsUiTest (new) | Claim from a shop → dialog shot, cancel |
+
+### A5. Shops tab + shop detail
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 30 | Search filter + clear icon restores | ShopsWeekHistoryUiTest (new) | Type query shot → filtered shot → clear shot |
+| 31 | Category chips filter/toggle; «الكل» | ShopsWeekHistoryUiTest (new) | Tap chip shot |
+| 32 | «محلاتي» chip (own shops only) | ShopsMineUiTest | If phone device owns shops |
+| 33 | Row tap opens detail | ShopsWeekHistoryUiTest (new) | Row tap → detail shot |
+| 34 | Locked phone: lock mini-action → rewarded dialog, not detail | ShopsWeekHistoryUiTest (new) + ShopDetail locked test | Tap «أظهر الرقم» → rewarded shot → cancel |
+| 35 | Rewarded dialog continue unlock / cancel | DialogsUiTest (new) | Continue → number shown shot (unlock persists) |
+| 36 | Pro row shows call/whatsapp instead of lock | ShopsWeekHistoryUiTest (new) | Owner device: if Pro |
+| 37 | Empty directory vs no-match states | ShopsWeekHistoryUiTest (new) | Search nonsense shot |
+| 38 | Add-shop header action | ShopsWeekHistoryUiTest (new) | Tap → dialog (see 28) |
+| 39 | Detail: back button | ShopDetail tests (new) | Back → list shot |
+| 40 | Detail: verified pill, description, photo | ShopDetail (render) | Detail shot |
+| 41 | Detail: call button (unlocked/Pro) | Presence asserted; intent phone-only | Tap → dialer shot, back (no call placed) |
+| 42 | Detail: WhatsApp button | Presence asserted; intent phone-only | Tap → WhatsApp shot, back |
+| 43 | Detail: directions (geo: → OSM fallback) | Presence asserted; intent phone-only | Tap → maps/OSM shot, back |
+| 44 | Detail: copy coords (+confirmation) | ShopsWeekHistoryUiTest/Dialogs copy tap | Tap → feedback shot |
+| 45 | Detail: claim button → claim dialog | ShopDetail tests (new) | Tap → dialog shot, cancel |
+| 46 | Detail owner card: request ad (manual) | ShopDetailAdRequestUiTest | Own shop only; tap → toast (creates pending request; reject in admin after) OR button-presence shot if no own shop |
+| 47 | Detail owner card: free boost claim (Pro) / used receipt / free Pro hint | ShopDetailAdRequestUiTest (3 new tests) | Presence shot only — do NOT spend owner's real monthly claim |
+| 48 | Detail owner card: paid boosts with Play prices / hidden without | ShopDetailAdRequestUiTest | Presence shot (prices now live in Play) |
+| 49 | Detail owner card: delete + confirm dialog (cancel path) | ShopDetailAdRequestUiTest | Tap delete → confirm shot → cancel (never confirm on live shop) |
+| 50 | Sponsor slot under shops (free only, slot 1) | Code-gated in MainScreen | Shops tab bottom shot |
+
+### A6. History tab
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 51 | Month grid, legend, weekday header, today frame | ShopsWeekHistoryUiTest (cached test) | History tab shot |
+| 52 | Older/newer arrows: bounds (floor = prev month), disabled states | ShopsWeekHistoryUiTest (new) | Tap older → month changes shot; tap newer back |
+| 53 | Empty month / not-configured / offline / cached banners | ShopsWeekHistoryUiTest (new) | State-dependent shot |
+| 54 | Sponsor slot (free only, slot 2) | Code-gated | History bottom shot |
+
+### A7. Ads (offers) tab
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 55 | VIP badge + «إعلان مدفوع» on every card | AdsScreenUiTest | Offers tab shot (if live ads exist) |
+| 56 | Card title/phone/description/image | AdsScreenUiTest | Card shot |
+| 57 | Card actions: call / WhatsApp / website / directions / copy coords | Presence (AdsScreen render) | Tap each safe one (copy coords + directions); call/whatsapp open external apps → back |
+| 58 | Empty state + «اطلب عرضاً» → AdvertiseDialog | AdsScreenUiTest | Empty shot or book tap |
+| 59 | Advertise dialog: WhatsApp/email buttons (constants set), cancel | DialogsUiTest (new) | Open shot; cancel (do not open external chat) |
+| 60 | Unreachable (offline) ≠ empty; refresh button | AdsScreenUiTest | Airplane-mode refresh? (skip: needs network toggle; emulator covers) |
+| 61 | «أعلن هنا» mini action (non-empty list) | AdsScreen render | Shot if ads exist |
+
+### A8. Settings (page over tabs)
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 62 | Back button closes settings | SettingsUiTest (new) | Open settings → back shot |
+| 63 | Notify switch fires; hour label; free for all tiers | SettingsUiTest (new) | Toggle shot (restore after) |
+| 64 | Theme segmented (system/light/dark) fires + applies | SettingsUiTest (new) | Tap dark → dark shot; restore system |
+| 65 | Battery row «فتح» → system settings intent | SettingsUiTest (new) | Tap → battery settings shot, back |
+| 66 | Privacy row «فتح» → privacy URL | SettingsUiTest (new) | Tap → browser shot, back |
+| 67 | Reputation row (score/180 + bar + desc) | SettingsUiTest render | Settings shot |
+| 68 | Plan row free → upgrade mini-action; Pro → current pill | SettingsUiTest (new tap) | Settings shot (phone tier) |
+| 69 | Feedback row → feedback dialog | SettingsUiTest (new) | Tap → dialog shot, cancel |
+| 70 | About/version/disclaimer text | SettingsUiTest render | Settings bottom shot |
+| 71 | Delete account row → confirm dialog; cancel path | SettingsUiTest (new tap) | Tap row → confirm shot → cancel (never confirm) |
+| 72 | StoreLinkCard open/copy (in settings) | Render only | Presence shot; copy tap safe, open → Play Store shot/back |
+| 73 | Trader block guest: register button + login entry | TraderAccountUiTest | Settings trader block shot |
+| 74 | Trader dialog: email/password fields, submit enable rules (@ + ≥6), forgot (login mode), cancel | TraderAccountUiTest (display) + validation logic read | Open register shot; type invalid → submit disabled shot; cancel. Do NOT register a real account on owner's phone without owner say-so |
+| 75 | Trader pending: resend + logout; verified: email + logout | TraderAccountUiTest | State-dependent |
+
+### A9. Upgrade sheet + billing surfaces
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 76 | Both plans + Play prices, fully expanded sheet | UpgradeSheetUiTest (fixed) | Open via plan row → sheet shot |
+| 77 | Buy buttons disabled without Play offers / already-Pro caption logic | UpgradeCaptionTest (JVM) + sheet render | Free phone: buttons state shot (do NOT purchase) |
+| 78 | Boutique never offered | UpgradeSheetUiTest | Sheet shot |
+
+### A10. System surfaces
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 79 | Morning notification (worker) | Worker logic (no UI test) | Observe/lock-screen if fires during session; else code-verified |
+| 80 | State-change notification | notifyStateChange logic | Same |
+| 81 | Notification permission ask (API33+) flow | — | Fresh-install only; phone already answered → settings toggle path (63) |
+| 82 | Widget (if configured on phone) | — | Home-screen widget shot if present |
+| 83 | Dark mode rendering | Theme applies (64) | Dark shot (64) |
+| 84 | 200% font scale stacking | StatusCardUiTest | System font-size change is owner's setting — skip on phone, emulator-covered |
+| 85 | Market switcher (top bar, only if >1 market) | TopBar render | Shot; single-market shows name only |
+| 86 | Bottom bar 5 tabs switching | BootSmoke walks main | Tap each tab → shot (covered by tab shots above) |
+
+## B. Admin app (`dz.sntp.market.admin`, sideload only)
+
+| # | Item | Emulator | Phone |
+|---|---|---|---|
+| 87 | PIN gate setup (first launch, twice, mismatch/short errors) | AdminPinGateUiTest (+new error tests) | Enter-mode expected on owner's phone (PIN set earlier, unknown to agent) — screenshot gate shot; do NOT brute force |
+| 88 | PIN unlock wrong → error stays locked; right → content | AdminPinGateUiTest | Only if owner provides PIN time; else gate-presence shot |
+| 89 | Store keeps salted hash not PIN | AdminPinGateUiTest (JVM-ish unit in androidTest) | — |
+| 90 | Queue section title + pending request cards (img/title/days/phone) | AdminQueueUiTest | Ads tab top shot (if pending exist) |
+| 91 | Activate fires request id | AdminQueueUiTest | Only on a real pending request IF owner approves that exact ad; else presence shot |
+| 92 | Reject fires own id (not neighbour's) | AdminQueueUiTest (new) | Same caution as 91; use the test-created pending request from A46 if created |
+| 93 | Empty queue: no section, change-PIN still offered | AdminQueueUiTest | Ads tab shot |
+| 94 | Change PIN: open dialog, short error, mismatch error, dialog stays open | AdminQueueUiTest (new) | Open dialog shot, cancel (do not change owner's PIN) |
+| 95 | Public flavor absence: no queue/PIN UI in store build | PublicAdminAbsenceUiTest (androidTestPublic) | Public app ads tab has no admin section — shot |
+
+## C. Server paths exercised live on phone (safe, reversible)
+- Guest vote tap → trader-required refusal (no write).
+- Add-shop dialog open/cancel (no submit on live without owner approval; submit+delete only if owner approves a test shop).
+- Request-ad on own shop creates ONE pending request (owner queue) → reject it in admin = full loop proof, then gone.
+- Free boost: NEVER claim on owner's real account during inspection (spends the month + publishes a live ad); button-state verification only.
+- Delete shop: confirm dialog cancel only.
+- Delete account: confirm dialog cancel only.
+- Purchases: never buy; license testers now include all owner lists (set 2026-12-15) so a future owner test purchase is free — not performed here.
+
+## D. Execution order
+1. Emulator: compile new tests → push → GitHub Emulator UI (public) + Admin build (admin) green.
+2. Phone (when idle per protocol): install staged APKs (public first), run A1-A10 with before/after screenshots, close public app.
+3. Install admin APK, run B87-B95 (gate shot; queue shots), close admin app BEFORE any code edit.
+4. Fix any defect found → close phone app → edit → push → CI green → reinstall → re-verify affected rows.
+5. Ledger outcomes recorded here per row (PASS/FAIL/skip-reason) + audit session entry.

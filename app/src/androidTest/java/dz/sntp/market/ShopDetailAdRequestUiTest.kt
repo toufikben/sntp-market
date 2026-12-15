@@ -3,6 +3,7 @@ package dz.sntp.market
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -206,6 +207,68 @@ class ShopDetailAdRequestUiTest {
             }
         }
         compose.onNodeWithText("فعّل إعلان السوق المجاني", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun backButtonFiresOnBack() {
+        var backs = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(shop = shop, onBack = { backs++ })
+            }
+        }
+        compose.onNodeWithContentDescription("رجوع").performClick()
+        assertEquals(1, backs)
+    }
+
+    @Test
+    fun claimButtonFiresOnClaim() {
+        var claims = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(shop = shop, onBack = {}, onClaim = { claims++ })
+            }
+        }
+        compose.onNodeWithText("ادّعِ ملكية المحل").performScrollTo().performClick()
+        assertEquals(1, claims)
+    }
+
+    @Test
+    fun lockedDetailHidesTheNumberAndUnlockFires() {
+        var unlocks = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    unlocked = false,
+                    onUnlock = { unlocks++ },
+                )
+            }
+        }
+        // The number must not be reachable from the detail page when locked:
+        // opening the card is not a way around the rewarded unlock.
+        compose.onNodeWithText("0550123456", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("أظهر الرقم").performScrollTo().performClick()
+        assertEquals(1, unlocks)
+    }
+
+    @Test
+    fun unlockedDetailShowsNumberWhatsAppDirectionsAndCopy() {
+        val withWa = shop.copy(whatsapp = "+213550123456")
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(shop = withWa, onBack = {}, unlocked = true)
+            }
+        }
+        compose.onNodeWithText("0550123456", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("واتساب").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("الاتجاهات").performScrollTo().assertIsDisplayed()
+        // Copy-to-clipboard is the one action button safe to tap in a test:
+        // it writes the clipboard and (pre-API33) toasts, nothing external.
+        compose.onNodeWithText("نسخ الموقع").performScrollTo().performClick()
+        compose.onNodeWithText("نسخ الموقع").assertIsDisplayed()
     }
 
     @Test
