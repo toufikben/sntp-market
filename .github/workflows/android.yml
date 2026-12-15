@@ -44,6 +44,12 @@ jobs:
       - name: Unit tests
         run: ./gradlew testPublicDebugUnitTest testAdminDebugUnitTest --stacktrace
 
+      # Instrumented-test sources compile here even when the emulator pool is
+      # down (adb/EGL boot failures): a test-code typo must fail CI in minutes,
+      # not hide behind infra flakes in the emulator workflow.
+      - name: Compile instrumented tests (both flavors)
+        run: ./gradlew :app:compilePublicDebugAndroidTestKotlin :app:compileAdminDebugAndroidTestKotlin --stacktrace
+
       - name: Assemble debug APK
         run: ./gradlew assemblePublicDebug --stacktrace
 
