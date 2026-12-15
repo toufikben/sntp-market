@@ -961,3 +961,12 @@ _(Correction to the session-46 entry above: docs/privacy.html has NOT been updat
 3. Create one confirmed trader test account (owner email) for the reviewer note; update Data safety (account creation = Yes, email collected) and the sign-in details note at submission time.
 4. Custom SMTP in Supabase Auth settings when confirmation volume outgrows the default mailer.
 5. Closed testing: 12 tester emails (alpha track ready with v14 draft), then production decision.
+
+## Session 48 - consumable boost products created via API; Console UI items remain for owner (2026-12-15)
+
+| # | Item | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 218 | **Boost products live in Play Console** (`ad_market_7d` DZD 1000 anchor, `ad_national_7d` DZD 2500, 174 regions each, ACTIVE purchase options). Created via Developer API (`play_publish.py create-boosts`, play.yml stage=products) after the Console pricing UI proved unreliable in this browser session. Two API iterations fixed from error text: regional prices are Money objects (not priceMicros), patch requires updateMask, en listing unsupported (ar default only). | P1 | Upsert via PATCH allowMissing; re-runnable for price changes. | Dry-run run 49505495852 (174 regions both); real run 49506962970 success: `created/updated ad_market_7d`, `created/updated ad_national_7d`. Buttons in-app appear automatically once Play returns prices to the device. |
+| 219 | **License testing + declarations NOT done from this session:** Play Console SPA repeatedly wedged in the automation browser (loading shell, unresponsive tabs, session expiry to the wrong org). No changes were made blindly. | P2 | Owner steps (minutes): Manage account -> License testing -> add owner email; at submission: Data safety account-creation = Yes + email collected, sign-in note gains the trader test-account flow. | Attempts logged; products/deploys above were done via API precisely to avoid this surface. |
+
+**Phone state:** public debug (fixed) + SNTP Admin installed and closed; device handed back. Purchase test awaits license-tester enrolment + the two new products (now live).
