@@ -2403,7 +2403,7 @@ create or replace view public.shops_public
 with (security_invoker = on) as
 select
     s.id, s.market_slug, s.name, s.category, s.phone, s.whatsapp,
-    s.is_verified, s.verified_owner, s.shop_number, s.keyboard,
+    s.is_verified, s.verified_owner, s.shop_number,
     s.lat, s.lng, s.description_ar, s.description_fr, s.image_path,
     s.tags, s.active, s.owner_id,
     (

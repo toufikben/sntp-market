@@ -1,5 +1,6 @@
 package dz.sntp.market.data.auth
 
+import dz.sntp.market.data.remote.ApiException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -175,10 +176,31 @@ class AuthManagerTest {
     }
 
     @Test
-    fun `failed refresh falls back to a new anonymous identity`() = runBlocking {
+    fun `transient refresh failure keeps the identity instead of replacing it`() = runBlocking {
+        // A timeout/5xx says nothing about the refresh token. The old code
+        // cleared it on ANY failure and minted a new anonymous user, which
+        // silently stranded a trader's reputation, role and forecasts
+        // behind a brand-new identity because the signal blinked once.
         val api = FakeApi(
             signInResponse = { Result.success(session("new-jwt", "r9")) },
-            refreshResponse = { Result.failure(IllegalStateException("expired")) },
+            refreshResponse = { Result.failure(IllegalStateException("timeout")) },
+        )
+        val store = FakeStore(token = null, refresh = "live-refresh")
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        val result = mgr.ensureIdentity()
+
+        assertTrue(result.isFailure)
+        assertEquals(0, api.signInCalls)
+        assertEquals("live-refresh", store.refresh)
+        assertNull(store.token)
+    }
+
+    @Test
+    fun `permanently rejected refresh falls back to a new anonymous identity`() = runBlocking {
+        val api = FakeApi(
+            signInResponse = { Result.success(session("new-jwt", "r9")) },
+            refreshResponse = { Result.failure(ApiException(400, "invalid refresh token")) },
         )
         val store = FakeStore(token = null, refresh = "dead-refresh")
         val mgr = AuthManager(api, store, anonKey = "anon-key")
