@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Delete
@@ -80,6 +81,14 @@ fun ShopDetailScreen(
     boostPrices: Map<String, String> = emptyMap(),
     /** Starts the Play purchase flow for a boost SKU. */
     onBuyBoost: ((String) -> Unit)? = null,
+    /** Active Pro gets one automatic free market ad per month (server grants it). */
+    isPro: Boolean = false,
+    /** This month's free boost is already spent - on this shop or another. */
+    freeBoostClaimed: Boolean = false,
+    /** Spends the monthly free boost on this shop. Null hides the action. */
+    onClaimFreeBoost: (() -> Unit)? = null,
+    /** Free-tier hint tap: opens the upgrade sheet. Null hides the hint. */
+    onFreeBoostProRequired: (() -> Unit)? = null,
     /** Permanently deletes this shop (owner only, server re-checks). Null hides it. */
     onDeleteShop: (() -> Unit)? = null,
 ) {
@@ -314,9 +323,12 @@ fun ShopDetailScreen(
             }
         }
 
-        if (ownShop && (onRequestAd != null || onBuyBoost != null || onDeleteShop != null)) {
+        if (ownShop && (onRequestAd != null || onBuyBoost != null || onDeleteShop != null ||
+                onClaimFreeBoost != null || onFreeBoostProRequired != null)) {
             Spacer(Modifier.height(12.dp))
             SntpCard {
+                val freeBoostShown = (isPro && onClaimFreeBoost != null) ||
+                    (!isPro && onFreeBoostProRequired != null)
                 onRequestAd?.let { request ->
                     SntpButton(
                         text = stringResource(R.string.ad_request_shop),
@@ -326,11 +338,44 @@ fun ShopDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                // The monthly free boost: automatic for active Pro - the server
+                // checks the entitlement and publishes the campaign itself, so
+                // nothing waits for the owner. One grant per month (any shop);
+                // after it is spent the button stays as a disabled receipt.
+                if (isPro && onClaimFreeBoost != null) {
+                    if (onRequestAd != null) Spacer(Modifier.height(10.dp))
+                    if (freeBoostClaimed) {
+                        SntpButton(
+                            text = stringResource(R.string.ad_free_boost_used),
+                            icon = Icons.Filled.CheckCircle,
+                            onClick = {},
+                            enabled = false,
+                            style = SntpButtonStyle.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        SntpButton(
+                            text = stringResource(R.string.ad_free_boost_claim),
+                            icon = Icons.Filled.Star,
+                            onClick = onClaimFreeBoost,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else if (!isPro && onFreeBoostProRequired != null) {
+                    if (onRequestAd != null) Spacer(Modifier.height(10.dp))
+                    SntpButton(
+                        text = stringResource(R.string.ad_free_boost_pro),
+                        icon = Icons.Filled.Lock,
+                        onClick = onFreeBoostProRequired,
+                        style = SntpButtonStyle.Ghost,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 // Instant Play boosts (7 days, consumable): shown only when
                 // Play returned real prices for this device's country.
                 onBuyBoost?.let { buy ->
                     boostPrices[dz.sntp.market.data.billing.BillingManager.SKU_AD_MARKET_7D]?.let { price ->
-                        if (onRequestAd != null) Spacer(Modifier.height(10.dp))
+                        if (onRequestAd != null || freeBoostShown) Spacer(Modifier.height(10.dp))
                         SntpButton(
                             text = stringResource(R.string.ad_boost_buy_market, price),
                             icon = Icons.Filled.Star,

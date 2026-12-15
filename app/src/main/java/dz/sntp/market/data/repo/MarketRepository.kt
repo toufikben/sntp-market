@@ -636,6 +636,39 @@ class MarketRepository(
         return postFunction("admin-ads", "{\"action\":\"activate\",\"id\":$id}", session)
     }
 
+    /**
+     * Claims this month's automatic free market boost for an active Pro
+     * subscriber. The server checks the entitlement itself and publishes the
+     * 7-day campaign in the same call - no owner activation step. A replay
+     * (already claimed this month, on this or another shop) still answers
+     * success with `"replay":true`.
+     */
+    suspend fun claimFreeBoost(shopId: String, session: String?): Result<String> {
+        if (!isConfigured) return Result.failure(IllegalStateException("not configured"))
+        if (session.isNullOrBlank()) return Result.failure(IllegalStateException("no session"))
+        require(shopId.matches(Regex("[A-Za-z0-9_-]+"))) { "bad shop id" }
+        val body = "{\"shop_id\":\"$shopId\"}"
+        return postFunction("claim-free-boost", body, session)
+    }
+
+    /**
+     * Whether this month's free boost was already spent. RLS scopes the read
+     * to the caller's own claim row; the period is the Africa/Algiers
+     * calendar month, the same key the server grants on. Any failure reads
+     * as "not claimed" - the claim call itself is the authority, and it
+     * replays instead of double-granting.
+     */
+    suspend fun freeBoostClaimedThisMonth(session: String?): Boolean {
+        if (!isConfigured || session.isNullOrBlank()) return false
+        val period = LocalDate.now(MarketTime.ZONE)
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM"))
+        val body = client.get(
+            "free_boost_claims?period=eq.$period&select=campaign_id&limit=1",
+            session,
+        ).getOrNull() ?: return false
+        return body.isNotBlank() && body.trim() != "[]"
+    }
+
     suspend fun rejectAdRequest(id: Long, session: String?): Result<String> {
         if (!isConfigured || session.isNullOrBlank()) {
             return Result.failure(IllegalStateException("unavailable"))

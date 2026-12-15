@@ -36,7 +36,7 @@ jobs:
       - name: Apply migrations (Management API SQL)
         if: ${{ inputs.step == 'migration' || inputs.step == 'all' }}
         run: |
-          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql supabase/admin/add-trader-scoring.sql supabase/admin/add-shop-delete.sql supabase/admin/add-live-trader-tally.sql; do
+          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql supabase/admin/add-trader-scoring.sql supabase/admin/add-shop-delete.sql supabase/admin/add-live-trader-tally.sql supabase/admin/add-free-boost.sql; do
             echo "applying $f"
             payload=$(jq -Rs '{query: .}' "$f")
             curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
@@ -57,7 +57,7 @@ jobs:
       - name: Deploy link-email and trader-vote
         if: ${{ inputs.step == 'functions' || inputs.step == 'all' }}
         run: |
-          supabase functions deploy link-email trader-vote vote verify-purchase rtdn submit-shop request-ad --project-ref "$PROJECT_REF" --yes
+          supabase functions deploy link-email trader-vote vote verify-purchase rtdn submit-shop request-ad claim-free-boost --project-ref "$PROJECT_REF" --yes
 
       - name: Verify (read-only)
         run: |
@@ -81,7 +81,7 @@ jobs:
             -d "{\"query\": $(printf '%s' "$q" | jq -Rs .)}"
           echo
           echo "--- functions answer 401 without auth (deployed, gate intact) ---"
-          for fn in link-email trader-vote; do
+          for fn in link-email trader-vote claim-free-boost; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/functions/v1/$fn" -H "Content-Type: application/json" -d '{}')
             echo "$fn -> HTTP $code"
           done

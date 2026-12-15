@@ -567,6 +567,10 @@ private fun MainContent(
                     ownShop = shop.ownerDevice != null &&
                         shop.ownerDevice == ui.myDeviceId,
                     onRequestAd = { vm.requestAd(shop.id) },
+                    isPro = ui.isPro,
+                    freeBoostClaimed = ui.freeBoostClaimed,
+                    onClaimFreeBoost = { vm.claimFreeBoost(shop.id) },
+                    onFreeBoostProRequired = { vm.setShowUpgrade(true) },
                     boostPrices = ui.prices.filterKeys {
                         it in dz.sntp.market.data.billing.BillingManager.ONE_TIME_SKUS
                     },
@@ -842,7 +846,7 @@ private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(10.dp))
-        StatusCard(ui)
+        StatusCard(ui, onProRequired = { vm.setShowUpgrade(true) })
         Spacer(Modifier.height(14.dp))
         DetailRows(ui)
         Spacer(Modifier.height(14.dp))
@@ -1086,6 +1090,10 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.AD_REQUESTED -> R.string.ad_request_sent
         VoteMessage.AD_REQUEST_PENDING -> R.string.ad_request_pending
         VoteMessage.AD_REQUEST_FAILED -> R.string.ad_request_failed
+        VoteMessage.FREE_BOOST_GRANTED -> R.string.free_boost_granted
+        VoteMessage.FREE_BOOST_ALREADY -> R.string.free_boost_already
+        VoteMessage.FREE_BOOST_PRO_REQUIRED -> R.string.free_boost_pro_required
+        VoteMessage.FREE_BOOST_FAILED -> R.string.free_boost_failed
         VoteMessage.VOTE_CLOSED -> R.string.vote_window_closed
         VoteMessage.DAY_SETTLED -> R.string.vote_settled
         VoteMessage.TRADER_REQUIRED -> R.string.trader_required_toast
@@ -1109,6 +1117,14 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.AD_REQUEST_PENDING ->
             Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
         VoteMessage.AD_REQUEST_FAILED ->
+            Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
+        VoteMessage.FREE_BOOST_GRANTED ->
+            Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
+        VoteMessage.FREE_BOOST_ALREADY ->
+            Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.FREE_BOOST_PRO_REQUIRED ->
+            Triple(Icons.Filled.Star, SntpColors.AmberDark, SntpColors.Amber.copy(alpha = 0.16f))
+        VoteMessage.FREE_BOOST_FAILED ->
             Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
         VoteMessage.VOTE_CLOSED ->
             Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)

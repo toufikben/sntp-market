@@ -2294,3 +2294,22 @@ $$;
 
 revoke all on function public.delete_my_shop(text) from public;
 grant execute on function public.delete_my_shop(text) to authenticated;
+
+-- free_boost_claims: one free 7-day market ad per month for active Pro (migration 0010).
+create table if not exists public.free_boost_claims (
+    user_id     uuid not null references auth.users(id) on delete cascade,
+    period      text not null,
+    shop_id     text not null references public.shops(id) on delete cascade,
+    campaign_id bigint references public.ad_campaigns(id) on delete set null,
+    created_at  timestamptz not null default now(),
+    primary key (user_id, period)
+);
+
+alter table public.free_boost_claims enable row level security;
+
+drop policy if exists free_boost_claims_own_read on public.free_boost_claims;
+create policy free_boost_claims_own_read on public.free_boost_claims
+    for select to authenticated
+    using (auth.uid() = user_id or public.is_admin());
+
+grant select on public.free_boost_claims to authenticated;

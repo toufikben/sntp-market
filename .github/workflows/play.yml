@@ -175,7 +175,7 @@ jobs:
             ${MAPPING:+--mapping "$MAPPING"} \
             --track "${{ inputs.track }}" \
             --status "${{ inputs.release_status }}" \
-            --release-name "0.1.9" \
+            --release-name "0.1.10" \
             --retain-existing \
             --release-notes-file ar=store/listing/ar/whats_new.txt \
             --release-notes-file fr-FR=store/listing/fr/whats_new.txt \

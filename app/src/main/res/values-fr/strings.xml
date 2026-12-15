@@ -145,12 +145,12 @@
 
     <string name="upgrade_title">Passer à Pro</string>
     <string name="upgrade_promo">Les 500 premiers utilisateurs obtiennent Pro à vie, gratuitement.</string>
-    <string name="upgrade_free_note">L\'offre gratuite couvre l\'état du jour, l\'horaire et l\'historique.</string>
+    <string name="upgrade_free_note">L\'offre gratuite couvre l\'état du jour, l\'horaire, l\'historique et les alertes de changement d\'état.</string>
     <string name="plan_pro_monthly">Pro mensuel</string>
     <string name="plan_pro_yearly">Pro annuel</string>
     <string name="plan_pro_monthly_price">1 000 DZD / mois</string>
     <string name="plan_pro_yearly_price">9 000 DZD / an</string>
-    <string name="plan_pro_features">Sans sponsoring · numéros des boutiques · WhatsApp direct</string>
+    <string name="plan_pro_features">Sans sponsoring · numéros des boutiques · WhatsApp direct · pub marché gratuite chaque mois · compte à rebours et confiance détaillée</string>
     <string name="upgrade_buy">S\'abonner</string>
     <string name="upgrade_unavailable">Le paiement Google Play n\'est pas encore activé pour cette version.</string>
     <string name="upgrade_current">Votre offre</string>
@@ -323,4 +323,13 @@
     <string name="ad_request_sent">Demande envoyée — visible après accord et paiement</string>
     <string name="ad_request_pending">Une demande est déjà en cours pour ce magasin</string>
     <string name="ad_request_failed">Envoi impossible. Vérifiez la connexion et réessayez</string>
+    <string name="ad_free_boost_claim">Activer la pub marché gratuite de ce mois</string>
+    <string name="ad_free_boost_used">Pub gratuite de ce mois utilisée</string>
+    <string name="ad_free_boost_pro">Pub marché gratuite chaque mois avec Pro</string>
+    <string name="free_boost_granted">Activée : votre pub gratuite est visible 7 jours dans l\'onglet Offres</string>
+    <string name="free_boost_already">Crédit du mois déjà activé — pour ce magasin ou un autre</string>
+    <string name="free_boost_pro_required">La pub gratuite mensuelle est réservée aux abonnés Pro</string>
+    <string name="free_boost_failed">Activation impossible. Vérifiez la connexion et réessayez</string>
+    <string name="pro_countdown_locked">Compte à rebours en direct avec Pro</string>
+    <string name="pro_trust_locked">Confiance détaillée et nombre de votants avec Pro</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dz.sntp.market.data.model.Freshness
@@ -59,16 +60,26 @@ class StatusCardUiTest {
         freshness = freshness,
     )
 
-    private fun render(state: MarketState) {
+    private fun render(
+        state: MarketState,
+        isPro: Boolean = false,
+        onProRequired: (() -> Unit)? = null,
+    ) {
+        val ui = UiState(state = state, loading = false, configured = true, isPro = isPro)
         compose.setContent {
             SntpTheme(darkTheme = false) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusCard(UiState(state = state, loading = false, configured = true))
-                    DetailRows(UiState(state = state, loading = false, configured = true))
+                    StatusCard(ui, onProRequired = onProRequired)
+                    DetailRows(ui)
                 }
             }
         }
     }
+
+    /** A confirmed closing time two hours from now in Algiers, so a live countdown exists. */
+    private fun futureClose(): String =
+        java.time.LocalTime.now(java.time.ZoneId.of("Africa/Algiers")).plusHours(2)
+            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
 
     @Test
     fun adminOverrideReadsOpenAndSaysTheMarketOfficeSaidSo() {
@@ -110,6 +121,54 @@ class StatusCardUiTest {
         )
         compose.onNodeWithText("السوق مفتوح").assertIsDisplayed()
         compose.onNodeWithText("المصدر: تصويت التجار").assertIsDisplayed()
+    }
+
+    /**
+     * The free tier keeps the verdict and its source, but the detailed trust
+     * (exact percentage, voter count) and the live countdown are Pro. The
+     * lock hints say so where the detail would have been - and tapping one
+     * opens the upgrade sheet.
+     */
+    @Test
+    fun freeUserSeesVerdictSourceAndLockHintsButNotTheDetails() {
+        var upgrades = 0
+        render(
+            state(
+                MarketStatus.OPEN, Source.TRADERS,
+                confidence = 0.8, reporters = 4,
+                opens = "05:00", closes = futureClose(),
+            ),
+            onProRequired = { upgrades++ },
+        )
+        compose.onNodeWithText("السوق مفتوح").assertIsDisplayed()
+        compose.onNodeWithText("المصدر: تصويت التجار").assertIsDisplayed()
+        // No exact figure, no voter count, no live countdown for free.
+        compose.onNodeWithText("80%", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("تاجراً أكّدوا", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("يغلق بعد", substring = true).assertDoesNotExist()
+        // The locks explain what is held back, and they open the upgrade.
+        compose.onNodeWithText("العدّ التنازلي الحي في Pro").assertIsDisplayed()
+        compose.onNodeWithText("نسبة الثقة مفصّلة وعدد المصوّتين في Pro")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("العدّ التنازلي الحي في Pro").performScrollTo().performClick()
+        org.junit.Assert.assertEquals(1, upgrades)
+    }
+
+    @Test
+    fun proUserSeesExactConfidenceCountAndLiveCountdown() {
+        render(
+            state(
+                MarketStatus.OPEN, Source.TRADERS,
+                confidence = 0.8, reporters = 4,
+                opens = "05:00", closes = futureClose(),
+            ),
+            isPro = true,
+        )
+        compose.onNodeWithText("80%", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("4 تاجراً أكّدوا").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("يغلق بعد", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("العدّ التنازلي الحي في Pro").assertDoesNotExist()
+        compose.onNodeWithText("نسبة الثقة مفصّلة", substring = true).assertDoesNotExist()
     }
 
     /**

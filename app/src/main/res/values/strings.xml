@@ -178,12 +178,12 @@
     <!-- Upgrade + sponsors -->
     <string name="upgrade_title">الترقية إلى Pro</string>
     <string name="upgrade_promo">أول 500 مستخدم يحصلون على Pro مدى الحياة، مجاناً.</string>
-    <string name="upgrade_free_note">الخطة المجانية تشمل حالة اليوم والجدول والسجل.</string>
+    <string name="upgrade_free_note">الخطة المجانية تشمل حالة اليوم والجدول والسجل وإشعارات تغيّر الحالة.</string>
     <string name="plan_pro_monthly">Pro شهري</string>
     <string name="plan_pro_yearly">Pro سنوي</string>
     <string name="plan_pro_monthly_price">1000 دج / شهر</string>
     <string name="plan_pro_yearly_price">9000 دج / سنة</string>
-    <string name="plan_pro_features">بلا رعاية · أرقام المحلات · واتساب مباشر</string>
+    <string name="plan_pro_features">بلا رعاية · أرقام المحلات · واتساب مباشر · إعلان سوق مجاني كل شهر · عدّاد حي وتفاصيل ثقة</string>
     <string name="upgrade_buy">اشتراك</string>
     <string name="upgrade_unavailable">الدفع عبر Google Play لم يُفعّل لهذا الإصدار بعد.</string>
     <string name="upgrade_current">خطتك الحالية</string>
@@ -357,4 +357,13 @@
     <string name="ad_request_sent">وصل طلبك — سيظهر بعد موافقة الإدارة واستلام الدفع</string>
     <string name="ad_request_pending">لديك طلب قيد المراجعة لهذا المحل حالياً</string>
     <string name="ad_request_failed">تعذّر إرسال الطلب. تحقق من اتصالك وحاول مجدداً</string>
+    <string name="ad_free_boost_claim">فعّل إعلان السوق المجاني لهذا الشهر</string>
+    <string name="ad_free_boost_used">استُخدم إعلان هذا الشهر المجاني</string>
+    <string name="ad_free_boost_pro">إعلان سوق مجاني كل شهر مع Pro</string>
+    <string name="free_boost_granted">مُفعّل: إعلانك المجاني ظهر في تبويب العروض لمدة ٧ أيام</string>
+    <string name="free_boost_already">رصيد هذا الشهر مُفعّل مسبقاً — لمحلك هذا أو محل آخر</string>
+    <string name="free_boost_pro_required">الإعلان المجاني الشهري لمشتركي Pro</string>
+    <string name="free_boost_failed">تعذّر تفعيل الإعلان المجاني. تحقق من اتصالك وحاول مجدداً</string>
+    <string name="pro_countdown_locked">العدّ التنازلي الحي في Pro</string>
+    <string name="pro_trust_locked">نسبة الثقة مفصّلة وعدد المصوّتين في Pro</string>
 </resources>

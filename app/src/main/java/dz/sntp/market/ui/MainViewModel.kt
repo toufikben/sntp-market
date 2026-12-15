@@ -96,6 +96,10 @@ data class UiState(
      * alone cannot say which row is the active one.
      */
     val activeSku: String? = null,
+    /** This month's automatic Pro free boost is already spent (any shop). */
+    val freeBoostClaimed: Boolean = false,
+    /** The free-boost claim is on the wire; the button must not fire twice. */
+    val freeBoostBusy: Boolean = false,
     val unlockedShops: Set<String> = emptySet(),
     val tab: Int = 0,
     val markets: List<dz.sntp.market.data.model.MarketInfo> = emptyList(),
@@ -842,14 +846,55 @@ class MainViewModel : ViewModel() {
 
     private suspend fun refreshTraderState() {
         val (email, confirmed) = app.auth.traderClaims()
-        val trader = if (email != null && confirmed) {
+        val (trader, boostClaimed) = if (email != null && confirmed) {
             val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
-            repo.loadIsTrader(s)
+            // The free boost is a trader+Pro grant; only a confirmed trader
+            // can hold a claim row, so only ask for a confirmed trader.
+            repo.loadIsTrader(s) to repo.freeBoostClaimedThisMonth(s)
         } else {
-            false
+            false to false
         }
         _ui.update {
-            it.copy(traderEmail = email, traderConfirmed = confirmed, isTrader = trader)
+            it.copy(
+                traderEmail = email,
+                traderConfirmed = confirmed,
+                isTrader = trader,
+                freeBoostClaimed = boostClaimed,
+            )
+        }
+    }
+
+    /**
+     * Spends this month's automatic Pro free boost on [shopId]. The server
+     * checks the entitlement and publishes the 7-day campaign in the same
+     * call - nothing waits for the owner. A replay (already spent this
+     * month) is still a success answer; it just must not promise a second ad.
+     */
+    fun claimFreeBoost(shopId: String) {
+        if (_ui.value.freeBoostBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(freeBoostBusy = true) }
+            try {
+                val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+                val result = repo.claimFreeBoost(shopId, session)
+                val body = result.getOrNull().orEmpty()
+                val granted = result.isSuccess && body.contains("\"granted\"")
+                val message = when {
+                    granted && body.contains("\"replay\"") -> VoteMessage.FREE_BOOST_ALREADY
+                    granted -> VoteMessage.FREE_BOOST_GRANTED
+                    result.exceptionOrNull()?.message.orEmpty().contains("pro required") ->
+                        VoteMessage.FREE_BOOST_PRO_REQUIRED
+                    else -> VoteMessage.FREE_BOOST_FAILED
+                }
+                if (granted) _ui.update { it.copy(freeBoostClaimed = true) }
+                if (message == VoteMessage.FREE_BOOST_PRO_REQUIRED) {
+                    _ui.update { it.copy(showUpgrade = true) }
+                }
+                showToast(message)
+                if (granted) refresh()
+            } finally {
+                _ui.update { it.copy(freeBoostBusy = false) }
+            }
         }
     }
 

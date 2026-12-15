@@ -1,6 +1,7 @@
 package dz.sntp.market
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -120,6 +121,91 @@ class ShopDetailAdRequestUiTest {
         org.junit.Assert.assertEquals(0, deletes)
         compose.onNodeWithText("حذف نهائي").performClick()
         org.junit.Assert.assertEquals(1, deletes)
+    }
+
+    @Test
+    fun proFreeBoostClaimFiresOnceUsable() {
+        var claims = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    ownShop = true,
+                    onRequestAd = {},
+                    isPro = true,
+                    onClaimFreeBoost = { claims++ },
+                    onFreeBoostProRequired = {},
+                )
+            }
+        }
+        compose.onNodeWithText("فعّل إعلان السوق المجاني لهذا الشهر")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("فعّل إعلان السوق المجاني لهذا الشهر").performClick()
+        assertEquals(1, claims)
+    }
+
+    @Test
+    fun spentFreeBoostShowsUsedAndCannotRefire() {
+        var claims = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    ownShop = true,
+                    onRequestAd = {},
+                    isPro = true,
+                    freeBoostClaimed = true,
+                    onClaimFreeBoost = { claims++ },
+                )
+            }
+        }
+        compose.onNodeWithText("استُخدم إعلان هذا الشهر المجاني")
+            .performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("فعّل إعلان السوق المجاني", substring = true).assertDoesNotExist()
+        assertEquals(0, claims)
+    }
+
+    @Test
+    fun freeUserSeesTheProHintNotTheClaimButton() {
+        var claims = 0
+        var upgrades = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    ownShop = true,
+                    onRequestAd = {},
+                    isPro = false,
+                    onClaimFreeBoost = { claims++ },
+                    onFreeBoostProRequired = { upgrades++ },
+                )
+            }
+        }
+        compose.onNodeWithText("إعلان سوق مجاني كل شهر مع Pro")
+            .performScrollTo().performClick()
+        assertEquals(1, upgrades)
+        assertEquals(0, claims)
+        compose.onNodeWithText("فعّل إعلان السوق المجاني", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun someoneElsesShopNeverOffersTheFreeBoostEither() {
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    ownShop = false,
+                    onRequestAd = {},
+                    isPro = true,
+                    onClaimFreeBoost = {},
+                )
+            }
+        }
+        compose.onNodeWithText("فعّل إعلان السوق المجاني", substring = true).assertDoesNotExist()
     }
 
     @Test

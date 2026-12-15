@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +59,7 @@ import dz.sntp.market.ui.components.SntpInfoBanner
 import dz.sntp.market.ui.theme.SntpColors
 import dz.sntp.market.ui.theme.SntpShape
 import dz.sntp.market.util.MarketTime
+import kotlin.math.roundToInt
 
 /**
  * The single panel the whole product exists for. Colour, word and time, so it
@@ -70,7 +72,7 @@ import dz.sntp.market.util.MarketTime
  * enough to find it.
  */
 @Composable
-fun StatusCard(ui: UiState) {
+fun StatusCard(ui: UiState, onProRequired: (() -> Unit)? = null) {
     val s = ui.state
     val icon: ImageVector = when (s.status) {
         MarketStatus.OPEN -> Icons.Filled.CheckCircle
@@ -84,10 +86,16 @@ fun StatusCard(ui: UiState) {
         MarketStatus.CLOSED -> Color(0xFFFFA294)
         MarketStatus.UNKNOWN -> SntpColors.Amber
     }
-    val confidence = when {
+    val rawConfidence = when {
         s.source == Source.ADMIN -> 1f
         else -> s.confidence.toFloat().coerceIn(0f, 1f)
     }
+    // The verdict (open/closed/unconfirmed + its time) is free forever; the
+    // exact confidence figure is a Pro detail. A free bar bucketed to thirds
+    // still says "weak / leaning / strong" without printing the precise
+    // number behind the paywall - and without pretending there is none.
+    val confidence = if (ui.isPro) rawConfidence
+        else (rawConfidence * 3f).roundToInt() / 3f
 
     Box(
         modifier = Modifier
@@ -154,14 +162,43 @@ fun StatusCard(ui: UiState) {
                             color = SntpColors.TextOnDark.copy(alpha = 0.82f),
                         )
                     }
-                    countdownLine(s)?.let {
+                    if (ui.isPro) {
+                        countdownLine(s)?.let {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = SntpColors.Amber,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    } else if (liveCountdownTarget(s) != null && liveCountdownMinutes(s) > 0) {
+                        // The live countdown is Pro; the static confirmed time
+                        // above it stays free. A lock affordance, not a tease:
+                        // it appears only where a countdown would actually run.
                         Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = SntpColors.Amber,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = if (onProRequired != null) {
+                                Modifier.clickable { onProRequired() }
+                            } else {
+                                Modifier
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = SntpColors.Amber,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.pro_countdown_locked),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = SntpColors.Amber,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
             }
@@ -175,12 +212,39 @@ fun StatusCard(ui: UiState) {
                     color = SntpColors.TextOnDark.copy(alpha = 0.7f),
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = confidenceText(s),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = SntpColors.Amber,
-                    fontWeight = FontWeight.Black,
-                )
+                if (ui.isPro) {
+                    Text(
+                        text = confidenceText(s),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = SntpColors.Amber,
+                        fontWeight = FontWeight.Black,
+                    )
+                } else {
+                    // Exact percentage is the Pro detail; the bucketed bar
+                    // below still carries the coarse reading for free.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = if (onProRequired != null) {
+                            Modifier.clickable { onProRequired() }
+                        } else {
+                            Modifier
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = SntpColors.Amber,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Pro",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = SntpColors.Amber,
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
             // Drawn by hand rather than with LinearProgressIndicator: a rounded
@@ -226,13 +290,23 @@ private fun statusText(s: MarketState): String = when (s.status) {
  * A target already past today yields nothing rather than wrapping to tomorrow -
  * a stale "open" must not promise hours that are not there.
  */
+/** The confirmed time a live countdown would tick toward, or null. Pure: no clock. */
+private fun liveCountdownTarget(s: MarketState): String? = when (s.status) {
+    MarketStatus.OPEN -> s.closesAtLocal
+    MarketStatus.CLOSED -> s.opensAtLocal
+    MarketStatus.UNKNOWN -> null
+}
+
+/** Minutes from now (Africa/Algiers) to the countdown target; <= 0 when it is not live. */
+private fun liveCountdownMinutes(s: MarketState): Int {
+    val target = liveCountdownTarget(s) ?: return Int.MIN_VALUE
+    val t = MarketTime.parseTime(target) ?: return Int.MIN_VALUE
+    return MarketTime.minutesOfDay(t) - MarketTime.nowMinutes()
+}
+
 @Composable
 private fun countdownLine(s: MarketState): String? {
-    val target = when (s.status) {
-        MarketStatus.OPEN -> s.closesAtLocal
-        MarketStatus.CLOSED -> s.opensAtLocal
-        MarketStatus.UNKNOWN -> return null
-    } ?: return null
+    val target = liveCountdownTarget(s) ?: return null
     val tick = remember(target, s.updatedAtEpochMs) { mutableLongStateOf(0L) }
     LaunchedEffect(target) {
         while (true) {
@@ -318,7 +392,18 @@ fun DetailRows(ui: UiState) {
             )
         }
 
-        if (s.reportersCount > 0) {
+        if (s.reportersCount > 0 && !ui.isPro) {
+            // The exact voter count is part of the Pro trust detail, with the
+            // exact percentage in the hero. The source line below stays free:
+            // knowing *who* answered is the honest minimum, counting them is
+            // the detail. Nothing here changes the verdict itself.
+            DetailRow(
+                icon = Icons.Filled.Lock,
+                label = "",
+                value = stringResource(R.string.pro_trust_locked),
+                dim = true,
+            )
+        } else if (s.reportersCount > 0) {
             // «أكّدوا» only when the row actually carries a verdict. `reporters_count`
             // is every counted voter — dissenters included — and it is printed whenever
             // it is above zero, so an «غير مؤكد» row (below the 60% threshold, or fewer

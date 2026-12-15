@@ -1,1 +1,1 @@
-Première version : état du marché, vote, horaire, historique, annuaire, mode sombre, notification du matin et alerte de changement.
+État du marché confirmé par les commerçants, horaire hebdomadaire, historique, annuaire des boutiques, notification du matin. PRO ajoute : une publicité marché gratuite de 7 jours chaque mois pour votre boutique, le compte à rebours de fermeture en direct et les détails de confiance complets (fiabilité exacte et nombre de votants). Les alertes de changement d'état restent gratuites pour tous.
