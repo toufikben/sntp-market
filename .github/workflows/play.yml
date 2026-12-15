@@ -13,7 +13,7 @@ on:
         required: true
         default: all
         type: choice
-        options: [probe, subs, listing, upload, promote, all]
+        options: [probe, subs, listing, upload, promote, products, all]
       track:
         description: "مسار الرفع (internal = الاختبار الداخلي)"
         required: true
@@ -125,6 +125,13 @@ jobs:
       - name: Assemble signed release AAB
         if: ${{ inputs.stage == 'upload' || inputs.stage == 'all' }}
         run: ./gradlew bundlePublicRelease --stacktrace
+
+      # One-time 7-day ad boosts (market + nationwide) via the Developer API.
+      - name: Create ad boost products
+        if: ${{ inputs.stage == 'products' }}
+        run: |
+          python scripts/play_publish.py create-boosts --package "$PACKAGE" \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
 
       # Move an already-uploaded versionCode to another track (e.g. internal ->
       # alpha for closed testing) without rebuilding the AAB.

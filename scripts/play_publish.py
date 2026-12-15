@@ -593,6 +593,81 @@ def cmd_subs_apply(args) -> None:
             )
 
 
+def cmd_create_boosts(args) -> None:
+    """Create the two one-time 7-day ad boost products via the API.
+
+    The Console pricing UI is the slow path; the Developer API creates the
+    same products deterministically. Prices anchor on DZD (the market this
+    app serves) and every other region is converted with Play's own
+    convertRegionPrices, exactly like subs-apply. PATCH with allowMissing
+    is an upsert, so re-running after a price change updates in place.
+    """
+    s = make_session(args.key)
+    products = [
+        ("ad_market_7d", "إعلان السوق ٧ أيام", "Ad · market section, 7 days", "1000", False),
+        ("ad_national_7d", "إعلان وطني ٧ أيام", "Ad · nationwide, 7 days", "2500", True),
+    ]
+    for product_id, title_ar, title_en, units, nationwide in products:
+        conv = check(
+            s.post(
+                f"{BASE}/{args.package}/pricing:convertRegionPrices",
+                json={"price": {"currencyCode": "DZD", "units": units}},
+            ),
+            "monetization.convertRegionPrices",
+        )
+        converted = conv.get("convertedRegionPrices", {})
+        version = (conv.get("regionVersion") or {}).get("version")
+        if not converted or not version:
+            sys.exit(f"{product_id}: price conversion returned nothing usable")
+
+        configs = []
+        for region, entry in sorted(converted.items()):
+            money = entry.get("price") or {}
+            micros = int(money.get("units", "0")) * 1_000_000 + int(money.get("nanos", 0))
+            configs.append(
+                {
+                    "regionCode": region,
+                    "availability": "AVAILABLE",
+                    "price": {"currency": money.get("currencyCode", ""), "priceMicros": str(micros)},
+                }
+            )
+
+        body = {
+            "productId": product_id,
+            "listings": [
+                {
+                    "languageCode": "ar",
+                    "title": title_ar,
+                    "description": "إعلان محلّك في تبويب العروض لمدة ٧ أيام قابلة للتجديد بالشراء مجدداً.",
+                },
+                {"languageCode": "en", "title": title_en, "description": title_en},
+            ],
+            "purchaseOptions": [
+                {
+                    "purchaseOptionId": "default",
+                    "state": "ACTIVE",
+                    "buyOption": {"legacyCompatible": True, "multiQuantityEnabled": False},
+                    "regionalPricingAndAvailabilityConfigs": configs,
+                }
+            ],
+        }
+        log(f"{product_id}: {len(configs)} regions, DZD {units} anchor, version={version}")
+        if args.dry_run:
+            log("  DRY RUN: not patching")
+            continue
+        resp = s.patch(
+            f"{BASE}/{args.package}/onetimeproducts/{product_id}",
+            params={
+                "regionsVersion.version": version,
+                "allowMissing": "true",
+                "latencyTolerance": "PRODUCT_UPDATE_LATENCY_TOLERANCE_LATENCY_TOLERANT",
+            },
+            json=body,
+        )
+        check(resp, f"monetization.onetimeproducts.patch {product_id}")
+        log(f"  created/updated {product_id}")
+
+
 def cmd_subs(args) -> None:
     """Which countries each subscription base plan is actually sold in.
 
@@ -877,6 +952,15 @@ def main() -> None:
     p.add_argument("--dry-run", action="store_true",
                    help="convert and print the plan, patch nothing")
     p.set_defaults(func=cmd_subs_apply)
+
+    p = sub.add_parser(
+        "create-boosts",
+        help="create/update the one-time 7-day ad boost products (market + nationwide)",
+    )
+    add_common(p)
+    p.add_argument("--dry-run", action="store_true",
+                   help="convert and print the plan, patch nothing")
+    p.set_defaults(func=cmd_create_boosts)
 
     p = sub.add_parser("upload", help="upload an AAB (and mapping) to a track")
     add_common(p)
