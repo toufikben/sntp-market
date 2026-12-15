@@ -108,11 +108,13 @@ class ShopsWeekHistoryUiTest {
                 }
             }
         }
-        compose.onNodeWithText("ملابس").performClick()
+        // «ملابس» is the chip label AND the category printed under the shop
+        // name; the chip comes first in composition order.
+        compose.onAllNodesWithText("ملابس")[0].performClick()
         compose.onNodeWithText("محل النور").assertDoesNotExist()
         compose.onNodeWithText("محل الأمين").assertIsDisplayed()
 
-        compose.onNodeWithText("ملابس").performClick()
+        compose.onAllNodesWithText("ملابس")[0].performClick()
         compose.onNodeWithText("محل النور").assertIsDisplayed()
     }
 
@@ -184,7 +186,9 @@ class ShopsWeekHistoryUiTest {
             }
         }
         compose.onNodeWithText("لا توجد محلات محفوظة بعد").assertIsDisplayed()
-        compose.onNodeWithText("إضافة محل").performClick()
+        // Header mini-action first, empty-state button second: tap the
+        // empty-state one, that is the offer being tested.
+        compose.onAllNodesWithText("إضافة محل")[1].performClick()
         assertEquals(1, adds)
     }
 

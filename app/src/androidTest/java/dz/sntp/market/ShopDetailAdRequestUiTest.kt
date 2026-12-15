@@ -3,6 +3,7 @@ package dz.sntp.market
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -264,7 +265,9 @@ class ShopDetailAdRequestUiTest {
         compose.onNodeWithText("0550123456", substring = true)
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("واتساب").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("الاتجاهات").performScrollTo().assertIsDisplayed()
+        // «الاتجاهات» is both the section header and the button under it;
+        // the button is the second match in composition order.
+        compose.onAllNodesWithText("الاتجاهات")[1].performScrollTo().assertIsDisplayed()
         // Copy-to-clipboard is the one action button safe to tap in a test:
         // it writes the clipboard and (pre-API33) toasts, nothing external.
         compose.onNodeWithText("نسخ الموقع").performScrollTo().performClick()
