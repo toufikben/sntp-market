@@ -3,6 +3,7 @@ package dz.sntp.market.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -111,7 +113,7 @@ fun PasswordResetDialog(
                         label = { Text(stringResource(R.string.reset_new_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
@@ -120,7 +122,7 @@ fun PasswordResetDialog(
                         label = { Text(stringResource(R.string.reset_confirm_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
