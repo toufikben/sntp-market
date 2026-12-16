@@ -95,17 +95,37 @@ class SupabaseClient(
         body = """{"refresh_token":${jsonString(refreshToken)}}""",
     )
 
-    /** Sign-up; the body carries a session only when confirmation is disabled. */
+    /**
+     * Sign-up; the body carries a session only when confirmation is disabled.
+     *
+     * The confirmation link needs the same deep-link redirect the recovery mail
+     * uses. GoTrue takes it as the `redirect_to` QUERY parameter on /signup (a
+     * `redirect_to` body field is ignored), and the target must be on the
+     * project's redirect allowlist. Without it Supabase sends the trader to the
+     * project's Site URL (a dead dashboard page) while the manifest declares
+     * `sntp://confirm-email` — so a new trader could register but never
+     * confirm, and every trader write stayed refused for an unconfirmed address.
+     */
     fun signUpEmail(email: String, password: String): Result<String> = authPost(
-        url = "${baseUrl.trimEnd('/')}/auth/v1/signup",
+        url = signUpUrl(),
         body = """{"email":${jsonString(email)},"password":${jsonString(password)},"data":{}}""",
     )
+
+    /** The signup URL, exposed so a unit test can hold the redirect in place. */
+    fun signUpUrl(): String =
+        "${baseUrl.trimEnd('/')}/auth/v1/signup?redirect_to=" + enc(CONFIRM_REDIRECT)
 
     fun signInEmail(email: String, password: String): Result<String> = authPost(
         url = "${baseUrl.trimEnd('/')}/auth/v1/token?grant_type=password",
         body = """{"email":${jsonString(email)},"password":${jsonString(password)}}""",
     )
 
+    /**
+     * Resend for a signup confirmation. GoTrue's /resend takes no redirect
+     * parameter at all, so the confirmation URL is built from the project Site
+     * URL (or the redirect stored at signup time) — the reason the dashboard
+     * must list `sntp://confirm-email` as the Site URL / allowed redirect.
+     */
     fun resendConfirmation(email: String): Result<Unit> = authPost(
         url = "${baseUrl.trimEnd('/')}/auth/v1/resend",
         body = """{"email":${jsonString(email)},"type":"signup"}""",
@@ -224,5 +244,14 @@ class SupabaseClient(
             }
         }
         append('"')
+    }
+
+    /** Percent-encodes a query value; `sntp://x` must not arrive with a raw colon. */
+    private fun enc(value: String): String =
+        java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+    companion object {
+        /** Must match the `confirm-email` host in AndroidManifest and the auth allowlist. */
+        const val CONFIRM_REDIRECT = "sntp://confirm-email"
     }
 }
