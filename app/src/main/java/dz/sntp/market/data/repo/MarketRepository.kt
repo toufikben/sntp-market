@@ -498,11 +498,16 @@ class MarketRepository(
         // `authenticated` only, and auth is Anonymous Auth: every read must
         // carry the session JWT.
         var res = client.get(head + "market_slug,nationwide,starts_at,ends_at,active" + tail, bearer = bearer)
-        if (res.isFailure) {
+        val firstFailure = res.exceptionOrNull()
+        if (res.isFailure && firstFailure is dz.sntp.market.data.remote.ApiException &&
+            firstFailure.code == 400) {
             // `nationwide` arrives with supabase/admin/add-nationwide-ads.sql. On a
-            // project where that has not run, selecting it fails the whole embed,
-            // and the Ads tab would go blank instead of losing only national reach.
-            // Retry the pre-VIP shape; the DTO defaults nationwide to false.
+            // project where that has not run, selecting it fails the whole embed
+            // with a 400, and the Ads tab would go blank instead of losing only
+            // national reach. Retry the pre-VIP shape ONLY on that schema
+            // mismatch: retrying on timeouts (the common failure on market 4G)
+            // burned a second 18s call and turned a slow-but-honest unreachable
+            // into a guaranteed one. The DTO defaults nationwide to false.
             android.util.Log.w("SNTP", "loadAdItems nationwide column missing, retrying legacy query")
             res = client.get(head + "market_slug,starts_at,ends_at,active" + tail, bearer = bearer)
         }

@@ -188,3 +188,35 @@ before any further edit. Remaining rows resume when the device frees.
 Emulator (9798d34→1e29478): 3 ambiguous-text failures in the NEW tests only,
 fixed by composition-order selection; reruns green — Emulator UI run
 49556625160 success, Admin build run 49557640789 success, Android CI success.
+
+## Phone session 2 outcomes (2026-12-16 00:14-01:52, public v17 debug APK on RMX3910)
+
+Evidence in `evidence/phone-v15/` shots 16-70. Device heavily contested by
+other inspector sessions (ProductChat/Guardian/craftsmen rotated every few
+minutes; auto-launch watcher used). Our app force-stopped before the code fix
+below (hand-off rule). Rows not listed remain pending next window.
+
+| Rows | Outcome |
+|---|---|
+| 1 launch | PASS — cold launch loads Today (skeleton → content) |
+| 6-13 hero | PASS — seed verdict honest (no today row), usual hours 06:00-17:00 labelled, exact 0% (device is Pro via promo), details/source rows |
+| 14 share | PASS — chooser opens, bubble shows built text «سوق الحميز اليوم: لا بيانات اليوم — المعتاد: 06:00 — 17:00» (shot 19) |
+| 15 vote (guest) | PASS (new gate) — vote buttons replaced by «سجّل كتاجر بالإيميل» prompt; hint shows fixed trader-model copy |
+| 30 search | PASS — Tamim filters to one result; clear (إغلاق) restores (shot 47) |
+| 31 category | PASS — ملابس بالجملة chip filters to «بيع ملابس بالجملة عند السعيد» (shot 48) |
+| 33/40 detail | PASS — layouts render; locked-free rules n/a (Pro device shows numbers directly) |
+| 41 call | PASS — tap number → ResolverActivity (tel: chooser); back returns |
+| 42 WhatsApp | PASS — tap → WhatsApp contact picker for the shop number |
+| 43 directions | N/A on live data — no listed shop carries lat/lng (Tamim/Ab Mode/SK13 all coord-less); emulator presence-asserted |
+| 45 claim | PASS — dialog heading shows shop NAME «Ab Mode SNTP» (UUID fix verified, shot 52); cancel closes |
+| 19-21 week + forecast | PASS — 7 rows render; أضف توقعاً opens dialog for 2026-12-21; مغلق hides time fields; cancel closes (shots 45-46) |
+| 51-52 history | PASS — Dec 2026 grid with real open/closed/no-record cells + a11y labels; older→نوفمبر then newer→ديسمبر (shots 64-65) |
+| 55-61 ads | **FAIL (defect D2, fixed after force-stop)** — Ads tab stuck on unreachable while PC replay of the identical query returns 200 []. Logcat: first query fails, legacy retry then times out (InterruptedIOException, 18s) on slow 4G; unconditional retry on ANY failure guaranteed the failure. Fix: retry legacy shape only on ApiException 400 (schema mismatch); timeouts return unreachable immediately for the next manual refresh. |
+| 62-72 settings | PASS — guest prompt opens Settings; register dialog empty-submit disabled (no round trip); cancel; notify switch toggles OFF→ON (checked attr verified; restored ON = leave-as-found); theme فاتح applies light, تلقائي restores system; battery فتح → Android Settings intent + back; privacy فتح → Chrome + back; feedback row → dialog, chip select, cancel; delete row → confirm dialog, cancel (never confirmed); store-link copy fires silently (API16+ no toast), فتح المتجر → Play Store intent + back; Plan row «الخطة: Pro» + خطتك الحالية; reputation 100/180 |
+
+Pending phone rows: 43 directions (needs a shop with coords), 46-49 owner card
+(device owns no shop; claim-free-boost button presence needs an owned shop —
+emulator-covered), 57-61 ads actions happiness path (after D2 fix build),
+76-78 upgrade sheet (Pro device: plan pill instead; sheet unreachable by
+design for Pro — emulator-covered), 87-95 admin app (install + PIN gate shot
++ one wrong-PIN error expected; queue rows need owner PIN to unlock).
