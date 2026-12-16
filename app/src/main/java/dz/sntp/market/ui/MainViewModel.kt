@@ -157,6 +157,10 @@ class MainViewModel : ViewModel() {
     @Volatile
     private var pendingBoostShopId: String? = null
 
+    /** Boosts already reported this process, so a replayed one complains once. */
+    private val announcedBoostFailures: MutableSet<String> =
+        java.util.Collections.synchronizedSet(mutableSetOf())
+
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
@@ -180,6 +184,10 @@ class MainViewModel : ViewModel() {
                         onVerified(false)
                         return@launch
                     }
+                    // restore() replays an owned boost on every reconnect, so a
+                    // token the server keeps rejecting would raise the same toast
+                    // each time. One complaint per token per process is enough.
+                    val announced = announcedBoostFailures.add(token)
                     val ok = app.entitlements.verifyAdBoost(sku, token, shopId)
                     // Clear the persisted shop ONLY on success: on a transient
                     // failure (offline, 5xx) Play redelivers the still-owned
@@ -196,34 +204,34 @@ class MainViewModel : ViewModel() {
                     onVerified(ok)
                     if (ok) {
                         refresh()
-                    } else {
+                    } else if (announced) {
                         showToast(VoteMessage.BILLING_FAILED)
                     }
                 }
             } else {
-            viewModelScope.launch {
-                val (e, serverVerified) = app.entitlements.grantFromPlay(sku, token)
-                // Verification is what the server decided, not the stored
-                // source: a kept promo/admin grant must still acknowledge.
-                val verified = serverVerified && e.tier != Tier.FREE
-                onVerified(verified)
-                _ui.update { state ->
-                    if (!verified) {
-                        // Server verification or the entitlement write failed. Keep
-                        // the sheet open so the user can retry; closing it while
-                        // marking the SKU active locked them out of buying again.
-                        state.copy(buyError = true)
-                    } else {
-                        state.copy(
-                            tier = e.tier,
-                            isPro = e.isPro,
-                            showUpgrade = false,
-                            activeSku = sku,
-                            buyError = false,
-                        )
+                viewModelScope.launch {
+                    val (e, serverVerified) = app.entitlements.grantFromPlay(sku, token)
+                    // Verification is what the server decided, not the stored
+                    // source: a kept promo/admin grant must still acknowledge.
+                    val verified = serverVerified && e.tier != Tier.FREE
+                    onVerified(verified)
+                    _ui.update { state ->
+                        if (!verified) {
+                            // Server verification or the entitlement write failed. Keep
+                            // the sheet open so the user can retry; closing it while
+                            // marking the SKU active locked them out of buying again.
+                            state.copy(buyError = true)
+                        } else {
+                            state.copy(
+                                tier = e.tier,
+                                isPro = e.isPro,
+                                showUpgrade = false,
+                                activeSku = sku,
+                                buyError = false,
+                            )
+                        }
                     }
                 }
-            }
             }
         }
         billing.onBillingError = { kind ->
