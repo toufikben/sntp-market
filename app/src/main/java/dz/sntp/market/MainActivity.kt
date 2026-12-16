@@ -1,12 +1,14 @@
 package dz.sntp.market
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import dz.sntp.market.data.auth.DeepLinkSessions
 import dz.sntp.market.ui.AdminPinGate
 import dz.sntp.market.ui.MainScreen
@@ -20,6 +22,18 @@ import java.util.Locale
  * settings switch never learned that the user had refused.
  */
 class MainActivity : ComponentActivity() {
+
+    /**
+     * The deep link waiting to be handed to the ViewModel.
+     *
+     * A recovery email is very often opened while this app is already running
+     * (the trader asked for the link from inside it), and a `singleTop` activity
+     * receives that in [onNewIntent] — not in `onCreate`. Reading only
+     * `intent` at first composition meant the reset dialog never opened for
+     * exactly the users who were already in the app, and there is no second
+     * chance: the token is single-use.
+     */
+    private val pendingLink = mutableStateOf<String?>(null)
 
     /**
      * Pins the app to the language its strings actually resolve to.
@@ -59,6 +73,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        pendingLink.value = intent?.dataString
+        // Consume-once: drop it from the activity intent immediately, so a
+        // process-death recreation from Recents cannot replay the same (now
+        // stale/rotated) session pair over whatever signed in since.
+        intent = intent?.apply { data = null }
+
         setContent {
             // Flavor seam: passthrough in the public build, the owner's PIN
             // lock in the admin build. See src/admin/AdminPinGate.kt.
@@ -67,19 +87,30 @@ class MainActivity : ComponentActivity() {
                 // Recovery/confirmation deep links (sntp://reset-password,
                 // sntp://confirm-email): adopt the emailed session, then let
                 // the ViewModel drive the reset dialog or the trader block.
-                LaunchedEffect(intent?.dataString) {
-                    val link = intent?.dataString
-                    // Consume-once: clear the activity intent immediately, so
-                    // a process-death recreation from Recents cannot replay
-                    // the same (now stale/rotated) session pair over
-                    // whatever signed in since.
-                    intent = intent?.apply { data = null }
-                    link?.let { DeepLinkSessions.consume(it) { t, r, type ->
+                LaunchedEffect(pendingLink.value) {
+                    val link = pendingLink.value ?: return@LaunchedEffect
+                    pendingLink.value = null
+                    DeepLinkSessions.consume(link) { t, r, type ->
                         vm.onAdoptedEmailSession(t, r, type)
-                    } }
+                    }
                 }
                 MainScreen(vm)
             }
         }
+    }
+
+    /**
+     * A link delivered to the already-running instance (`singleTop`).
+     *
+     * Without this override the new intent was simply dropped: the reset dialog
+     * never opened, and Supabase had already invalidated the token for the next
+     * attempt, so the user was told to request a fresh email with nothing
+     * explaining why.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingLink.value = intent.dataString
+        intent.data = null
     }
 }
