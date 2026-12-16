@@ -74,6 +74,11 @@ data class UiState(
     val traderResult: String? = null,
     /** Email awaiting inbox confirmation (no session yet, so claims are empty). */
     val traderPendingEmail: String? = null,
+    /** A recovery deep link adopted a session: the reset-password dialog shows. */
+    val passwordResetOpen: Boolean = false,
+    val passwordResetBusy: Boolean = false,
+    /** settled | failed — shown inside the reset dialog. */
+    val passwordResetResult: String? = null,
     /** The trader's current vote for today ("open"/"closed"), null if none yet. */
     val myVoteStatus: String? = null,
     /** Today's vote cutoff label (market close, else 15:00), for the edit hint. */
@@ -244,6 +249,12 @@ class MainViewModel : ViewModel() {
                     booted = true,
                 )
             }
+            // A confirmed-email session from before trader roles existed (or
+            // from a confirmation link) earns the role here, once per cold
+            // start: become_trader() is idempotent server-side and refuses
+            // unconfirmed callers, so this can only lift, never demote.
+            runCatching { app.auth.promoteConfirmedEmailIfNeeded() }
+            refreshTraderState()
             // The server may know better (promo grant made on another install).
             runCatching { app.entitlements.syncFromServer() }.getOrNull()?.let { e ->
                 // A server grant (promo or admin) is not a Play subscription, so no
@@ -908,6 +919,50 @@ class MainViewModel : ViewModel() {
             _ui.update { it.copy(traderResult = if (ok) "recovered" else "failed") }
         }
     }
+
+    /**
+     * A recovery/confirmation deep link landed: adopt its session (persist,
+     * link device, promote trader), then either open the reset dialog
+     * (type=recovery) or land signed-in. Cold-start promotion happens right
+     * after first boot so legacy confirmed accounts earn the role too.
+     */
+    fun onAdoptedEmailSession(accessToken: String, refreshToken: String?, type: String?) {
+        viewModelScope.launch {
+            val adopted = runCatching {
+                app.auth.adoptEmailSession(accessToken, refreshToken)
+            }.getOrNull()?.isSuccess == true
+            if (!adopted) {
+                showToast(VoteMessage.FAILED)
+                return@launch
+            }
+            refreshTraderState()
+            if (type == "recovery") {
+                _ui.update {
+                    it.copy(passwordResetOpen = true, passwordResetResult = null)
+                }
+            }
+            refresh()
+        }
+    }
+
+    /** Completes a password reset on the adopted recovery session. */
+    fun completePasswordReset(newPassword: String) {
+        if (_ui.value.passwordResetBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(passwordResetBusy = true, passwordResetResult = null) }
+            val ok = runCatching { app.auth.completePasswordReset(newPassword) }
+                .getOrNull()?.isSuccess == true
+            _ui.update {
+                it.copy(
+                    passwordResetBusy = false,
+                    passwordResetResult = if (ok) "settled" else "failed",
+                )
+            }
+            if (ok) refreshTraderState()
+        }
+    }
+
+    fun dismissPasswordReset() = _ui.update { it.copy(passwordResetOpen = false) }
 
     private suspend fun refreshTraderState() {
         val (email, confirmed) = app.auth.traderClaims()

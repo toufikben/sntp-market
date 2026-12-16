@@ -93,6 +93,13 @@ fun ShopDetailScreen(
     onFreeBoostProRequired: (() -> Unit)? = null,
     /** Permanently deletes this shop (owner only, server re-checks). Null hides it. */
     onDeleteShop: (() -> Unit)? = null,
+    /**
+     * Claims are trader writes too: for guests the claim button becomes a
+     * lock opening trader registration, instead of a form the server
+     * always refuses.
+     */
+    isTrader: Boolean = true,
+    onTraderRequired: (() -> Unit)? = null,
 ) {
     val handler = LocalUriHandler.current
     val context = LocalContext.current
@@ -317,11 +324,20 @@ fun ShopDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
             ) {
-                SntpButton(
-                    text = stringResource(R.string.shop_claim),
-                    onClick = onClaim,
-                    style = SntpButtonStyle.Ghost,
-                )
+                if (isTrader) {
+                    SntpButton(
+                        text = stringResource(R.string.shop_claim),
+                        onClick = onClaim,
+                        style = SntpButtonStyle.Ghost,
+                    )
+                } else {
+                    SntpButton(
+                        text = stringResource(R.string.shop_claim),
+                        onClick = onTraderRequired ?: {},
+                        style = SntpButtonStyle.Ghost,
+                        icon = Icons.Filled.Lock,
+                    )
+                }
             }
         }
 

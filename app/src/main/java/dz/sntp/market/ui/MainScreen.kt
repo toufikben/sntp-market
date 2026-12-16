@@ -448,6 +448,8 @@ private fun MainContent(
                                 onUnlock = { adShop = it },
                                 onOpenShop = { detailShop = it },
                                 onAddShop = { vm.showAddShop(true) },
+                                isTrader = ui.isTrader,
+                                onTraderRequired = { vm.setShowSettings(true) },
                             )
                             if (!ui.isPro) {
                                 Spacer(Modifier.height(18.dp))
@@ -565,6 +567,8 @@ private fun MainContent(
                         detailShop = null
                         vm.showClaimShop(shop.id, shop.name)
                     },
+                    isTrader = ui.isTrader,
+                    onTraderRequired = { vm.setShowSettings(true) },
                     ownShop = shop.mine,
                     onRequestAd = { vm.requestAd(shop.id) },
                     isPro = ui.isPro,
@@ -584,6 +588,14 @@ private fun MainContent(
                 )
             }
         }
+
+        PasswordResetDialog(
+            visible = ui.passwordResetOpen,
+            busy = ui.passwordResetBusy,
+            result = ui.passwordResetResult,
+            onSubmit = { vm.completePasswordReset(it) },
+            onDismiss = { vm.dismissPasswordReset() },
+        )
 
         ForecastDialog(
             day = ui.forecastDay,

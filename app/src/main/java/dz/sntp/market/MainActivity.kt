@@ -6,8 +6,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import dz.sntp.market.data.auth.DeepLinkSessions
 import dz.sntp.market.ui.AdminPinGate
 import dz.sntp.market.ui.MainScreen
+import dz.sntp.market.ui.rememberMainViewModel
 import java.util.Locale
 
 /**
@@ -60,7 +63,16 @@ class MainActivity : ComponentActivity() {
             // Flavor seam: passthrough in the public build, the owner's PIN
             // lock in the admin build. See src/admin/AdminPinGate.kt.
             AdminPinGate {
-                MainScreen()
+                val vm = rememberMainViewModel()
+                // Recovery/confirmation deep links (sntp://reset-password,
+                // sntp://confirm-email): adopt the emailed session, then let
+                // the ViewModel drive the reset dialog or the trader block.
+                LaunchedEffect(intent?.dataString) {
+                    intent?.dataString?.let { DeepLinkSessions.consume(it) { t, r, type ->
+                        vm.onAdoptedEmailSession(t, r, type)
+                    } }
+                }
+                MainScreen(vm)
             }
         }
     }

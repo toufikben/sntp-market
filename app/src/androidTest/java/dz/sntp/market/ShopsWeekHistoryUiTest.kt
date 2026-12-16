@@ -193,6 +193,31 @@ class ShopsWeekHistoryUiTest {
     }
 
     @Test
+    fun guestAddShopIsLockedAndRoutesToRegistration() {
+        var registrations = 0
+        var adds = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ShopsSection(
+                        shops = listOf(nour),
+                        isPro = false,
+                        unlocked = emptySet(),
+                        onUnlock = {},
+                        onOpenShop = {},
+                        onAddShop = { adds++ },
+                        isTrader = false,
+                        onTraderRequired = { registrations++ },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("إضافة محل").performClick()
+        assertEquals(1, registrations)
+        assertEquals(0, adds)
+    }
+
+    @Test
     fun proRowShowsCallInsteadOfTheLock() {
         compose.setContent {
             SntpTheme(darkTheme = false) {

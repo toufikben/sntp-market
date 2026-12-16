@@ -283,6 +283,28 @@ class ShopDetailAdRequestUiTest {
     }
 
     @Test
+    fun guestClaimIsLockedAndRoutesToRegistration() {
+        var claims = 0
+        var registrations = 0
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                ShopDetailScreen(
+                    shop = shop,
+                    onBack = {},
+                    ownShop = false,
+                    onClaim = { claims++ },
+                    unlocked = true,
+                    isTrader = false,
+                    onTraderRequired = { registrations++ },
+                )
+            }
+        }
+        compose.onNodeWithText("ادّعِ ملكية المحل").performScrollTo().performClick()
+        assertEquals(1, registrations)
+        assertEquals(0, claims)
+    }
+
+    @Test
     fun someoneElsesShopNeverOffersIt() {
         compose.setContent {
             SntpTheme(darkTheme = false) {

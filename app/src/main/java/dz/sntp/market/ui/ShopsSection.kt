@@ -75,6 +75,12 @@ fun ShopsSection(
     onUnlock: (Shop) -> Unit,
     onOpenShop: (Shop) -> Unit,
     onAddShop: () -> Unit,
+    /**
+     * Add-shop is a trader write: guests see a lock that opens Settings
+     * instead of a form whose every submit the server refuses.
+     */
+    isTrader: Boolean = true,
+    onTraderRequired: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     // Category chips over the same list the search filters: a trader who knows
@@ -104,11 +110,20 @@ fun ShopsSection(
     SectionHeader(
         title = stringResource(R.string.shops_title),
         trailing = {
-            SntpMiniAction(
-                text = stringResource(R.string.shop_add),
-                icon = Icons.Filled.Add,
-                onClick = onAddShop,
-            )
+            if (isTrader) {
+                SntpMiniAction(
+                    text = stringResource(R.string.shop_add),
+                    icon = Icons.Filled.Add,
+                    onClick = onAddShop,
+                )
+            } else {
+                SntpMiniAction(
+                    text = stringResource(R.string.shop_add),
+                    icon = Icons.Filled.Lock,
+                    tint = SntpColors.AmberDark,
+                    onClick = onTraderRequired,
+                )
+            }
         },
     )
     Spacer(Modifier.height(12.dp))
@@ -195,11 +210,19 @@ fun ShopsSection(
                 title = stringResource(R.string.shops_empty),
                 icon = Icons.Filled.ShoppingCart,
                 action = {
-                    SntpButton(
-                        text = stringResource(R.string.shop_add),
-                        onClick = onAddShop,
-                        icon = Icons.Filled.Add,
-                    )
+                    if (isTrader) {
+                        SntpButton(
+                            text = stringResource(R.string.shop_add),
+                            onClick = onAddShop,
+                            icon = Icons.Filled.Add,
+                        )
+                    } else {
+                        SntpButton(
+                            text = stringResource(R.string.shop_add),
+                            onClick = onTraderRequired,
+                            icon = Icons.Filled.Lock,
+                        )
+                    }
                 },
             )
         } else {

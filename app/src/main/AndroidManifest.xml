@@ -43,6 +43,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!--
+              Password-recovery / email-confirmation deep links land here.
+              Supabase appends access_token+refresh_token (implicit) or
+              code (PKCE) to this URL; MainActivity hands them to the
+              ViewModel, which adopts the session. Without this filter the
+              recovery email had nowhere to go inside the app.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sntp" android:host="reset-password" />
+                <data android:scheme="sntp" android:host="confirm-email" />
+            </intent-filter>
         </activity>
 
         <!--

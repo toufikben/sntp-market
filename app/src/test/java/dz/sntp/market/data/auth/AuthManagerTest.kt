@@ -63,7 +63,9 @@ class AuthManagerTest {
         var signInEmailResponse: () -> Result<String> = {
             Result.failure(IllegalStateException("offline"))
         }
+        var updatePasswordResponse: () -> Result<Unit> = { Result.success(Unit) }
         var becomeTraderCalls = 0
+        var updatePasswordCalls = 0
         var mergeCalls = 0
         var lastMergeAnon: String? = null
 
@@ -86,6 +88,11 @@ class AuthManagerTest {
             mergeCalls++
             lastMergeAnon = anonToken
             return Result.success("""{"merged":true}""")
+        }
+
+        override fun updatePassword(bearer: String, newPassword: String): Result<Unit> {
+            updatePasswordCalls++
+            return updatePasswordResponse()
         }
     }
 
@@ -412,6 +419,83 @@ class AuthManagerTest {
         val (email, confirmed) = mgr.traderClaims()
         assertEquals("t@x.dz", email)
         assertEquals(true, confirmed)
+    }
+
+    @Test
+    fun `promoteConfirmedEmailIfNeeded lifts a legacy confirmed account`() = runBlocking {
+        // Pre-trader-era account: confirmed email, role still 'user'. Without
+        // the promotion it signs in and displays as a trader while every
+        // trader write is refused server-side for lack of the role.
+        val emailJwt = jwtWithClaims("t@x.dz", "2026-12-01T00:00:00Z")
+        val api = FakeApi(signInResponse = { Result.success(session(emailJwt, "r1")) })
+        val mgr = AuthManager(api, FakeStore(), anonKey = "anon-key")
+        mgr.ensureIdentity()
+
+        mgr.promoteConfirmedEmailIfNeeded()
+
+        assertEquals(1, api.becomeTraderCalls)
+    }
+
+    @Test
+    fun `promoteConfirmedEmailIfNeeded skips guests entirely`() = runBlocking {
+        val api = FakeApi(signInResponse = { Result.success(session("anon-jwt", "r1")) })
+        val mgr = AuthManager(api, FakeStore(), anonKey = "anon-key")
+        mgr.ensureIdentity()
+
+        mgr.promoteConfirmedEmailIfNeeded()
+
+        assertEquals(0, api.becomeTraderCalls)
+    }
+
+    @Test
+    fun `adoptEmailSession persists, links and promotes`() = runBlocking {
+        val api = FakeApi()
+        val store = FakeStore()
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        val result = mgr.adoptEmailSession("recovery-jwt", "recovery-refresh")
+
+        assertTrue(result.isSuccess)
+        assertEquals("recovery-jwt", store.token)
+        assertEquals("recovery-refresh", store.refresh)
+        assertEquals(1, api.linkCalls)
+        assertEquals(1, api.becomeTraderCalls)
+    }
+
+    @Test
+    fun `completePasswordReset updates then links and promotes`() = runBlocking {
+        val api = FakeApi(signInResponse = { Result.success(session("recovery-jwt", "r1")) })
+        val mgr = AuthManager(api, FakeStore(), anonKey = "anon-key")
+        mgr.ensureIdentity()
+
+        val result = mgr.completePasswordReset("new-secret-1")
+
+        assertTrue(result.isSuccess)
+        assertEquals(1, api.updatePasswordCalls)
+        assertEquals(1, api.linkCalls)
+        assertEquals(1, api.becomeTraderCalls)
+    }
+
+    @Test
+    fun `deep link parsing reads implicit sessions and ignores junk`() {
+        val implicit = DeepLinkSessions.parse(
+            "sntp://reset-password#access_token=abc.def.ghi&refresh_token=r1&type=recovery",
+        )
+        assertEquals("abc.def.ghi", implicit?.accessToken)
+        assertEquals("r1", implicit?.refreshToken)
+        assertEquals("recovery", implicit?.type)
+
+        val confirm = DeepLinkSessions.parse(
+            "sntp://confirm-email#access_token=x.y.z&type=signup",
+        )
+        assertEquals("signup", confirm?.type)
+
+        // Attacker-shaped junk must parse to nothing, never crash.
+        assertNull(DeepLinkSessions.parse(null))
+        assertNull(DeepLinkSessions.parse(""))
+        assertNull(DeepLinkSessions.parse("sntp://reset-password"))
+        assertNull(DeepLinkSessions.parse("https://evil.example/#access_token="))
+        assertNull(DeepLinkSessions.parse("sntp://x#%zz=%&%%%"))
     }
 
     @Test

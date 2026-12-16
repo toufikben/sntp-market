@@ -99,13 +99,15 @@ class VoteRepository(
     ): VoteOutcome = withContext(Dispatchers.IO) {
         val nowMs = System.currentTimeMillis()
         val sinceLast = nowMs - prefs.lastVoteAt()
-        // A negative gap means the stored stamp is in the future: the phone's clock
-        // was moved forward (or forward and back) between two votes. `sinceLast <
-        // cooldown` then held for as long as the skew lasted — a trader who corrected
-        // a wrong clock was locked out for hours, with the app telling him to wait
-        // 20 minutes and no way to know why. The client check only exists to spare a
-        // round trip; the server enforces the real 20-minute gap on the observation
-        // time, so letting a skewed stamp through is safe and the honest option.
+        // The 20-minute local cooldown spares a round trip for the GUEST
+        // reports path (the server trigger enforces the same gap on
+        // observation time). Trader votes go through trader-vote, which has
+        // no such gap — one editable vote per day until cutoff — so this
+        // check must NOT gate them (see traderVote below, which skips it).
+        // A negative gap means the stored stamp is in the future (clock moved
+        // forward and back): `sinceLast < cooldown` would then lock the user
+        // out for the skew's duration, so skewed stamps fall through to the
+        // server, which decides on observation time.
         if (sinceLast in 0 until VOTE_COOLDOWN_MS) {
             return@withContext VoteOutcome(false, false, VoteMessage.RATE_LIMITED)
         }

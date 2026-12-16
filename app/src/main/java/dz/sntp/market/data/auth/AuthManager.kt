@@ -26,6 +26,8 @@ interface AuthApi {
     fun recoverPassword(email: String): Result<Unit>
     /** Grants the trader role to a confirmed-email session. Best effort. */
     fun becomeTrader(bearer: String): Result<Unit>
+    /** Sets a new password for the session in [bearer] (recovery completion). */
+    fun updatePassword(bearer: String, newPassword: String): Result<Unit>
     /** Merges the anonymous identity into the caller's email account. */
     fun mergeEmail(anonToken: String, bearer: String): Result<String>
 }
@@ -254,6 +256,22 @@ class AuthManager(
         return Result.success("signed")
     }
 
+    /**
+     * Lifts a pre-trader-era account (confirmed email, role still 'user')
+     * to trader on every cold start that carries its session. Without this
+     * the account signed in fine and showed as «حساب تاجر مؤكد» while every
+     * trader write (vote/add-shop/request-ad) was refused server-side for
+     * lack of the role — the exact half-signed-in limbo the settings block
+     * must never display. Server-side become_trader() is the authority; a
+     * failure just retries next launch.
+     */
+    suspend fun promoteConfirmedEmailIfNeeded() {
+        val (email, confirmed) = traderClaims()
+        if (email == null || !confirmed) return
+        val bearer = cached ?: store.savedToken() ?: return
+        withContext(Dispatchers.IO) { runCatching { api.becomeTrader(bearer) } }
+    }
+
     /** Ends the current session locally; the next launch mints a fresh anon identity. */
     suspend fun signOut() {
         cached = null
@@ -267,6 +285,41 @@ class AuthManager(
 
     suspend fun recoverTraderPassword(email: String): Result<Unit> =
         withContext(Dispatchers.IO) { api.recoverPassword(email) }
+
+    /**
+     * Adopts a recovery deep-link session: persists it (replacing whatever
+     * identity was live), links the device, and promotes to trader, so the
+     * password-change step that follows runs as the account owner. The
+     * confirm-email session from a signup link lands through the same door:
+     * [adoptEmailSession] serves both.
+     */
+    suspend fun adoptEmailSession(accessToken: String, refreshToken: String?): Result<Unit> {
+        if (accessToken.isBlank()) return Result.failure(IllegalStateException("empty session"))
+        persist(accessToken, refreshToken)
+        withContext(Dispatchers.IO) {
+            runCatching { api.linkDevice(store.deviceId, accessToken) }
+            runCatching { api.becomeTrader(accessToken) }
+        }
+        return Result.success(Unit)
+    }
+
+    /**
+     * Sets a new password on the current (recovery) session, then finishes
+     * the account setup exactly like a sign-in: device linked, trader role
+     * promoted server-side.
+     */
+    suspend fun completePasswordReset(newPassword: String): Result<Unit> {
+        val bearer = cached ?: store.savedToken()
+            ?: return Result.failure(IllegalStateException("no session"))
+        val result = withContext(Dispatchers.IO) { api.updatePassword(bearer, newPassword) }
+        if (result.isSuccess) {
+            withContext(Dispatchers.IO) {
+                runCatching { api.linkDevice(store.deviceId, bearer) }
+                runCatching { api.becomeTrader(bearer) }
+            }
+        }
+        return result
+    }
 
     /**
      * Keeps the anonymous refresh token alive across the email switch. Only

@@ -31,4 +31,7 @@ class SupabaseAuthApi(private val client: SupabaseClient) : AuthApi {
 
     override fun mergeEmail(anonToken: String, bearer: String): Result<String> =
         client.mergeEmail(anonToken, bearer)
+
+    override fun updatePassword(bearer: String, newPassword: String): Result<Unit> =
+        client.updatePassword(bearer, newPassword)
 }

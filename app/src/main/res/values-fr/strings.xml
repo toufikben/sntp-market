@@ -51,7 +51,7 @@
     <string name="vote_need_location">Votre position est nécessaire pour confirmer la proximité</string>
     <string name="vote_too_far">Vous êtes trop loin du marché</string>
     <string name="vote_already">Vous avez voté récemment. L\'état a changé ? Attendez la fin du délai.</string>
-    <string name="vote_rate_limited">Attendez 20 minutes entre deux votes</string>
+    <string name="vote_rate_limited">Attendez un instant avant le prochain vote — un vote par intervalle anti-doublon</string>
     <string name="vote_failed">Votre vote n\'a pas été accepté. Réessayez plus tard.</string>
 
     <string name="trust_admin">Source : administration du marché</string>
@@ -336,6 +336,15 @@
     <string name="free_boost_already">Crédit du mois déjà activé — pour ce magasin ou un autre</string>
     <string name="free_boost_pro_required">La pub gratuite mensuelle est réservée aux abonnés Pro</string>
     <string name="free_boost_failed">Activation impossible. Vérifiez la connexion et réessayez</string>
+    <string name="reset_title">Nouveau mot de passe</string>
+    <string name="reset_body">Vous êtes connecté via le lien de récupération. Définissez un nouveau mot de passe pour ce compte commerçant.</string>
+    <string name="reset_new_label">Nouveau mot de passe</string>
+    <string name="reset_confirm_label">Confirmer le mot de passe</string>
+    <string name="reset_submit">Enregistrer</string>
+    <string name="reset_done">Nouveau mot de passe enregistré — vous êtes connecté comme commerçant</string>
+    <string name="reset_failed">Impossible d\'enregistrer. Le lien a peut-être expiré — redemandez-en un dans les réglages</string>
+    <string name="reset_mismatch">Les mots de passe ne correspondent pas</string>
+    <string name="reset_short">Mot de passe trop court — 6 caractères minimum</string>
     <string name="pro_countdown_locked">Compte à rebours en direct avec Pro</string>
     <string name="pro_trust_locked">Confiance détaillée et nombre de votants avec Pro</string>
 </resources>

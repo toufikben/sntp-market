@@ -77,7 +77,7 @@
     <string name="vote_need_location">نحتاج موقعك للتأكد أنك قريب من السوق</string>
     <string name="vote_too_far">أنت بعيد عن السوق، لا يمكن احتساب تصويتك</string>
     <string name="vote_already">صوّتت قبل قليل. تغيّرت الحالة؟ انتظر انتهاء المهلة.</string>
-    <string name="vote_rate_limited">انتظر 20 دقيقة بين تصويتين</string>
+    <string name="vote_rate_limited">انتظر قليلاً قبل التصويت التالي — تصويت واحد كل فترة لتجنّب التكرار</string>
     <string name="vote_failed">تعذّر قبول تصويتك. حاول لاحقاً.</string>
 
     <!-- Trust -->
@@ -370,6 +370,15 @@
     <string name="free_boost_already">رصيد هذا الشهر مُفعّل مسبقاً — لمحلك هذا أو محل آخر</string>
     <string name="free_boost_pro_required">الإعلان المجاني الشهري لمشتركي Pro</string>
     <string name="free_boost_failed">تعذّر تفعيل الإعلان المجاني. تحقق من اتصالك وحاول مجدداً</string>
+    <string name="reset_title">تعيين كلمة سر جديدة</string>
+    <string name="reset_body">أنت مسجّل عبر رابط الاستعادة. عيّن كلمة سر جديدة لحساب التاجر هذا.</string>
+    <string name="reset_new_label">كلمة السر الجديدة</string>
+    <string name="reset_confirm_label">تأكيد كلمة السر</string>
+    <string name="reset_submit">حفظ كلمة السر</string>
+    <string name="reset_done">حُفظت كلمة السر الجديدة — أنت مسجّل الآن كتاجر</string>
+    <string name="reset_failed">تعذّر حفظ كلمة السر. الرابط قد يكون منتهياً — اطلب رابطاً جديداً من الإعدادات</string>
+    <string name="reset_mismatch">كلمتا السر غير متطابقتين</string>
+    <string name="reset_short">كلمة السر قصيرة — ٦ أحرف على الأقل</string>
     <string name="pro_countdown_locked">العدّ التنازلي الحي في Pro</string>
     <string name="pro_trust_locked">نسبة الثقة مفصّلة وعدد المصوّتين في Pro</string>
 </resources>

@@ -111,10 +111,33 @@ class SupabaseClient(
         body = """{"email":${jsonString(email)},"type":"signup"}""",
     ).map { }
 
+    /**
+     * Recovery request WITH a deep-link redirect: without redirect_to the
+     * emailed link lands on the project's Site URL (a dead dashboard page),
+     * so the reset flow could never be completed in-app. The redirect must
+     * match the app's intent filter (see AndroidManifest).
+     */
     fun recoverPassword(email: String): Result<Unit> = authPost(
         url = "${baseUrl.trimEnd('/')}/auth/v1/recover",
-        body = """{"email":${jsonString(email)}}""",
+        body = """{"email":${jsonString(email)},"redirect_to":"sntp://reset-password"}""",
     ).map { }
+
+    /** Completes a recovery: sets a new password for the recovery session. */
+    fun updatePassword(bearer: String, newPassword: String): Result<Unit> {
+        val req = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/auth/v1/user")
+            .put("""{"password":${jsonString(newPassword)}}""".toRequestBody(json))
+            .header("apikey", anonKey)
+            .header("Authorization", "Bearer $bearer")
+            .header("Content-Type", "application/json")
+            .build()
+        return runCatching {
+            http.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) throw ApiException(resp.code, body)
+            }
+        }
+    }
 
     fun becomeTrader(bearer: String): Result<Unit> =
         post(
