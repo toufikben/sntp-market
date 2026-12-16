@@ -300,6 +300,7 @@
     <string name="shop_delete_body">Le magasin sera définitivement supprimé du répertoire et ne pourra pas être restauré. Ses annonces en cours resteront jusqu\'à leur fin.</string>
     <string name="shop_delete_confirm">Suppression définitive</string>
     <string name="shop_deleted_toast">Magasin supprimé définitivement</string>
+    <string name="shop_delete_failed">Suppression impossible. Vérifiez la connexion et réessayez</string>
     <string name="ad_boost_buy_market">Annonce marché 7 jours — %1$s</string>
     <string name="ad_boost_buy_national">Annonce nationale 7 jours — %1$s</string>
     <string name="advertise_title">Annoncer votre magasin ici</string>

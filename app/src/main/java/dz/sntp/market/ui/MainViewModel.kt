@@ -188,7 +188,7 @@ class MainViewModel : ViewModel() {
                     if (ok) {
                         refresh()
                     } else {
-                        showToast(VoteMessage.AD_REQUEST_FAILED)
+                        showToast(VoteMessage.BILLING_FAILED)
                     }
                 }
             } else {
@@ -1086,7 +1086,7 @@ class MainViewModel : ViewModel() {
                 showToast(VoteMessage.SHOP_DELETED)
                 refresh()
             } else {
-                showToast(VoteMessage.AD_REQUEST_FAILED)
+                showToast(VoteMessage.SHOP_DELETE_FAILED)
             }
         }
     }
@@ -1375,7 +1375,7 @@ class MainViewModel : ViewModel() {
         if (error != null) {
             pendingBoostShopId = null
             viewModelScope.launch { runCatching { prefs.setPendingBoostShop(null) } }
-            showToast(VoteMessage.AD_REQUEST_FAILED)
+            showToast(VoteMessage.BILLING_FAILED)
         }
     }
 

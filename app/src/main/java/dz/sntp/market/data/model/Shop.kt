@@ -107,4 +107,5 @@ enum class VoteMessage {
     DAY_SETTLED,
     TRADER_REQUIRED,
     SHOP_DELETED,
+    SHOP_DELETE_FAILED,
 }
