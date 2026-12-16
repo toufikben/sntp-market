@@ -220,3 +220,28 @@ emulator-covered), 57-61 ads actions happiness path (after D2 fix build),
 76-78 upgrade sheet (Pro device: plan pill instead; sheet unreachable by
 design for Pro — emulator-covered), 87-95 admin app (install + PIN gate shot
 + one wrong-PIN error expected; queue rows need owner PIN to unlock).
+
+## Phone session 2 remainder (2026-12-16 00:53-02:21, v17-candidate builds)
+
+| Rows | Outcome |
+|---|---|
+| 62-72 settings | PASS — gear opens Settings; notify switch OFF→ON restored (checked attr verified; leave-as-found); theme فاتح applies, تلقائي restores system (shot 26); battery فتح → Android Settings + back (shot 37); privacy فتح → Chrome + back (shot 43); feedback row → dialog, chip select, cancel (shot 41); delete row → confirm dialog, cancel (shot 42); store-link copy fires, فتح المتجر → Play Store intent + back (shot 44); plan row «الخطة: Pro» + current pill; reputation 100/180; version 0.1.11-debug |
+| 73-75 trader block | PASS — guest block with register/login; register dialog empty-submit correctly disabled (no round trip); cancel closes (shots 21-24). Register SUBMIT not executed on owner's phone (no real account created) — emulator + server tests cover |
+| 19-22 week/forecast | PASS — week renders; أضف توقعاً opens dialog dated 2026-12-21; مغلق hides time fields; cancel (shots 45-46) |
+| 30-31 search/category | PASS on new build (shops_public): Tamim filter + clear restore; ملابس بالجملة chip → single wholesale shop (shots 47-48) |
+| 40-42 detail/call/whatsapp | PASS — call tap → tel: ResolverActivity; WhatsApp tap → wa.me contact picker; back returns (shots 58-63). Number LTR isolate correct (+2137777766681) |
+| 43 directions/copy | NO LIVE SHOP with lat/lng exists in the directory (Tamim/Ab Mode/SK13/wholesale all coord-less) — buttons correctly absent; emulator presence-asserted. Owner-data gap, not a code defect |
+| 45 claim dialog | PASS — heading shows shop NAME (Ab Mode SNTP), not UUID (shot 52); cancel closes |
+| 46-49 owner card | NOT phone-verifiable — device owns no shop (guest identity); emulator-covered incl. free-boost claim/used-receipt/Pro-hint states |
+| 51-54 history | PASS — Dec 2026 grid (real open/closed/no-record cells, a11y labels speak); older→نوفمبر, newer→ديسمبر (shots 64-65) |
+| 55-61 ads | BLOCKED-BY-NETWORK (see D2): query proven correct from PC (200 [] identical shape+JWT flow); phone 4G tonight times out single 30s query repeatedly. App behaviour correct (honest unreachable + working تحديث retry). D2 retry fix + timeout raise shipped; re-verify ads-empty state on a healthy network. Advertise dialog phone-row blocked by same network (emulator-covered) |
+| 76-78 upgrade sheet | Pro device: plan row shows current pill by design; sheet states emulator-covered (fully-expanded fix verified in CI run) |
+| 87-89 admin PIN gate | PASS — install -r preserves owner's PIN (enter mode «أدخل رمز الدخول», shot 83); one wrong attempt (0000) → «رمز خاطئ», stays locked (shot 84). Correct-PIN unlock + queue rows NOT phone-verified (owner PIN unknown to agent; emulator AdminPinGate/AdminQueue green) |
+| 90-95 admin queue/public absence | Emulator-covered (AdminQueueUiTest incl. reject-by-id + change-PIN errors; PublicAdminAbsenceUiTest). Phone: gate only (above) |
+
+Device handed back at launcher, both apps force-stopped (shots 83-84 then close).
+Contamination note: one stale-ref tap during session 2 exited our app to the
+launcher mid-settings (refs recomputed after theme change) — recovered by
+relaunch; notify switch found OFF afterwards and restored ON. No data harmed:
+theme restored to تلقائي, notifications ON, nothing submitted anywhere live
+except read queries + the WhatsApp/dialer/Chrome/Play intents (all backed out).
