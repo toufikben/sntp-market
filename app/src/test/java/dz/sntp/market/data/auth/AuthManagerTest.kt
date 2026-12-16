@@ -2,6 +2,7 @@ package dz.sntp.market.data.auth
 
 import dz.sntp.market.data.remote.ApiException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -163,11 +164,29 @@ class AuthManagerTest {
         val store = FakeStore(token = jwtExpiringIn(-60), refresh = "saved-refresh")
         val mgr = AuthManager(api, store, anonKey = "anon-key")
 
-        val result = mgr.ensureIdentity()
+        // withTimeout guards a regression of the reentrant-mutex hang: the
+        // refresh path persists from inside its own withLock, and a
+        // persist() that re-locks deadlocks the first ever cold start
+        // instead of failing (it once hung a CI run for 80 minutes).
+        val result = withTimeout(10_000) { mgr.ensureIdentity() }
 
         assertEquals("fresh-jwt", result.getOrNull())
         assertEquals(1, api.refreshCalls)
         assertEquals(0, api.signInCalls)
+    }
+
+    @Test
+    fun `first cold start with no session completes instead of deadlocking`() = runBlocking {
+        val api = FakeApi(signInResponse = { Result.success(session("anon-jwt", "r-a")) })
+        val store = FakeStore()
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        val result = withTimeout(10_000) { mgr.ensureIdentity() }
+
+        assertTrue(result.isSuccess)
+        assertEquals(1, api.signInCalls)
+        assertEquals("anon-jwt", result.getOrNull())
+        assertEquals("anon-jwt", store.token)
     }
 
     @Test

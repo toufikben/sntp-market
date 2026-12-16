@@ -129,7 +129,7 @@ class AuthManager(
                 val refreshed = api.refresh(refreshToken)
                 if (refreshed.isSuccess) {
                     parseSession(refreshed.getOrThrow())?.let { (token, refresh) ->
-                        persist(token, refresh)
+                        persistLocked(token, refresh)
                         return@withLock Result.success(token)
                     }
                     // A 200 we cannot parse (captive portal HTML, truncated
@@ -162,7 +162,7 @@ class AuthManager(
             val session = parseSession(created.getOrThrow())
                 ?: return@withLock Result.failure(IllegalStateException("malformed session"))
 
-            persist(session.first, session.second)
+            persistLocked(session.first, session.second)
 
             // Best effort: a failed link leaves a working identity that simply
             // cannot vote until the next launch retries it.
@@ -414,10 +414,18 @@ class AuthManager(
      * refresh path covers its own writes; this lock covers everyone else's.
      */
     private suspend fun persist(token: String, refresh: String?) {
-        mutex.withLock {
-            cached = token
-            store.saveSession(token, refresh)
-        }
+        mutex.withLock { persistLocked(token, refresh) }
+    }
+
+    /**
+     * The body of [persist] for callers ALREADY holding [mutex].
+     * kotlinx [Mutex] is not reentrant: ensureIdentityLocked() used to call
+     * persist() from inside its own withLock and wait on itself forever,
+     * which froze the very first cold start (and hung every CI run).
+     */
+    private suspend fun persistLocked(token: String, refresh: String?) {
+        cached = token
+        store.saveSession(token, refresh)
     }
 
     /** True when the JWT's `exp` is within a minute of now (or already past). */
