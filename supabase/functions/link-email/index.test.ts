@@ -71,7 +71,8 @@ function db(opts: {
     },
     from: (table: string) => {
       if (table === "profiles") return byTable(table);
-      if (table === "trader_votes") {
+      if (table === "trader_votes" || table === "market_forecast" || table === "free_boost_claims") {
+        const key2 = table === "market_forecast" ? "applies_on" : table === "free_boost_claims" ? "period" : "day";
         const rowsFor = (uid: string) => uid === "anon-1" ? (opts.anonVotes ?? []) : (opts.newVotes ?? []);
         return {
           select: () => ({
@@ -82,13 +83,15 @@ function db(opts: {
                   eq: (_c3: string, day: string) => ({
                     maybeSingle: () =>
                       Promise.resolve({
-                        data: rows.find((r) => r.market_slug === market && r.day === day) ?? null,
+                        data: rows.find((r) => (r.market_slug ?? r.period) === market && r[key2] === day) ?? null,
                         error: null,
                       }),
                     then: (resolve: any) => resolve({ data: rows, error: null }),
                   }),
                   then: (resolve: any) => resolve({ data: rows, error: null }),
                 }),
+                range: (_from: number, _to: number) =>
+                  Promise.resolve({ data: rows, error: null }),
                 then: (resolve: any) => resolve({ data: rows, error: null }),
               };
               return chain;
@@ -107,6 +110,10 @@ function db(opts: {
               }),
             }),
           }),
+          insert: (row: Row) => {
+            inserts.push({ table, row });
+            return Promise.resolve({ error: null });
+          },
         };
       }
       return {

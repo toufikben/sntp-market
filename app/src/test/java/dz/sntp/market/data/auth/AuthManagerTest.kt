@@ -94,6 +94,10 @@ class AuthManagerTest {
             updatePasswordCalls++
             return updatePasswordResponse()
         }
+
+        var verifyUserResponse: () -> Result<String> = { Result.success("""{"id":"u1"}""") }
+
+        override fun verifyUser(bearer: String): Result<String> = verifyUserResponse()
     }
 
     private class FakeStore(
@@ -448,9 +452,9 @@ class AuthManagerTest {
     }
 
     @Test
-    fun `adoptEmailSession persists, links and promotes`() = runBlocking {
+    fun `adoptEmailSession verifies first, then persists, links and promotes`() = runBlocking {
         val api = FakeApi()
-        val store = FakeStore()
+        val store = FakeStore(token = "good-jwt", refresh = "good-refresh")
         val mgr = AuthManager(api, store, anonKey = "anon-key")
 
         val result = mgr.adoptEmailSession("recovery-jwt", "recovery-refresh")
@@ -463,17 +467,36 @@ class AuthManagerTest {
     }
 
     @Test
-    fun `completePasswordReset updates then links and promotes`() = runBlocking {
-        val api = FakeApi(signInResponse = { Result.success(session("recovery-jwt", "r1")) })
+    fun `adoptEmailSession refuses an unverified token and keeps the good session`() = runBlocking {
+        // Any app can fire the browsable deep link with a garbage bearer:
+        // adopting it unverified used to overwrite the live session and
+        // wedge every write behind a token that reads as unexpired.
+        val api = FakeApi()
+        api.verifyUserResponse = { Result.failure(ApiException(401, "bad jwt")) }
+        val store = FakeStore(token = "good-jwt", refresh = "good-refresh")
+        val mgr = AuthManager(api, store, anonKey = "anon-key")
+
+        val result = mgr.adoptEmailSession("garbage-token", null)
+
+        assertTrue(result.isFailure)
+        assertEquals("good-jwt", store.token)
+        assertEquals("good-refresh", store.refresh)
+        assertEquals(0, api.linkCalls)
+    }
+
+    @Test
+    fun `completePasswordReset acts on the adopted token only`() = runBlocking {
+        val api = FakeApi(signInResponse = { Result.success(session("current-jwt", "r1")) })
         val mgr = AuthManager(api, FakeStore(), anonKey = "anon-key")
         mgr.ensureIdentity()
 
-        val result = mgr.completePasswordReset("new-secret-1")
+        val result = mgr.completePasswordReset("adopted-recovery-jwt", "new-secret-1")
 
         assertTrue(result.isSuccess)
         assertEquals(1, api.updatePasswordCalls)
         assertEquals(1, api.linkCalls)
         assertEquals(1, api.becomeTraderCalls)
+        assertEquals("adopted-recovery-jwt", api.lastBearerForLink)
     }
 
     @Test

@@ -347,20 +347,45 @@ fun ShopDetailScreen(
             SntpCard {
                 val freeBoostShown = (isPro && onClaimFreeBoost != null) ||
                     (!isPro && onFreeBoostProRequired != null)
+                // Trader writes only: a guest who owns the shop by DEVICE
+                // (mine=true after trader logout) still cannot request ads or
+                // claim the free boost — the servers refuse unconfirmed
+                // callers, so the buttons become locks instead of dead ends.
                 onRequestAd?.let { request ->
-                    SntpButton(
-                        text = stringResource(R.string.ad_request_shop),
-                        icon = Icons.Filled.Star,
-                        onClick = request,
-                        style = SntpButtonStyle.Secondary,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (isTrader) {
+                        SntpButton(
+                            text = stringResource(R.string.ad_request_shop),
+                            icon = Icons.Filled.Star,
+                            onClick = request,
+                            style = SntpButtonStyle.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        SntpButton(
+                            text = stringResource(R.string.ad_request_shop),
+                            icon = Icons.Filled.Lock,
+                            onClick = onTraderRequired ?: {},
+                            style = SntpButtonStyle.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 // The monthly free boost: automatic for active Pro - the server
                 // checks the entitlement and publishes the campaign itself, so
                 // nothing waits for the owner. One grant per month (any shop);
                 // after it is spent the button stays as a disabled receipt.
-                if (isPro && onClaimFreeBoost != null) {
+                if (!isTrader && onClaimFreeBoost != null) {
+                    // Guest owner: the free boost is a trader grant — lock it
+                    // to registration rather than a server refusal.
+                    if (onRequestAd != null) Spacer(Modifier.height(10.dp))
+                    SntpButton(
+                        text = stringResource(R.string.ad_free_boost_pro),
+                        icon = Icons.Filled.Lock,
+                        onClick = onTraderRequired ?: {},
+                        style = SntpButtonStyle.Ghost,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else if (isPro && onClaimFreeBoost != null) {
                     if (onRequestAd != null) Spacer(Modifier.height(10.dp))
                     if (freeBoostClaimed) {
                         SntpButton(

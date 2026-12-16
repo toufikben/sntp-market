@@ -109,7 +109,7 @@ fun PasswordResetDialog(
                     }
                     OutlinedTextField(
                         value = password,
-                        onValueChange = { password = it },
+                        onValueChange = { password = it; localError = null },
                         label = { Text(stringResource(R.string.reset_new_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
@@ -118,7 +118,7 @@ fun PasswordResetDialog(
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = confirm,
-                        onValueChange = { confirm = it },
+                        onValueChange = { confirm = it; localError = null },
                         label = { Text(stringResource(R.string.reset_confirm_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),

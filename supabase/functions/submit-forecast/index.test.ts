@@ -38,7 +38,7 @@ function db(deviceId: string | null = "dev-1") {
             eq: () => ({
               single: () =>
                 Promise.resolve({
-                  data: deviceId ? { device_id: deviceId } : null,
+                  data: deviceId ? { device_id: deviceId, role: "trader" } : null,
                   error: null,
                 }),
             }),

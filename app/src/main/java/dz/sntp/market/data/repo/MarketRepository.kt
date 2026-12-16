@@ -333,11 +333,13 @@ class MarketRepository(
             // timetable as this market's current week after the server had
             // deliberately emptied it. Only failures fall back.
             if (parsed != null) {
-                if (parsed.isNotEmpty()) {
-                    prefs.saveCachedWeek(json.encodeToString(
-                        kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), parsed
-                    ), slug)
-                }
+                // Always persist, empties included: a cleared cache must
+                // stay cleared offline instead of resurrecting the previous
+                // timetable from an older copy. ("[]" parses to emptyList,
+                // and the cached readers below treat empty as no-cache.)
+                prefs.saveCachedWeek(json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(DaySchedule.serializer()), parsed
+                ), slug)
                 return@withContext parsed
             }
         }
@@ -375,11 +377,11 @@ class MarketRepository(
             // empty); seed shops with their phone numbers must not be
             // presented as current directory data after it empties.
             if (parsed != null) {
-                if (parsed.isNotEmpty()) {
-                    prefs.saveCachedShops(json.encodeToString(
-                        kotlinx.serialization.builtins.ListSerializer(ShopDto.serializer()), parsed
-                    ), slug)
-                }
+                // Persist empties too (see loadWeek): an authoritative empty
+                // directory must not resurrect seed shops offline.
+                prefs.saveCachedShops(json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(ShopDto.serializer()), parsed
+                ), slug)
                 return@withContext parsed.map { it.toDomain() }
             }
         }

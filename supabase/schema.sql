@@ -2399,6 +2399,25 @@ revoke all on function public.link_device(text) from public;
 grant execute on function public.link_device(text) to authenticated;
 
 -- ------------------------------------------------- 2. shops_public + revokes
+-- shops_public.mine is computed by a DEFINER helper: the view runs
+-- security_invoker for RLS (active-only rows), but the helper reads
+-- profiles/owner state the caller may not hold privileges for, and
+-- auth.uid() null (anon key without a session) must yield false, not NULL
+-- (the client DTO field is non-null Boolean).
+create or replace function public.shop_mine(p_owner_id uuid, p_owner_device text)
+returns boolean language sql stable security definer set search_path = public as $$
+    select coalesce(
+        p_owner_id = auth.uid()
+        or exists (
+            select 1 from public.profiles p
+             where p.user_id = auth.uid() and p.device_id = p_owner_device
+        ),
+        false
+    );
+$$;
+revoke all on function public.shop_mine(uuid, text) from public;
+grant execute on function public.shop_mine(uuid, text) to anon, authenticated;
+
 create or replace view public.shops_public
 with (security_invoker = on) as
 select
@@ -2406,18 +2425,24 @@ select
     s.is_verified, s.verified_owner, s.shop_number,
     s.lat, s.lng, s.description_ar, s.description_fr, s.image_path,
     s.tags, s.active, s.owner_id,
-    (
-        s.owner_id = auth.uid()
-        or exists (
-            select 1 from public.profiles p
-             where p.user_id = auth.uid() and p.device_id = s.owner_device
-        )
-    ) as mine
+    public.shop_mine(s.owner_id, s.owner_device) as mine
 from public.shops s;
 
 grant select on public.shops_public to anon, authenticated;
-revoke select (owner_device) on public.shops from anon, authenticated;
-revoke select (device_id) on public.market_forecast from anon, authenticated;
+-- Column revokes alone do NOT subtract a table-level grant (Postgres
+-- privileges are additive): the table-level SELECTs from the base schema
+-- must go, replaced by explicit column lists that exclude the device keys.
+revoke select on public.shops from anon, authenticated;
+grant select (
+    id, market_slug, name, category, phone, whatsapp, is_verified,
+    verified_owner, shop_number, lat, lng, description_ar, description_fr,
+    image_path, tags, active, owner_id
+) on public.shops to anon, authenticated;
+revoke select on public.market_forecast from anon, authenticated;
+grant select (
+    id, market_slug, applies_on, user_id, status, opens_at, closes_at, note,
+    client_time, server_time, updated_at
+) on public.market_forecast to anon, authenticated;
 
 -- ------------------------------------------------- 7. scoring cutoff guard
 create or replace function public.score_all_unscored_trader_vote_days()

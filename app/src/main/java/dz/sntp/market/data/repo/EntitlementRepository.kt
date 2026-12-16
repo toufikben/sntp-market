@@ -114,12 +114,17 @@ class EntitlementRepository(
                     val body = """{"token":"$safeToken","sku":"${sku.filter { it.isLetterOrDigit() || it in "._-" }}"}"""
                     val result = market.postFunction("verify-purchase", body, bearer)
                     if (result.isSuccess) {
-                        // Server accepted and recorded the purchase. Persist
-                        // the Play row (tier + expiry from its verdict, with
-                        // the token+SKU atomically) before re-reading: the
-                        // stored pair is what restore() replays next launch,
-                        // and it previously had no production writer at all.
-                        parsePlayGrant(result.getOrThrow())?.let { granted ->
+                        // Server accepted and recorded the purchase — but its
+                        // own grant row may legitimately be a KEPT promo/admin
+                        // lifetime grant (grantPlayPurchase refuses to demote
+                        // it). Persisting the verdict-derived Play entitlement
+                        // would overwrite that lifetime row with an expiring
+                        // one. So: store the token+SKU pair only alongside a
+                        // real Play grant; when the server kept another
+                        // source, syncFromServer re-reads THAT row as-is.
+                        val granted = parsePlayGrant(result.getOrThrow())
+                        if (granted != null && granted.expiresAtMs > 0L) {
+                            save(granted)
                             prefs.setPlayEntitlement(granted, token, sku)
                         }
                         syncFromServer()
@@ -132,9 +137,15 @@ class EntitlementRepository(
             previous.effective() to false
         }
 
-    /** The server's verify verdict: `{granted, tier, expires_at}` (epoch ms). */
+    /**
+     * The server's verify verdict: `{granted, tier, expires_at}` (epoch ms).
+     * Requires granted=true exactly, and callers additionally require a
+     * positive expiry before persisting: expires=0 means "never expires" in
+     * this model, which a Play row must never claim.
+     */
     private fun parsePlayGrant(body: String): Entitlement? = runCatching {
         val obj = json.parseToJsonElement(body).jsonObject
+        if (obj["granted"]?.jsonPrimitive?.content != "true") return null
         val tier = obj["tier"]?.jsonPrimitive?.text() ?: return null
         val expires = obj["expires_at"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
         Entitlement.fromServer(tier = tier, source = "play", expiresAtMs = expires)

@@ -244,6 +244,10 @@ fun WeekSection(
      * free, its numbers surface only for subscribers.
      */
     isPro: Boolean = false,
+    /** Guests get a lock into Settings instead of a forecast form the
+     * server always refuses (confirmed-trader role required). */
+    isTrader: Boolean = true,
+    onTraderRequired: () -> Unit = {},
 ) {
     SectionHeader(
         title = stringResource(R.string.week_title),
@@ -440,13 +444,24 @@ fun WeekSection(
                 if (!date.isBefore(today)) {
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        SntpMiniAction(
-                            text = stringResource(
-                                if (summary?.status != null) R.string.forecast_edit else R.string.forecast_add,
-                            ),
-                            icon = if (summary?.status != null) Icons.Filled.Edit else Icons.Filled.Add,
-                            onClick = { onForecast(date.toString()) },
-                        )
+                        if (isTrader) {
+                            SntpMiniAction(
+                                text = stringResource(
+                                    if (summary?.status != null) R.string.forecast_edit else R.string.forecast_add,
+                                ),
+                                icon = if (summary?.status != null) Icons.Filled.Edit else Icons.Filled.Add,
+                                onClick = { onForecast(date.toString()) },
+                            )
+                        } else {
+                            SntpMiniAction(
+                                text = stringResource(
+                                    if (summary?.status != null) R.string.forecast_edit else R.string.forecast_add,
+                                ),
+                                icon = Icons.Filled.Lock,
+                                tint = SntpColors.AmberDark,
+                                onClick = onTraderRequired,
+                            )
+                        }
                     }
                 }
             }

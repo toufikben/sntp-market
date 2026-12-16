@@ -41,7 +41,14 @@ object TokenCipher {
     }.getOrNull()
 
     fun decrypt(stored: String): String? {
-        if (!stored.startsWith(PREFIX)) return stored
+        if (!stored.startsWith(PREFIX)) {
+            // Legacy plaintext migration path — but ONLY for values that are
+            // actually JWTs. Anything else (prefix-stripped ciphertext,
+            // truncated writes, garbage) used to pass through as-is, and
+            // being unparseable it read as "unexpired" forever: a permanent
+            // 401 wedge. Shape-invalid legacy values read as no token.
+            return stored.takeIf { looksLikeJwt(it) }
+        }
         return runCatching {
             val parts = stored.removePrefix(PREFIX).split(":", limit = 2)
             if (parts.size != 2) return null
@@ -51,6 +58,17 @@ object TokenCipher {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
             String(cipher.doFinal(data), Charsets.UTF_8)
         }.getOrNull()
+    }
+
+    /** Three base64url segments whose payload decodes to a JSON object. */
+    private fun looksLikeJwt(value: String): Boolean {
+        val parts = value.split(".")
+        if (parts.size != 3 || parts.any { it.isBlank() }) return false
+        return runCatching {
+            val payload = java.util.Base64.getUrlDecoder().decode(parts[1])
+            val text = String(payload, Charsets.UTF_8).trim()
+            text.startsWith("{") && text.endsWith("}")
+        }.getOrDefault(false)
     }
 
     @Synchronized

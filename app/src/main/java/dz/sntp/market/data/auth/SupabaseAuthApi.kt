@@ -34,4 +34,7 @@ class SupabaseAuthApi(private val client: SupabaseClient) : AuthApi {
 
     override fun updatePassword(bearer: String, newPassword: String): Result<Unit> =
         client.updatePassword(bearer, newPassword)
+
+    override fun verifyUser(bearer: String): Result<String> =
+        client.verifyUser(bearer)
 }

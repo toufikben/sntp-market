@@ -438,6 +438,8 @@ private fun MainContent(
                                 forecasts = ui.forecasts,
                                 onForecast = { vm.openForecast(it) },
                                 isPro = ui.isPro,
+                                isTrader = ui.isTrader,
+                                onTraderRequired = { vm.setShowSettings(true) },
                             )
                         }
                         2 -> ScrollTab {

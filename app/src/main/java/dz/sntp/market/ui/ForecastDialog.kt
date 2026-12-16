@@ -60,6 +60,7 @@ fun ForecastDialog(
 
     val saved = result == "saved"
     val error = when (result) {
+        "trader_required" -> stringResource(R.string.shop_trader_required)
         "bad_time" -> stringResource(R.string.forecast_bad_time)
         "integrity_failed" -> stringResource(R.string.shop_integrity_failed)
         "offline", "failed" -> stringResource(R.string.forecast_failed)

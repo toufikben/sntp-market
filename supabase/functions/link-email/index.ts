@@ -96,11 +96,14 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
 
   // Free the device from the anonymous row first (device_id is unique), so
   // the email profile can claim it without a unique violation - the same
-  // ordering link_device uses.
+  // ordering link_device uses. EVERY write here is error-checked: silently
+  // ignoring a failed insert used to delete the anon user anyway, losing
+  // the profile, role and reputation with it.
   if (deviceId) {
-    await deps.db.from("profiles")
+    const { error: freeError } = await deps.db.from("profiles")
       .update({ device_id: null })
       .eq("user_id", anonUser.id);
+    if (freeError) return json(500, { message: "merge failed: profile free" });
   }
 
   const profileRow = {
@@ -111,9 +114,12 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     linked_at: new Date().toISOString(),
   };
   if (newProfile) {
-    await deps.db.from("profiles").update(profileRow).eq("user_id", newUser.id);
+    const { error: updError } = await deps.db.from("profiles")
+      .update(profileRow).eq("user_id", newUser.id);
+    if (updError) return json(500, { message: "merge failed: profile update" });
   } else {
-    await deps.db.from("profiles").insert(profileRow);
+    const { error: insError } = await deps.db.from("profiles").insert(profileRow);
+    if (insError) return json(500, { message: "merge failed: profile insert" });
   }
 
   // Trader votes first, with their conflict handled: the PK is
@@ -122,11 +128,19 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   // (same person, same device — the anon row is the stale copy), the rest
   // move. Deleting the anon user afterwards would cascade-delete every
   // unmoved row instead.
-  const { data: anonVotes } = await deps.db
-    .from("trader_votes")
-    .select("market_slug, day")
-    .eq("user_id", anonUser.id);
-  for (const v of (anonVotes ?? []) as any[]) {
+  const anonVotes: any[] = [];
+  for (let page = 0; page < 20; page++) {
+    const { data: chunk, error: pageError } = await deps.db
+      .from("trader_votes")
+      .select("market_slug, day")
+      .eq("user_id", anonUser.id)
+      .range(page * 1000, page * 1000 + 999);
+    if (pageError) return json(500, { message: "merge failed: trader_votes read" });
+    const rows = (chunk ?? []) as any[];
+    anonVotes.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  for (const v of anonVotes) {
     const { data: clash } = await deps.db.from("trader_votes")
       .select("user_id")
       .eq("user_id", newUser.id)
@@ -152,11 +166,9 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   // call re-runs the moves idempotently.
   const moves: Array<[string, string]> = [
     ["shop_claims", "user_id"],
-    ["market_forecast", "user_id"],
     ["ad_requests", "requested_by"],
     ["integrity_grants", "user_id"],
     ["ad_purchases", "user_id"],
-    ["free_boost_claims", "user_id"],
   ];
   for (const [table, column] of moves) {
     const { error: moveError } = await deps.db
@@ -165,6 +177,62 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
       .eq(column, anonUser.id);
     if (moveError) return json(500, { message: `merge failed: ${table}` });
   }
+
+  // market_forecast has a (market, day, user) unique key: per-row clash
+  // handling like trader_votes (the email account's row wins), or the bulk
+  // update 500s forever and the merge can never complete.
+  const anonForecasts: any[] = [];
+  for (let page = 0; page < 20; page++) {
+    const { data: chunk, error: pageError } = await deps.db
+      .from("market_forecast")
+      .select("market_slug, applies_on")
+      .eq("user_id", anonUser.id)
+      .range(page * 1000, page * 1000 + 999);
+    if (pageError) return json(500, { message: "merge failed: market_forecast read" });
+    const rows = (chunk ?? []) as any[];
+    anonForecasts.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  for (const f of anonForecasts) {
+    const { data: clash } = await deps.db.from("market_forecast")
+      .select("user_id")
+      .eq("user_id", newUser.id)
+      .eq("market_slug", f.market_slug)
+      .eq("applies_on", f.applies_on)
+      .maybeSingle();
+    if (clash) {
+      await deps.db.from("market_forecast").delete()
+        .eq("user_id", anonUser.id)
+        .eq("market_slug", f.market_slug)
+        .eq("applies_on", f.applies_on);
+    }
+  }
+  const { error: forecastError } = await deps.db.from("market_forecast")
+    .update({ user_id: newUser.id })
+    .eq("user_id", anonUser.id);
+  if (forecastError) return json(500, { message: "merge failed: market_forecast" });
+
+  // free_boost_claims PK is (user_id, period): same clash shape.
+  const { data: anonBoosts } = await deps.db
+    .from("free_boost_claims")
+    .select("period")
+    .eq("user_id", anonUser.id);
+  for (const b of (anonBoosts ?? []) as any[]) {
+    const { data: clash } = await deps.db.from("free_boost_claims")
+      .select("user_id")
+      .eq("user_id", newUser.id)
+      .eq("period", b.period)
+      .maybeSingle();
+    if (clash) {
+      await deps.db.from("free_boost_claims").delete()
+        .eq("user_id", anonUser.id)
+        .eq("period", b.period);
+    }
+  }
+  const { error: boostError } = await deps.db.from("free_boost_claims")
+    .update({ user_id: newUser.id })
+    .eq("user_id", anonUser.id);
+  if (boostError) return json(500, { message: "merge failed: free_boost_claims" });
 
   // Shops owned from this device gain the account owner for good measure;
   // owner_device stays as the legacy device signal.

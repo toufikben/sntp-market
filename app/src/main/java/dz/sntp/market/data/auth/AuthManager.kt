@@ -28,6 +28,8 @@ interface AuthApi {
     fun becomeTrader(bearer: String): Result<Unit>
     /** Sets a new password for the session in [bearer] (recovery completion). */
     fun updatePassword(bearer: String, newPassword: String): Result<Unit>
+    /** Verifies a bearer against GET /auth/v1/user; success carries the user JSON. */
+    fun verifyUser(bearer: String): Result<String>
     /** Merges the anonymous identity into the caller's email account. */
     fun mergeEmail(anonToken: String, bearer: String): Result<String>
 }
@@ -182,22 +184,28 @@ class AuthManager(
      * so the delete can be retried.
      */
     suspend fun deleteAccount(): Result<Unit> {
-        val jwt = cached ?: store.savedToken()
+        // Deleted accounts are refused by ensureIdentity itself (deleted
+        // flag), so a plain read of the stored token is the only door here.
+        val jwt = ensureIdentity().getOrNull() ?: cached ?: store.savedToken()
         if (jwt.isNullOrBlank() || anonKey.isBlank()) {
             // Nothing exists server-side to delete.
-            cached = null
-            deleted = true
-            store.saveSession(null, null)
+            mutex.withLock {
+                cached = null
+                deleted = true
+                store.saveSession(null, null)
+            }
             return Result.success(Unit)
         }
         val result = withContext(Dispatchers.IO) { api.deleteAccount(jwt) }
         if (result.isSuccess) {
-            cached = null
-            deleted = true
-            store.saveSession(null, null)
-            // The stashed anon refresh would resurrect the deleted identity
-            // at the next email login's merge step.
-            store.clearPendingAnonRefresh()
+            mutex.withLock {
+                cached = null
+                deleted = true
+                store.saveSession(null, null)
+                // The stashed anon refresh would resurrect the deleted
+                // identity at the next email login's merge step.
+                store.clearPendingAnonRefresh()
+            }
         }
         return result
     }
@@ -268,12 +276,14 @@ class AuthManager(
     suspend fun promoteConfirmedEmailIfNeeded() {
         val (email, confirmed) = traderClaims()
         if (email == null || !confirmed) return
-        val bearer = cached ?: store.savedToken() ?: return
+        // ONE captured, refreshed token: reading claims from one token and
+        // promoting with another (possibly expired) one silently no-ops.
+        val bearer = ensureIdentity().getOrNull() ?: return
         withContext(Dispatchers.IO) { runCatching { api.becomeTrader(bearer) } }
     }
 
     /** Ends the current session locally; the next launch mints a fresh anon identity. */
-    suspend fun signOut() {
+    suspend fun signOut() = mutex.withLock {
         cached = null
         deleted = false
         store.saveSession(null, null)
@@ -287,35 +297,61 @@ class AuthManager(
         withContext(Dispatchers.IO) { api.recoverPassword(email) }
 
     /**
-     * Adopts a recovery deep-link session: persists it (replacing whatever
-     * identity was live), links the device, and promotes to trader, so the
-     * password-change step that follows runs as the account owner. The
-     * confirm-email session from a signup link lands through the same door:
-     * [adoptEmailSession] serves both.
+     * Adopts a recovery deep-link session: VERIFIES the token server-side
+     * first (GET /auth/v1/user), only then persists it (replacing whatever
+     * identity was live), links the device, promotes to trader, and merges
+     * any stashed anon identity — exactly the sign-in finishing steps.
+     * The confirm-email session from a signup link lands through the same
+     * door: [adoptEmailSession] serves both.
+     *
+     * Verification matters because the intent is BROWSABLE-exported: any
+     * app can fire sntp://reset-password#access_token=... at us. An
+     * unverified garbage token used to overwrite a good session and wedge
+     * every write 401 forever (unparseable tokens read as unexpired).
+     * Returns the adopted session's claims so the caller can bind the
+     * password-reset step to THIS identity.
      */
-    suspend fun adoptEmailSession(accessToken: String, refreshToken: String?): Result<Unit> {
+    suspend fun adoptEmailSession(
+        accessToken: String,
+        refreshToken: String?,
+    ): Result<Map<String, String?>> {
         if (accessToken.isBlank()) return Result.failure(IllegalStateException("empty session"))
+        val verified = withContext(Dispatchers.IO) { api.verifyUser(accessToken) }
+        if (verified.isFailure) {
+            return Result.failure(
+                verified.exceptionOrNull() ?: IllegalStateException("unverified session"),
+            )
+        }
+        val claims = mutableMapOf<String, String?>()
         persist(accessToken, refreshToken)
         withContext(Dispatchers.IO) {
             runCatching { api.linkDevice(store.deviceId, accessToken) }
             runCatching { api.becomeTrader(accessToken) }
         }
-        return Result.success(Unit)
+        mergePendingAnon()
+        // Claims from the VERIFIED token, not a re-read cache that a racing
+        // ensureIdentity may have replaced meanwhile.
+        claims.putAll(parseClaims(accessToken))
+        return Result.success(claims)
     }
 
     /**
-     * Sets a new password on the current (recovery) session, then finishes
-     * the account setup exactly like a sign-in: device linked, trader role
-     * promoted server-side.
+     * Sets a new password on the ADOPTED recovery session — the exact token
+     * captured at adoption, never whatever happens to be current at submit
+     * time (a clobber/switch between adopt and submit must not change some
+     * other account's password and report "settled").
      */
-    suspend fun completePasswordReset(newPassword: String): Result<Unit> {
-        val bearer = cached ?: store.savedToken()
-            ?: return Result.failure(IllegalStateException("no session"))
-        val result = withContext(Dispatchers.IO) { api.updatePassword(bearer, newPassword) }
+    suspend fun completePasswordReset(adoptedToken: String, newPassword: String): Result<Unit> {
+        if (adoptedToken.isBlank()) {
+            return Result.failure(IllegalStateException("no adopted session"))
+        }
+        val result = withContext(Dispatchers.IO) {
+            api.updatePassword(adoptedToken, newPassword)
+        }
         if (result.isSuccess) {
             withContext(Dispatchers.IO) {
-                runCatching { api.linkDevice(store.deviceId, bearer) }
-                runCatching { api.becomeTrader(bearer) }
+                runCatching { api.linkDevice(store.deviceId, adoptedToken) }
+                runCatching { api.becomeTrader(adoptedToken) }
             }
         }
         return result
@@ -370,9 +406,18 @@ class AuthManager(
         }
     }
 
+    /**
+     * Serializes session replacement through the SAME mutex as refresh:
+     * an ensureIdentity network flight used to persist its result over a
+     * session adopted/signed-in meanwhile (and vice versa), because
+     * persist() callers ran lock-free. The generation check inside the
+     * refresh path covers its own writes; this lock covers everyone else's.
+     */
     private suspend fun persist(token: String, refresh: String?) {
-        cached = token
-        store.saveSession(token, refresh)
+        mutex.withLock {
+            cached = token
+            store.saveSession(token, refresh)
+        }
     }
 
     /** True when the JWT's `exp` is within a minute of now (or already past). */

@@ -106,8 +106,15 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
 
   // The device label comes from the server's own profile row, never the body.
   const { data: profile } = await deps.db.from("profiles")
-    .select("device_id").eq("user_id", user.id).single();
+    .select("device_id, role").eq("user_id", user.id).single();
   if (!profile?.device_id) return json(400, "link a device first");
+  // Confirmed email alone is not a trader (pre-promotion window, demoted
+  // role): forecasts shape the public claim, so they clear the same role
+  // bar as voter writes. Checked before integrity, so a refused role does
+  // not burn the caller's nonce.
+  if (!["trader", "admin", "owner"].includes(profile.role)) {
+    return json(403, "trader account required");
+  }
 
   const { data: market } = await deps.db.from("markets")
     .select("slug").eq("slug", body.market).maybeSingle();

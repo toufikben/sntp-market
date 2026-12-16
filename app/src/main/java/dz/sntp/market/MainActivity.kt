@@ -68,7 +68,13 @@ class MainActivity : ComponentActivity() {
                 // sntp://confirm-email): adopt the emailed session, then let
                 // the ViewModel drive the reset dialog or the trader block.
                 LaunchedEffect(intent?.dataString) {
-                    intent?.dataString?.let { DeepLinkSessions.consume(it) { t, r, type ->
+                    val link = intent?.dataString
+                    // Consume-once: clear the activity intent immediately, so
+                    // a process-death recreation from Recents cannot replay
+                    // the same (now stale/rotated) session pair over
+                    // whatever signed in since.
+                    intent = intent?.apply { data = null }
+                    link?.let { DeepLinkSessions.consume(it) { t, r, type ->
                         vm.onAdoptedEmailSession(t, r, type)
                     } }
                 }

@@ -76,6 +76,8 @@ data class UiState(
     val traderPendingEmail: String? = null,
     /** A recovery deep link adopted a session: the reset-password dialog shows. */
     val passwordResetOpen: Boolean = false,
+    /** The exact adopted recovery token the reset submit must act on. */
+    val adoptedRecoveryToken: String? = null,
     val passwordResetBusy: Boolean = false,
     /** settled | failed — shown inside the reset dialog. */
     val passwordResetResult: String? = null,
@@ -170,8 +172,18 @@ class MainViewModel : ViewModel() {
                     // wrong one after overlapping buys).
                     val shopId = prefs.pendingBoostShop() ?: pendingBoostShopId.orEmpty()
                     val ok = app.entitlements.verifyAdBoost(sku, token, shopId)
-                    pendingBoostShopId = null
-                    runCatching { prefs.setPendingBoostShop(null) }
+                    // Clear the persisted shop ONLY on success: on a transient
+                    // failure (offline, 5xx) Play redelivers the still-owned
+                    // token on the next launch, and clearing here stranded it
+                    // against no shop forever. A definitive server rejection
+                    // also clears — retrying it can never succeed. Until the
+                    // repository can distinguish the two, keep on ANY failure:
+                    // a kept shop id is harmless (the verify call re-checks
+                    // ownership server-side every time).
+                    if (ok) {
+                        pendingBoostShopId = null
+                        runCatching { prefs.setPendingBoostShop(null) }
+                    }
                     onVerified(ok)
                     if (ok) {
                         refresh()
@@ -386,7 +398,7 @@ class MainViewModel : ViewModel() {
             // the market it just selected with this run's older rows.
             if (generation != refreshGeneration) return@launch
 
-            notifyStateChange(stateV)
+            notifyStateChange(stateV, generation)
 
             // notifyStateChange suspends: a newer refresh may have started
             // meanwhile, and writing this run's rows over theirs is exactly
@@ -425,7 +437,7 @@ class MainViewModel : ViewModel() {
             if (sent > 0 && generation == refreshGeneration) {
                 runCatching { repo.loadState(slug) }.getOrNull()?.let { fresh ->
                     if (generation != refreshGeneration) return@launch
-                    notifyStateChange(fresh)
+                    notifyStateChange(fresh, generation)
                     if (generation != refreshGeneration) return@launch
                     _ui.update { it.copy(state = fresh) }
                 }
@@ -494,8 +506,13 @@ class MainViewModel : ViewModel() {
                 }
             }
             if (trader && generation == refreshGeneration) {
+                val voteSlug = slug
                 val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
-                val mine = repo.loadMyTraderVoteToday(s, currentSlug(), MarketTime.isoDay())
+                val mine = repo.loadMyTraderVoteToday(s, voteSlug, MarketTime.isoDay())
+                // Both awaits above suspend: a newer refresh (market switch)
+                // may own the screen now, and its week/slug differ from this
+                // run's. Recheck before writing, over the captured slug.
+                if (generation != refreshGeneration) return@launch
                 val cutoff = _ui.value.week
                     .firstOrNull { it.day == MarketTime.today().dayOfWeek.value }
                     ?.close ?: "15:00"
@@ -614,10 +631,15 @@ class MainViewModel : ViewModel() {
                 val result = repo.postFunction("submit-forecast", body, session)
                 // The dialog stays open on success and turns into a confirmation:
                 // closing it silently left the trader with no proof the forecast
-                // had been recorded at all.
-                _ui.update {
-                    it.copy(forecastResult = if (result.isSuccess) "saved" else "failed")
+                // had been recorded at all. A guest's 403 names the account,
+                // not the connection — say so in the dialog.
+                val forecastFailure = when {
+                    result.isSuccess -> "saved"
+                    result.exceptionOrNull()?.message.orEmpty()
+                        .contains("trader account required") -> "trader_required"
+                    else -> "failed"
                 }
+                _ui.update { it.copy(forecastResult = forecastFailure) }
                 if (result.isSuccess) refresh()
             } finally {
                 _ui.update { it.copy(forecastSending = false) }
@@ -898,6 +920,12 @@ class MainViewModel : ViewModel() {
                     isTrader = false,
                     traderResult = null,
                     traderPendingEmail = null,
+                    // Trader-scoped surfaces go with the identity: the
+                    // my-vote banner and the free-boost receipt describe the
+                    // account that just left.
+                    myVoteStatus = null,
+                    myVoteCutoff = null,
+                    freeBoostClaimed = false,
                 )
             }
         }
@@ -928,17 +956,24 @@ class MainViewModel : ViewModel() {
      */
     fun onAdoptedEmailSession(accessToken: String, refreshToken: String?, type: String?) {
         viewModelScope.launch {
-            val adopted = runCatching {
+            val verified = runCatching {
                 app.auth.adoptEmailSession(accessToken, refreshToken)
-            }.getOrNull()?.isSuccess == true
-            if (!adopted) {
+            }.getOrNull()
+            if (verified?.isSuccess != true) {
                 showToast(VoteMessage.FAILED)
                 return@launch
             }
             refreshTraderState()
             if (type == "recovery") {
+                // Bind the reset submit to THIS adopted token: whatever
+                // session is current at submit time must not be the one
+                // whose password changes.
                 _ui.update {
-                    it.copy(passwordResetOpen = true, passwordResetResult = null)
+                    it.copy(
+                        passwordResetOpen = true,
+                        passwordResetResult = null,
+                        adoptedRecoveryToken = accessToken,
+                    )
                 }
             }
             refresh()
@@ -950,7 +985,14 @@ class MainViewModel : ViewModel() {
         if (_ui.value.passwordResetBusy) return
         viewModelScope.launch {
             _ui.update { it.copy(passwordResetBusy = true, passwordResetResult = null) }
-            val ok = runCatching { app.auth.completePasswordReset(newPassword) }
+            val adopted = _ui.value.adoptedRecoveryToken.orEmpty()
+            if (adopted.isBlank()) {
+                _ui.update {
+                    it.copy(passwordResetBusy = false, passwordResetResult = "failed")
+                }
+                return@launch
+            }
+            val ok = runCatching { app.auth.completePasswordReset(adopted, newPassword) }
                 .getOrNull()?.isSuccess == true
             _ui.update {
                 it.copy(
@@ -962,7 +1004,9 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun dismissPasswordReset() = _ui.update { it.copy(passwordResetOpen = false) }
+    fun dismissPasswordReset() = _ui.update {
+        it.copy(passwordResetOpen = false, adoptedRecoveryToken = null)
+    }
 
     private suspend fun refreshTraderState() {
         val (email, confirmed) = app.auth.traderClaims()
@@ -1095,6 +1139,14 @@ class MainViewModel : ViewModel() {
                 unlockedShops = emptySet(),
                 isPro = false,
                 tier = Tier.FREE,
+                activeSku = null,
+                traderEmail = null,
+                traderPendingEmail = null,
+                traderConfirmed = false,
+                isTrader = false,
+                myVoteStatus = null,
+                myVoteCutoff = null,
+                freeBoostClaimed = false,
             )
         }
         viewModelScope.launch {
@@ -1240,7 +1292,7 @@ class MainViewModel : ViewModel() {
      * A user who went to sleep with "open" and wakes to "closed" should hear it
      * during the day, not wait for tomorrow's morning notification.
      */
-    private suspend fun notifyStateChange(next: MarketState) {
+    private suspend fun notifyStateChange(next: MarketState, generation: Int = -1) {
         if (next.source == Source.SEED) return      // seed is a guess, never news
         if (next.status == MarketStatus.UNKNOWN) return
 
@@ -1275,11 +1327,15 @@ class MainViewModel : ViewModel() {
         // here marked the day as spent, so a change found at 02:00 silently
         // cancelled that morning's brief.
         val lastTold = prefs.lastToldStatus()
+        // A superseded refresh must not emit (or record) a notification for a
+        // market state it no longer owns.
+        if (generation >= 0 && generation != refreshGeneration) return
         if (lastTold != key && prefs.notifyEnabled.first() && Notifier.canNotify(app)) {
             if (Notifier.showChange(app, next)) {
                 prefs.setLastToldStatus(key)
             }
         }
+        if (generation >= 0 && generation != refreshGeneration) return
         prefs.setLastSeenStatus(key)
     }
 
@@ -1290,9 +1346,14 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun setShowUpgrade(show: Boolean) = _ui.update { it.copy(showUpgrade = show, buyError = false) }
+    fun setShowUpgrade(show: Boolean) = _ui.update {
+        it.copy(showUpgrade = show, buyError = false)
+    }.also { if (show) billing.connect() }
 
     fun buy(activity: android.app.Activity?, sku: String) {
+        // A billing client whose connect budget was exhausted stays dead
+        // until something asks again: every purchase attempt is that ask.
+        billing.connect()
         if (activity == null) return
         // A failed launch used to be swallowed: the user tapped "subscribe" and
         // nothing happened at all. Surface it in the sheet instead.
