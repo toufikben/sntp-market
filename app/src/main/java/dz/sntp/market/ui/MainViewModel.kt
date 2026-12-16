@@ -171,6 +171,15 @@ class MainViewModel : ViewModel() {
                     // otherwise verify a paid boost against no shop (or the
                     // wrong one after overlapping buys).
                     val shopId = prefs.pendingBoostShop() ?: pendingBoostShopId.orEmpty()
+                    if (shopId.isBlank()) {
+                        // Nothing to grant it against (prefs wiped, or the buy came
+                        // from another device). Telling the user "billing failed" on
+                        // every cold start, forever, would be a permanent complaint
+                        // with no action behind it; the token stays owned and is
+                        // replayed again next launch in case a shop shows up.
+                        onVerified(false)
+                        return@launch
+                    }
                     val ok = app.entitlements.verifyAdBoost(sku, token, shopId)
                     // Clear the persisted shop ONLY on success: on a transient
                     // failure (offline, 5xx) Play redelivers the still-owned

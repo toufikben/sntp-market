@@ -69,12 +69,12 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured:
     val currentMonth = YearMonth.from(today)
 
     // The repository fetches HISTORY_DAYS, and the grid drew only the current month —
-    // three quarters of the archive was downloaded, cached, and unreachable. On
-    // the 2nd of a month the whole "history" tab was two squares over a real
-    // record. The oldest month the server still answers for is the floor, and it
-    // comes from the same constant the query uses: the two used to be separate
-    // dates, so the oldest month was openable while its early days had never been
-    // fetched and drew as "no record".
+    // most of the archive was downloaded, cached, and unreachable. On the 2nd of
+    // a month the whole "history" tab was two squares over a real record. The
+    // oldest month the server still answers for is the floor, and it comes from the
+    // same constant the query uses: the two used to be separate dates, so the oldest
+    // month was openable while its early days had never been fetched and drew as
+    // "no record".
     val oldestMonth = remember { YearMonth.from(today.minusDays(MarketRepository.HISTORY_DAYS)) }
     var shownMonth by remember { mutableIntStateOf(0) }
     val month = currentMonth.minusMonths(shownMonth.toLong())
@@ -186,9 +186,9 @@ fun HistorySection(history: Map<String, String>, fromCache: Boolean, configured:
 
         Spacer(Modifier.height(14.dp))
         // The grid draws one month, so the message must answer for that month. It used
-        // to test the whole 120-day map: with rows from last month and none this month,
-        // the grid was blank and *neither* message appeared — a month of empty squares
-        // with nothing saying why.
+        // to test the whole HISTORY_DAYS map: with rows from last month and none this
+        // month, the grid was blank and *neither* message appeared — a month of empty
+        // squares with nothing saying why.
         val monthKey = month.toString()          // "2026-11"
         val monthHasRows = history.keys.any { it.startsWith(monthKey) }
         // Offline, the only thing this screen knows is what the last copy held. Saying

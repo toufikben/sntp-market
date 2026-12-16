@@ -197,6 +197,30 @@ class BillingManager(private val context: Context) {
                 .firstOrNull { it.purchaseState == Purchase.PurchaseState.PURCHASED }
                 ?.let(::handle)
         }
+        restoreOneTime()
+    }
+
+    /**
+     * Replays an owned ad boost that was never verified — the purchase succeeded
+     * while the verify call failed (offline, 5xx, process death), and Play does
+     * not re-deliver it on its own. Only the INAPP query brings it back; the SUBS
+     * query above never sees it, so before this a paid boost could be lost with
+     * the user charged. A boost the server already consumed no longer appears.
+     */
+    private fun restoreOneTime() {
+        val c = client ?: return
+        val params = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+        c.queryPurchasesAsync(params) { result, purchases ->
+            if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryPurchasesAsync
+            purchases
+                .filter { p ->
+                    p.purchaseState == Purchase.PurchaseState.PURCHASED &&
+                        p.products.any { it in ONE_TIME_SKUS }
+                }
+                .forEach(::handle)
+        }
     }
 
     private fun queryProducts() {

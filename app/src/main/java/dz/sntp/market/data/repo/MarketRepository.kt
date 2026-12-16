@@ -400,7 +400,7 @@ class MarketRepository(
     // -------------------------------------------------------------- history
 
     /**
-     * Day -> status map for the last ~120 days, for the calendar grid.
+     * Day -> status map for the last [HISTORY_DAYS] days, for the calendar grid.
      *
      * The second value says the server could not be asked in this read — the map is
      * either the copy from disk or nothing at all. Without it the screen cannot tell
@@ -409,12 +409,12 @@ class MarketRepository(
      */
     suspend fun loadHistory(slug: String = marketSlug): Pair<Map<String, String>, Boolean> = withContext(Dispatchers.IO) {
         // From the first day of the oldest month the calendar can show, not from
-        // "today minus 120 days". The grid navigates by whole months, so a cut-off
-        // in the middle of one (120 days before the 27th lands on the 30th of July)
-        // left that entire month openable while its earlier days had never been
-        // fetched: they rendered as "no record", which is a claim about the market
-        // made out of a missing query parameter. The floor and the query are now the
-        // same date.
+        // "today minus HISTORY_DAYS". The grid navigates by whole months, so a
+        // cut-off in the middle of one (31 days before the 27th lands on the 27th
+        // of the previous month) left that entire month openable while its earlier
+        // days had never been fetched: they rendered as "no record", which is a
+        // claim about the market made out of a missing query parameter. The floor
+        // and the query are now the same date.
         val since = MarketTime.today()
             .minusDays(HISTORY_DAYS)
             .withDayOfMonth(1)
@@ -784,9 +784,9 @@ class MarketRepository(
          * date; they used to drift apart and the gap rendered as empty history.
          */
         // Matches the server retention window (purge_old_market_data keeps 30 days
-// of vote-level history, 31 days of daily snapshots): the History tab never
-// asks further back than the server still holds.
-const val HISTORY_DAYS = 31L
+        // of vote-level history, 31 days of daily snapshots): the History tab never
+        // asks further back than the server still holds.
+        const val HISTORY_DAYS = 31L
     }
 }
 
