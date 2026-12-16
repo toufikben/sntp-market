@@ -18,7 +18,6 @@ import dz.sntp.market.data.model.VoteMessage
 import dz.sntp.market.data.model.VoteOutcome
 import dz.sntp.market.data.remote.ApiException
 import dz.sntp.market.data.model.MarketInfo
-import dz.sntp.market.util.Geo
 import dz.sntp.market.util.MarketTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -238,7 +237,12 @@ class VoteRepository(
         }
         val loc = currentLocation()
             ?: return@withContext VoteOutcome(false, false, VoteMessage.NEED_LOCATION)
-        val dist = Geo.distanceMeters(loc.latitude, loc.longitude, market.lat, market.lng)
+        // The figure the server gates and weighs on: raw fix + the reported
+        // accuracy clamped to [0, far_radius]. Comparing the raw distance here
+        // let a trader whose ±3 km cell fix sat 1.1 km out pass locally and get
+        // a 403 "too far" from the server — the button said yes, the answer
+        // was no. Shared with the guest path so the two cannot drift again.
+        val dist = distanceWithAccuracy(loc.latitude, loc.longitude, loc.accuracy, market)
         if (dist > REMOTE_MAX_M) {
             return@withContext VoteOutcome(false, false, VoteMessage.TOO_FAR)
         }

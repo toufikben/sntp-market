@@ -372,7 +372,9 @@
 | # | الاكتشاف | الخطورة | الإصلاح | الدليل |
 |---|---|---:|---|---|
 | 60 | لم تكن هناك محاكاة تنفيذية لسيناريوهات الإجماع/السمعة/النافذة الزمنية/التاريخ/التوقعات/طابور المحلات؛ الفحص السابق كان مراجعة كود + أدلة جهاز جزئية. | P0 | أُضيف supabase/tests/simulation.sql وربط في .github/workflows/sql.yml خطوة Run simulation SQL tests بعد identity. يغطي S1-S24. | SQL CI 46482123472 PASS, 46482122079 PASS |
-| 61 | عيب harness (ليس إنتاج): S21 نفّذ sim.expect أثناء ole authenticated بلا صلاحية على schema sim. | P2 | التقاط SQLSTATE ثم eset role قبل assert؛ منح usage/execute/grants لـ sim roles. | fail 46478462013 ثم pass |
+| 61 | عيب harness (ليس إنتاج): S21 نفّذ sim.expect أثناء 
+ole authenticated بلا صلاحية على schema sim. | P2 | التقاط SQLSTATE ثم 
+eset role قبل assert؛ منح usage/execute/grants لـ sim roles. | fail 46478462013 ثم pass |
 | 62 | عيب harness (ليس إنتاج): sim.reset يحذف market_forecast فيفعّل orecast_audit الذي يدرج history بـ FK على صف محذوف. | P2 | تعطيل trigger orecast_audit أثناء تنظيف الاختبار فقط ثم إعادة تفعيله. | fail 46480139588 ثم pass |
 | 63 | تصحيح توقع اختبار: boolean Postgres في psql نصه alse لا . | P3 | تعديل S7. | fail 46480453092 ثم pass |
 | 64 | توضيح دلالي: مطالبة ملكية المحل تستخدم coalesce(existing, claim)؛ تحافظ على الحقول الموجودة وتملأ الناقص فقط. قرار منتج يجب الإقرار به. | P2 | مواءمة S19 وتوثيقها في qa/06-simulation-report.md. | pass النهائي |
@@ -1040,3 +1042,24 @@ Owner questions: is the logic correct — email registration, password reset, ac
 | 246 | **Constants audit.** Seed radii VATAP 1200/5000 == server defaults ✓. SKUs match Play products created this project ✓. HISTORY_DAYS=31 == retention window ✓. Vote cooldown 20min = reports trigger legacy guest gap; trader path verified to SKIP it (traderVote has no cooldown check — edits anytime before cutoff ✓); rate-limit copy de-numbered (ar/fr) so it no longer promises a specific 20 minutes. Store URLs, privacy URL, WhatsApp/email contacts verified. Notification IDs/channels, worker names, image limits consistent. | LOW | vote_rate_limited copy. | Grep sweep this session. |
 
 **Verification:** GitHub only per owner rule (no local builds — PC too weak). Android CI (unit incl. new auth cases + instrumented compile) + Emulator + Admin dispatched on push; store upload v18 NOT done until CI green (version bump accompanies the green build).
+
+## Cycle 2 - closed (green on 10ccada)
+
+- Session hardening: adopt verifies via GET /auth/v1/user before persisting; reset bound to the ADOPTED token; persist/signOut/delete serialized under the refresh mutex; TokenCipher rejects non-JWT legacy values; intent consumed once.
+- **Reentrant-mutex deadlock (root cause of the 80-minute CI hangs)**: ensureIdentityLocked() held mutex and called persist(), which awaited the same non-reentrant kotlinx Mutex. First cold start never completed - on device a frozen launch, in CI three wedged attempts. Split into persistLocked(); regression tests bound both paths with withTimeout(10s).
+- Entitlement: parsePlayGrant requires granted=true + positive expiry, routed through save() so a KEPT lifetime grant is never demoted.
+- Migration 0011: table-level SELECT revoked on shops/market_forecast, replaced by explicit column lists (column revokes alone never subtract a table grant); shops_public.mine via DEFINER helper returning non-null false for anon.
+- link-email: every profile write error-checked, paginated reads, per-row clash deletion for market_forecast and free_boost_claims.
+- UI/data: notifyStateChange generation-guarded, authoritative-empty caches persisted (week/shops), reset dialog clears error on edit, billing reconnect on sheet-open/buy, forecast guest lock + trader_required mapping, submit-forecast role gate server-side.
+- CI runs 49879696292 / 49879696367 / 49879696566 / 49879696409 all success.
+
+## Cycle 3 - open
+
+| # | Finding | Sev | Fix | Evidence |
+|---|---|---:|---|---|
+| 247 | **Trader vote refused locally for a distance the server never used.** `traderVote` compared the RAW fix to the 20 km gate, while `trader-vote` gates on raw + accuracy clamped to `[0, far_radius]`. A trader whose ±3 km cell fix sat just inside 20 km was accepted by the client and answered 403 «too far» by the server: the button said yes, the answer was no. | HIGH | New `distanceWithAccuracy()` in `MarketProximity.kt` — raw fix + accuracy clamped to `[0, far_radius]`, the exact arithmetic of `trader-vote`'s `accuracyM` and the reports trigger. `traderVote` and the guest gate both use it. | Unit tests in `MarketProximityTest`. |
+| 248 | **The same divergence the other way, in `proximityTo`.** It added `location.accuracy` unclamped, so a cell-tower fix claiming ±9 km pushed the client figure past 20 km and refused a vote the server would have accepted (it clamps the claim to 5 km) — and pushed an otherwise-INSIDE fix out to NEAR/FAR, changing what the guest path would send. | HIGH | `proximityTo` now delegates to `distanceWithAccuracy`, so one function owns the arithmetic on both paths. Non-finite or negative accuracy reads as 0. | Unit tests: inflated claim clamps to `raw + far_radius`; `NaN`/negative equal the raw distance. |
+| 249 | **Add-shop pin refused for a distance the server ignores.** `useCurrentLocationForShop` gated on `proximityTo` (raw + accuracy) but `submit-shop` compares the RAW fix to `far_radius_m`. A trader standing at the market with a vague fix was told «الموقع بعيد عن هذا السوق» for a pin the server would have stored. | MED | New `withinShopRadius()` mirroring `submit-shop` exactly (raw fix, no accuracy term); the dialog uses it. | Unit tests: a 4.19 km pin with a ±3 km claim is accepted even though `proximityTo` calls it FAR; an 11 km pin is refused. |
+
+**Review sweep this cycle:** server functions (`admin-ads`, `admin-offer`, `verify-purchase`, `rtdn`, `claim-free-boost`, `_shared/entitlements.ts`, `vote`, `submit-shop`, `request-ad`) re-read against the client callers — the three mismatches above were the ones the sweep found, all in distance arithmetic. Authorization, price, and device-binding paths checked out.
+

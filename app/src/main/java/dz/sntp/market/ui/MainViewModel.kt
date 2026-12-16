@@ -712,10 +712,11 @@ class MainViewModel : ViewModel() {
                 _ui.update { it.copy(addShopResult = "incomplete_location") }
                 return@launch
             }
-            val proximity = dz.sntp.market.data.repo.proximityTo(
-                loc.latitude, loc.longitude, loc.accuracy, market,
-            )
-            if (proximity == dz.sntp.market.data.model.Proximity.FAR) {
+            // The server checks the RAW fix against far_radius, with no accuracy
+            // term, so the dialog must gate on the same number - see
+            // withinShopRadius. Using proximityTo here refused pins the server
+            // would have accepted.
+            if (!dz.sntp.market.data.repo.withinShopRadius(loc.latitude, loc.longitude, market)) {
                 _ui.update { it.copy(addShopResult = "bad_location") }
                 return@launch
             }
