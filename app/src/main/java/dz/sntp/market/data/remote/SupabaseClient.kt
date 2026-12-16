@@ -19,9 +19,15 @@ class SupabaseClient(
     private val json = "application/json".toMediaType()
 
     private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .callTimeout(18, TimeUnit.SECONDS)
+        // Market 4G at opening time is the worst network this app serves:
+        // the ads embed (join + window filter) plus five parallel reads all
+        // queue behind one radio. 18s call timeouts turned that into a
+        // permanently unreachable Ads tab while single-table reads squeaked
+        // through. 30s lets a slow-but-working network answer; the UI keeps
+        // its previous state meanwhile, and failures still surface honestly.
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
