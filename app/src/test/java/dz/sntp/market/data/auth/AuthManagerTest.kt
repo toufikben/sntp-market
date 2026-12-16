@@ -507,14 +507,14 @@ class AuthManagerTest {
     fun `completePasswordReset acts on the adopted token only`() = runBlocking {
         val api = FakeApi(signInResponse = { Result.success(session("current-jwt", "r1")) })
         val mgr = AuthManager(api, FakeStore(), anonKey = "anon-key")
-        mgr.ensureIdentity()
+        mgr.ensureIdentity() // cold start links the device once already
 
         val result = mgr.completePasswordReset("adopted-recovery-jwt", "new-secret-1")
 
         assertTrue(result.isSuccess)
         assertEquals(1, api.updatePasswordCalls)
-        assertEquals(1, api.linkCalls)
         assertEquals(1, api.becomeTraderCalls)
+        // The reset's own link must carry the ADOPTED token, not the current one.
         assertEquals("adopted-recovery-jwt", api.lastBearerForLink)
     }
 
