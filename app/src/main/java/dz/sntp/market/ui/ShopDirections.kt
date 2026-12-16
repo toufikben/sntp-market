@@ -43,3 +43,25 @@ fun copyToClipboard(context: Context, text: String, label: String = "SNTP") {
     val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     manager.setPrimaryClip(ClipData.newPlainText(label, text))
 }
+
+/**
+ * The launchable form of a stored web address, or null when it is not one.
+ *
+ * Ad links are typed by the owner into the admin app; the server stores them
+ * verbatim (`request-ad` deliberately does not need to be strict about a
+ * partner's site). Handing the raw string to `LocalUriHandler` lets a typo like
+ * `mailto:` or a pasted `intent://…` reach the launcher, which is a redirect
+ * any other app can claim. Only http(s) leaves the app, and a bare domain gets
+ * `https://` so `example.dz` opens instead of silently doing nothing.
+ */
+fun normalizeWebUrl(raw: String?): String? {
+    val trimmed = raw?.trim().orEmpty()
+    if (trimmed.isEmpty()) return null
+    val lower = trimmed.lowercase()
+    return when {
+        lower.startsWith("https://") || lower.startsWith("http://") -> trimmed
+        // A scheme we do not launch, but not a bare host either: refuse it.
+        lower.contains(":") -> null
+        else -> "https://$trimmed"
+    }
+}

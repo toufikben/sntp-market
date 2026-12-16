@@ -225,10 +225,18 @@ private fun AdCardBody(ad: AdItem) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ad.url?.takeIf { it.isNotBlank() }?.let { url ->
+                    ad.url?.takeIf { it.isNotBlank() }?.let { rawUrl ->
                         SntpMiniAction(
                             text = stringResource(R.string.shop_website),
-                            onClick = { runCatching { handler.openUri(url) } },
+                            // http(s) only: the owner types this string by hand in
+                            // the admin app, and an ad row is exactly where a typo
+                            // or a pasted `intent://`/`market://` target would be
+                            // handed straight to the launcher.
+                            onClick = {
+                                normalizeWebUrl(rawUrl)?.let {
+                                    runCatching { handler.openUri(it) }
+                                }
+                            },
                         )
                     }
                     if (ad.lat != null && ad.lng != null) {

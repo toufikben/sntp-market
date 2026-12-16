@@ -70,4 +70,24 @@ class ShopDirectionsTest {
     fun `copied text is plain coordinates a chat can read`() {
         assertEquals("36.724663, 3.222052", coordsText(36.724663, 3.222052))
     }
+
+    // Ad links are typed by hand in the admin app and stored verbatim, so the
+    // launch rule is the only thing standing between a typo and the launcher.
+    @Test
+    fun `web urls launch only over http or https`() {
+        assertEquals("https://example.dz", normalizeWebUrl("example.dz"))
+        assertEquals("https://example.dz", normalizeWebUrl("  https://example.dz "))
+        assertEquals("http://example.dz/x", normalizeWebUrl("http://example.dz/x"))
+        assertEquals("HTTPS://EXAMPLE.DZ", normalizeWebUrl("HTTPS://EXAMPLE.DZ"))
+    }
+
+    @Test
+    fun `other schemes and blanks are refused`() {
+        assertNull(normalizeWebUrl(null))
+        assertNull(normalizeWebUrl("   "))
+        assertNull(normalizeWebUrl("intent://scan/#Intent;scheme=zxing;end"))
+        assertNull(normalizeWebUrl("market://details?id=dz.sntp.market"))
+        assertNull(normalizeWebUrl("javascript:alert(1)"))
+        assertNull(normalizeWebUrl("mailto:someone@example.dz"))
+    }
 }
