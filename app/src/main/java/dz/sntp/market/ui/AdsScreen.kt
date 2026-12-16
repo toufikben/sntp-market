@@ -70,7 +70,6 @@ fun AdsScreen(
     onActivateAd: (Long) -> Unit = {},
     onRejectAd: (Long) -> Unit = {},
 ) {
-    val handler = LocalUriHandler.current
     var showAdvertise by remember { mutableStateOf(false) }
     // Admin-flavor only: in the public build AdminQueueHost is an empty stub
     // from src/public, so no review UI exists in the store binary at all.
