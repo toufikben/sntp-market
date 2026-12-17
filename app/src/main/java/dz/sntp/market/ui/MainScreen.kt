@@ -495,51 +495,6 @@ private fun MainContent(
             SntpBottomBar(selected = ui.tab, onSelect = vm::selectTab)
         }
 
-        // Settings is a page, not a tab: it covers the whole screen, including the
-        // bar. It used to sit inside the tab area, so the bottom bar stayed
-        // visible and kept a tab highlighted for a screen that was not that tab.
-        if (ui.showSettings) {
-            BackHandler { vm.setShowSettings(false) }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(SntpColors.Sand)
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
-                ScrollTab {
-                    SettingsSection(
-                        notifyEnabled = ui.notifyEnabled,
-                        notifyHour = ui.notifyHour,
-                        themeMode = ui.themeMode,
-                        reputation = ui.reputation,
-                        versionName = ui.versionName,
-                        tier = ui.tier,
-                        onNotifyToggle = onNotifyToggle,
-                        onThemeMode = vm::setThemeMode,
-                        onOpenBattery = { openBatterySettings(context) },
-                        onPrivacy = { openUrl(context, PRIVACY_URL) },
-                        onUpgrade = { vm.setShowUpgrade(true) },
-                        onFeedback = { vm.showFeedback(true) },
-                        onDeleteAccount = { vm.requestDeleteAccount() },
-                        onClose = { vm.setShowSettings(false) },
-                        traderEmail = ui.traderEmail,
-                        traderConfirmed = ui.traderConfirmed,
-                        traderPendingEmail = ui.traderPendingEmail,
-                        traderBusy = ui.traderBusy,
-                        traderResult = ui.traderResult,
-                        onRegisterTrader = { e, p -> vm.registerTrader(e, p) },
-                        onLoginTrader = { e, p -> vm.loginTrader(e, p) },
-                        onLogoutTrader = { vm.logoutTrader() },
-                        onResendConfirmation = { vm.resendTraderConfirmation() },
-                        onRecoverPassword = { vm.recoverTraderPassword(it) },
-                        onClearTraderResult = vm::clearTraderResult,
-                    )
-                }
-            }
-        }
-
         // The shop page is a full-screen surface above the tabs, not a row inside
         // the column: it must cover the bottom bar too, and it must not steal the
         // height of the tab content while it is closed.
@@ -589,6 +544,57 @@ private fun MainContent(
                         vm.deleteMyShop(shop.id)
                     },
                 )
+            }
+        }
+
+        // Settings is a page, not a tab: it covers the whole screen, including the
+        // bar. It used to sit inside the tab area, so the bottom bar stayed
+        // visible and kept a tab highlighted for a screen that was not that tab.
+        //
+        // It is composed AFTER the shop page on purpose: both are full-screen
+        // surfaces, and in a Box the later child draws on top. The guest gate on
+        // a shop row sets showSettings without closing the page, so with this
+        // block first the settings page opened BEHIND the shop and a guest who
+        // tapped «ادّعِ ملكية المحل» saw nothing happen.
+        if (ui.showSettings) {
+            BackHandler { vm.setShowSettings(false) }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(SntpColors.Sand)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                ScrollTab {
+                    SettingsSection(
+                        notifyEnabled = ui.notifyEnabled,
+                        notifyHour = ui.notifyHour,
+                        themeMode = ui.themeMode,
+                        reputation = ui.reputation,
+                        versionName = ui.versionName,
+                        tier = ui.tier,
+                        onNotifyToggle = onNotifyToggle,
+                        onThemeMode = vm::setThemeMode,
+                        onOpenBattery = { openBatterySettings(context) },
+                        onPrivacy = { openUrl(context, PRIVACY_URL) },
+                        onUpgrade = { vm.setShowUpgrade(true) },
+                        onFeedback = { vm.showFeedback(true) },
+                        onDeleteAccount = { vm.requestDeleteAccount() },
+                        onClose = { vm.setShowSettings(false) },
+                        traderEmail = ui.traderEmail,
+                        traderConfirmed = ui.traderConfirmed,
+                        traderPendingEmail = ui.traderPendingEmail,
+                        traderBusy = ui.traderBusy,
+                        traderResult = ui.traderResult,
+                        onRegisterTrader = { e, p -> vm.registerTrader(e, p) },
+                        onLoginTrader = { e, p -> vm.loginTrader(e, p) },
+                        onLogoutTrader = { vm.logoutTrader() },
+                        onResendConfirmation = { vm.resendTraderConfirmation() },
+                        onRecoverPassword = { vm.recoverTraderPassword(it) },
+                        onClearTraderResult = vm::clearTraderResult,
+                    )
+                }
             }
         }
 
