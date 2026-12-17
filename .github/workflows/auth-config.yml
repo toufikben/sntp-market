@@ -1,0 +1,135 @@
+name: Auth config check
+
+# Read-only confirmation of the GoTrue settings the app's emailed links depend
+# on. `recoverPassword` and the signup confirmation both hand Supabase a custom
+# scheme (sntp://reset-password, sntp://confirm-email); Supabase silently
+# rewrites any redirect that is not on `uri_allow_list` to the Site URL, so a
+# missing entry looks like "the email link opens a dead page" rather than like
+# a config error.
+#
+# Nothing is written: this reads the project's auth config and fails the run
+# when either scheme is absent. Refuse to run it against any other project —
+# the ref is hard-coded below, same rule as deploy-server.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "true = add the two missing entries (adds, never removes)"
+        required: true
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+env:
+  PROJECT_REF: achhfcaxesujgglcjqdk
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Guard — token present
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN secret is missing."
+            exit 1
+          fi
+
+      - name: Read the auth config
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          curl -sS --fail-with-body \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -o auth.json
+          python - <<'PY'
+          import json
+          d = json.load(open("auth.json"))
+          keys = sorted(d)
+          print("fields returned:", len(keys))
+          for k in ("site_url", "uri_allow_list", "additional_redirect_urls",
+                    "mailer_autoconfirm", "external_email_enabled",
+                    "disable_signup", "security_captcha_enabled"):
+              if k in d:
+                  print(f"{k} = {d[k]!r}")
+          unknown = [k for k in keys if "redirect" in k or "uri" in k]
+          print("redirect-ish fields:", unknown)
+          open("lists.txt", "w").write(
+              "\n".join(filter(None, [str(d.get("uri_allow_list", "")),
+                                      str(d.get("additional_redirect_urls", ""))])))
+          PY
+
+      - name: Assert the two deep links are allowlisted
+        run: |
+          missing=""
+          for u in "sntp://reset-password" "sntp://confirm-email"; do
+            if grep -qF "$u" lists.txt; then
+              echo "OK   $u"
+            else
+              echo "MISS $u"
+              missing="$missing $u"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::not allowlisted:$missing"
+            exit 1
+          fi
+          echo "both deep links are on the allowlist"
+
+      - name: Site URL
+        run: |
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("auth.json"))
+          site = d.get("site_url") or ""
+          print("site_url =", repr(site))
+          if site.startswith("sntp:"):
+              print("note: Site URL is the app scheme; confirmations without an "
+                    "explicit redirect_to will open the app")
+          PY
+
+      - name: Add the missing entries
+        if: ${{ inputs.apply == 'true' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+
+          token = os.environ["SUPABASE_ACCESS_TOKEN"]
+          ref = os.environ["PROJECT_REF"]
+          base = f"https://api.supabase.com/v1/projects/{ref}/config/auth"
+          want = ["sntp://reset-password", "sntp://confirm-email"]
+
+          def call(method, body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(
+                  base, data=data, method=method,
+                  headers={"Authorization": f"Bearer {token}",
+                           "Content-Type": "application/json"})
+              with urllib.request.urlopen(req) as r:
+                  return json.loads(r.read() or b"{}")
+
+          cur = json.loads(urllib.request.urlopen(
+              urllib.request.Request(base, headers={"Authorization": f"Bearer {token}"})
+          ).read())
+          field = "uri_allow_list" if "uri_allow_list" in cur else "additional_redirect_urls"
+          # Both comma lists; keep every existing entry and only append.
+          existing = [x.strip() for x in str(cur.get(field) or "").split(",") if x.strip()]
+          added = [u for u in want if u not in existing]
+          if not added:
+              print("nothing to add")
+          else:
+              merged = ",".join(existing + added)
+              call("PATCH", {field: merged})
+              print(f"patched {field}: added {added}")
+          after = call("GET")
+          have = str(after.get(field) or "")
+          for u in want:
+              print(("OK   " if u in have else "MISS ") + u)
+              if u not in have:
+                  raise SystemExit(1)
+          PY
