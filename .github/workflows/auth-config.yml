@@ -89,6 +89,9 @@ jobs:
           echo "both deep links are on the allowlist"
 
       - name: Assert the email provider is on
+        # Skipped when enable_email is set: the read is the same, but an off
+        # provider is then the thing about to be fixed, not a reason to stop.
+        if: ${{ inputs.enable_email != 'true' }}
         # The shipped client signs traders up and in with email + password only.
         # When GoTrue has the email provider switched off, every one of these
         # calls answers `email_provider_disabled` and the app shows the generic
