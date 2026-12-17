@@ -87,6 +87,7 @@ fun AddShopDialog(
         "integrity_failed" -> stringResource(R.string.shop_integrity_failed)
         "photo_failed" -> stringResource(R.string.shop_photo_failed)
         "offline", "failed" -> stringResource(R.string.shop_submit_failed)
+        "limit" -> stringResource(R.string.shop_claim_limit)
         else -> null
     }
 

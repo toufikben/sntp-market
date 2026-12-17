@@ -234,6 +234,7 @@
     <string name="shop_bad_phone">رقم الهاتف غير صالح</string>
     <string name="shop_integrity_failed">تعذر التحقق من التطبيق</string>
     <string name="shop_submit_failed">تعذر الإرسال</string>
+    <string name="shop_claim_limit">تجاوزت عدد المحلات المسموح في الساعة. جرّب لاحقاً.</string>
     <string name="shop_trader_required">إضافة المحلات وطلبات الملكية للتجار المسجلين — سجّل بالإيميل من الإعدادات أولاً</string>
     <string name="billing_failed">تعذّر إتمام الدفع عبر Google Play. تحقق من الاتصال وحاول مجدداً</string>
     <string name="billing_pending">الدفع قيد الانتظار — سيُفعّل تلقائياً عند اكتماله</string>

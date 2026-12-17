@@ -10,7 +10,21 @@ export interface Deps {
     db: any,
   ) => Promise<boolean>;
   cfg?: Record<string, unknown>;
+  /** Injectable clock so the hourly window can be tested without waiting. */
+  now?: () => Date;
 }
+
+/**
+ * Claims one trader may queue per hour.
+ *
+ * A claim row is the only write here with no natural key: votes are capped per
+ * settled day, forecasts and boosts are upserts. Worse, every attempt may also
+ * carry up to 3 MB of photo into the public bucket, so a script did not just
+ * bury the moderation queue - it filled Storage. Five an hour is more than an
+ * honest trader needs (each claim has to clear Play Integrity first) and far
+ * below what a loop produces.
+ */
+const MAX_PER_HOUR = 5;
 
 function json(status: number, message: string) {
   return new Response(JSON.stringify({ message }), { status });
@@ -116,6 +130,19 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
       return json(400, "bad location");
     }
   }
+
+  // Before the upload, not after: the point of the cap is that the refused
+  // attempt never wrote bytes into the public bucket. Each claim clears Play
+  // Integrity first, so an honest trader cannot reach this by tapping.
+  const since = new Date((deps.now?.() ?? new Date()).getTime() - 3_600_000).toISOString();
+  const { data: recent, error: countError } = await deps.db
+    .from("shop_claims")
+    .select("id")
+    .eq("user_id", user.id)
+    .gte("created_at", since)
+    .limit(MAX_PER_HOUR);
+  if (countError) return json(400, "insert failed");
+  if ((recent ?? []).length >= MAX_PER_HOUR) return json(429, "too many claims");
 
   // The photo arrives as base64 rather than as a direct Storage upload. There is
   // no insert policy on the bucket on purpose: a client that could write into it

@@ -3,7 +3,7 @@ import { handler } from "./index.ts";
 
 type Row = Record<string, unknown>;
 
-function db(user: Record<string, unknown> | null = { id: "u1", email_confirmed_at: "2026-01-01T00:00:00Z" }) {
+function db(user: Record<string, unknown> | null = { id: "u1", email_confirmed_at: "2026-01-01T00:00:00Z" }, existing = 0) {
   const claims: Row[] = [];
   const uploads: { key: string; bytes: Uint8Array; contentType: string }[] = [];
   const removed: string[] = [];
@@ -19,7 +19,22 @@ function db(user: Record<string, unknown> | null = { id: "u1", email_confirmed_a
     },
     from(table: string) {
       if (table === "shop_claims") {
-        return { insert: (r: Row) => { claims.push(r); return Promise.resolve({ error: insertFails ? { message: "nope" } : null }); } };
+        return {
+          // The hourly window read: `existing` claims already sit in it.
+          select: (_cols: string) => {
+            const chain: any = {
+              eq: () => chain,
+              gte: () => chain,
+              limit: () =>
+                Promise.resolve({
+                  data: Array.from({ length: existing }, (_, i) => ({ id: i })),
+                  error: null,
+                }),
+            };
+            return chain;
+          },
+          insert: (r: Row) => { claims.push(r); return Promise.resolve({ error: insertFails ? { message: "nope" } : null }); },
+        };
       }
       if (table === "markets") {
         return {
@@ -236,8 +251,26 @@ Deno.test("a photo whose claim fails to insert is deleted again", async () => {
   assertEquals(d.removed, [d.uploads[0]!.key]);
 });
 
-Deno.test("an unconfirmed (anonymous) caller cannot add shops", async () => {
-  const d = db({ id: "anon-1" });
+Deno.test("a sixth claim inside the hour is refused and uploads nothing", async () => {
+  const d = db(undefined, 5);
+  const res = await handler(
+    req({ ...base, image_base64: b64(webpBytes()) }),
+    { db: d as never, verify: () => Promise.resolve(true) },
+  );
+  assertEquals(res.status, 429);
+  // The whole point: a refused attempt must not leave 3 MB in the public bucket.
+  assertEquals(d.uploads.length, 0);
+  assertEquals(d.claims.length, 0);
+});
+
+Deno.test("the fifth claim inside the hour still goes through", async () => {
+  const d = db(undefined, 4);
+  const res = await handler(req(base), { db: d as never, verify: () => Promise.resolve(true) });
+  assertEquals(res.status, 200);
+  assertEquals(d.claims.length, 1);
+});
+
+Deno.test("an unconfirmed (anonymous) caller cannot add shops", async () => {  const d = db({ id: "anon-1" });
   const res = await handler(req({ ...base, lat: 36.7, lng: 3.2 }), {
     db: d as never,
     verify: () => Promise.resolve(true),

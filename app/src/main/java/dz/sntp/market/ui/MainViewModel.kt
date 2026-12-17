@@ -833,6 +833,9 @@ class MainViewModel : ViewModel() {
                     result.isSuccess -> "pending"
                     result.exceptionOrNull()?.message.orEmpty()
                         .contains("trader account required") -> "trader_required"
+                    // A capped session is told so. «تعذر الإرسال» would send the
+                    // trader to retry a request the server already refused.
+                    (result.exceptionOrNull() as? ApiException)?.code == 429 -> "limit"
                     else -> "failed"
                 }
                 _ui.update {

@@ -200,6 +200,7 @@
     <string name="shop_bad_phone">Numéro invalide</string>
     <string name="shop_integrity_failed">Vérification de l\'application impossible</string>
     <string name="shop_submit_failed">Envoi impossible</string>
+    <string name="shop_claim_limit">Limite de boutiques par heure atteinte. Réessayez plus tard.</string>
     <string name="shop_trader_required">Ajout de magasins réservé aux commerçants inscrits — inscrivez-vous par e-mail dans les réglages</string>
     <string name="billing_failed">Paiement Google Play impossible. Vérifiez la connexion et réessayez</string>
     <string name="billing_pending">Paiement en attente — il s\'activera automatiquement</string>
