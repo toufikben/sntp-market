@@ -104,32 +104,47 @@ jobs:
           base = f"https://api.supabase.com/v1/projects/{ref}/config/auth"
           want = ["sntp://reset-password", "sntp://confirm-email"]
 
-          def call(method, body=None):
-              data = json.dumps(body).encode() if body is not None else None
+          def get():
               req = urllib.request.Request(
-                  base, data=data, method=method,
+                  base, headers={"Authorization": f"Bearer {token}"})
+              return json.loads(urllib.request.urlopen(req).read())
+
+          def patch(body):
+              req = urllib.request.Request(
+                  base, data=json.dumps(body).encode(), method="PATCH",
                   headers={"Authorization": f"Bearer {token}",
                            "Content-Type": "application/json"})
-              with urllib.request.urlopen(req) as r:
-                  return json.loads(r.read() or b"{}")
+              return json.loads(urllib.request.urlopen(req).read() or b"{}")
 
-          cur = json.loads(urllib.request.urlopen(
-              urllib.request.Request(base, headers={"Authorization": f"Bearer {token}"})
-          ).read())
-          field = "uri_allow_list" if "uri_allow_list" in cur else "additional_redirect_urls"
-          # Both comma lists; keep every existing entry and only append.
-          existing = [x.strip() for x in str(cur.get(field) or "").split(",") if x.strip()]
+          cur = get()
+
+          # 1. The allowlist. Both emails carry a custom scheme; anything not
+          #    listed is rewritten to Site URL with no error.
+          existing = [x.strip() for x in str(cur.get("uri_allow_list") or "").split(",") if x.strip()]
           added = [u for u in want if u not in existing]
-          if not added:
-              print("nothing to add")
+          if added:
+              patch({"uri_allow_list": ",".join(existing + added)})
+              print(f"uri_allow_list: added {added}")
           else:
-              merged = ",".join(existing + added)
-              call("PATCH", {field: merged})
-              print(f"patched {field}: added {added}")
-          after = call("GET")
-          have = str(after.get(field) or "")
+              print("uri_allow_list: nothing to add")
+
+          # 2. Site URL. GoTrue builds the confirmation link of a resend (which
+          #    takes no redirect_to) from this value, so a localhost default
+          #    sends every resent confirmation to a dead page.
+          site = str(cur.get("site_url") or "")
+          if site.startswith("http://localhost") or site.startswith("http://127.0.0.1") or not site:
+              patch({"site_url": "sntp://confirm-email"})
+              print(f"site_url: {site!r} -> 'sntp://confirm-email'")
+          else:
+              print(f"site_url: left at {site!r}")
+
+          after = get()
+          have_list = str(after.get("uri_allow_list") or "")
+          print("--- readback ---")
           for u in want:
-              print(("OK   " if u in have else "MISS ") + u)
-              if u not in have:
+              ok = u in have_list
+              print(("OK   " if ok else "MISS ") + u)
+              if not ok:
                   raise SystemExit(1)
+          print("site_url =", repr(after.get("site_url")))
           PY

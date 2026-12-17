@@ -1131,6 +1131,8 @@ def main() -> None:
 
     p = sub.add_parser("audit", help="read-only sweep of tracks, testers, listings, images, details")
     add_common(p)
+    p.add_argument("--root", default="store/listing")
+    p.add_argument("--screens", default="store/listing/screens")
     p.add_argument("--locale-map", default="ar=ar,fr=fr-FR,en=en-US")
     p.set_defaults(func=cmd_audit)
 
