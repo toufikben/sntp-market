@@ -851,7 +851,11 @@ private fun MarketTopBar(
 @Composable
 private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-        isRefreshing = ui.loading,
+        // `refreshing`, not `loading`: `loading` swaps the entire screen for the
+        // skeleton and is only set on the first read, so binding the indicator to
+        // it meant a pull, a resume-refresh and the Refresh button all ran with
+        // no visible sign — the trader pulled, nothing moved, pulled again.
+        isRefreshing = ui.refreshing,
         onRefresh = { vm.refresh() },
         modifier = Modifier.fillMaxSize(),
     ) {

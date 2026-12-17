@@ -39,6 +39,16 @@ import kotlinx.coroutines.launch
 
 data class UiState(
     val loading: Boolean = true,
+    /**
+     * A refresh is in flight over content that is already on screen.
+     *
+     * Deliberately separate from [loading]: `loading` swaps the whole screen for
+     * the skeleton, which is only honest on the very first read. A pull, a
+     * resume-refresh or the Refresh button keeps the rows visible and needs the
+     * other signal — the pull indicator. Bound to `loading` it never appeared,
+     * so the trader pulled, saw nothing move, and pulled again.
+     */
+    val refreshing: Boolean = false,
     val state: MarketState = MarketState.unknown(Freshness.CACHED),
     val week: List<DaySchedule> = emptyList(),
     val shops: List<Shop> = emptyList(),
@@ -332,216 +342,236 @@ class MainViewModel : ViewModel() {
         lastRefreshAt = System.currentTimeMillis()
         val generation = ++refreshGeneration
         viewModelScope.launch {
-            if (initial) _ui.update { it.copy(loading = true) }
-
-            // Pick up the market the user chose (widget and worker read the same key).
-            val selected = prefs.selectedMarket()
-            val markets = runCatching { repo.loadMarkets() }
-                .getOrDefault(listOf(repo.seedMarketInfo()))
-            val chosen = markets.firstOrNull { it.slug == selected }
-                ?: markets.firstOrNull { it.slug == repo.marketSlug }
-                ?: markets.firstOrNull()
-                ?: repo.seedMarketInfo()
-            // A newer refresh owns the screen now: applying this run's market
-            // (config slug + UI) would rewrite the market the user just
-            // selected, before the generation check further down ever ran.
-            if (generation != refreshGeneration) return@launch
-            repo.config.marketSlug = chosen.slug
-            val slug = chosen.slug
-            _ui.update { it.copy(markets = markets, currentMarket = chosen) }
-
-            // Six independent calls were run one after another. Each has an 18-second
-            // call timeout, and inside the market the signal is barely alive, so the
-            // spinner could sit for a minute and a half while the trader stood at the
-            // gate. They do not depend on each other: run them together.
-            val state = async { repo.loadState(slug) }
-            val week = async { repo.loadWeek(slug) }
-            val shops = async {
-                // shops_public computes `mine` from auth.uid(): the read needs
-                // the real session JWT, established here on cold start rather
-                // than hoping another path cached one first.
-                val bearer = app.auth.ensureIdentity().getOrNull() ?: app.auth.bearer()
-                repo.loadShops(slug, bearer = bearer)
-            }
-            val sponsors = async { repo.loadSponsors() }
-            val history = async { repo.loadHistory(slug) }
-            // Offers are granted to `authenticated` only, so the read needs the
-            // anonymous session JWT; without it the answer is 401 and the tab
-            // shows the empty state forever.
-            val ads = async {
-                // bearer() falls back to the anon key when no session exists
-                // yet, which silently 401'd this authenticated-only read on
-                // cold start. Establish identity first, fall back second.
-                val bearer = app.auth.ensureIdentity().getOrNull() ?: app.auth.bearer()
-                repo.loadAdItems(slug, bearer = bearer)
-            }
-            val forecasts = async { repo.loadForecasts(slug = slug) }
-            val announcements = async { repo.loadAnnouncements(slug) }
-            // Ask the server for the score it actually computed; the cached value
-            // is only a fallback for the offline case.
-            val rep = async { votes.syncReputation() ?: prefs.reputation() }
-
-            val stateV = runCatching { state.await() }.getOrElse { _ui.value.state }
-            val weekV = runCatching { week.await() }.getOrElse { _ui.value.week }
-            val shopsV = runCatching { shops.await() }.getOrElse { _ui.value.shops }
-            val sponsorsV = runCatching { sponsors.await() }.getOrElse { _ui.value.sponsors }
-            // The fallback keeps the flag that came with the map it is keeping.
-            // Holding the old rows while asserting `false` ("read from the server
-            // just now") drew a stale archive with no caveat at all — the one thing
-            // the flag exists to prevent.
-            val historyV = runCatching { history.await() }
-                .getOrElse { _ui.value.history to _ui.value.historyCached }
-            val repV = runCatching { rep.await() }.getOrElse { _ui.value.reputation }
-            val adsV = runCatching { ads.await() }.getOrElse {
-                AdFeed(_ui.value.adItems, unreachable = true)
-            }
-            val forecastV = runCatching {
-                val days = forecasts.await()
-                val ann = announcements.await()
-                // Announcement-only days (ranges with no forecast rows) must
-                // reach the week screen too: mergeDay already handles a
-                // missing forecast map entry, but iterating days.keys alone
-                // dropped those days before it ever ran.
-                (days.keys + ann.keys).associate { key ->
-                    key.toString() to repo.mergeDay(days, ann, key)
-                }
-            }.getOrElse { emptyMap() }
-
-            // The spec asks for a notification when the state changes, not only at
-            // dawn. Compared against the last status this device saw, so a change
-            // the user already saw does not push again, and only for real server
-            // truth: a seed guess flipping to UNKNOWN is not news.
-            // A newer refresh already owns the screen. Writing here would replace
-            // the market it just selected with this run's older rows.
-            if (generation != refreshGeneration) return@launch
-
-            notifyStateChange(stateV, generation)
-
-            // notifyStateChange suspends: a newer refresh may have started
-            // meanwhile, and writing this run's rows over theirs is exactly
-            // the stale-overwrite the guard exists to prevent.
-            if (generation != refreshGeneration) return@launch
-
-            _ui.update {
-                it.copy(
-                    // A thrown call must never leave the app on the spinner forever;
-                    // the fallbacks above keep the last good values on screen.
-                    loading = false,
-                    state = stateV,
-                    week = weekV,
-                    shops = shopsV,
-                    sponsors = sponsorsV,
-                    adItems = adsV.items,
-                    adsUnreachable = adsV.unreachable,
-                    forecasts = forecastV,
-                    history = historyV.first,
-                    historyCached = historyV.second,
-                    pendingVotes = PendingVotes.count(app),
-                    configured = repo.isConfigured,
-                    reputation = repV,
-                )
-            }
-            // Anything queued while offline goes out on the next successful read.
-            //
-            // The flush changes the answer. Those votes are the trader's own
-            // observations from inside the market, the server recomputes the state
-            // the moment they land, and the read above happened *before* they were
-            // sent — so the screen kept showing the pre-flush verdict while the
-            // server already held his vote. He sees "غير مؤكد", concludes the app
-            // lost it, taps again, and the 20-minute rule refuses him. Re-read
-            // whenever something actually arrived.
-            val sent = runCatching { votes.flushPending() }.getOrDefault(0)
-            if (sent > 0 && generation == refreshGeneration) {
-                runCatching { repo.loadState(slug) }.getOrNull()?.let { fresh ->
-                    if (generation != refreshGeneration) return@launch
-                    notifyStateChange(fresh, generation)
-                    if (generation != refreshGeneration) return@launch
-                    _ui.update { it.copy(state = fresh) }
-                }
-                // The calendar is written by the same server function that recomputes
-                // the state, so a vote that just landed usually turns today's cell
-                // from empty into a real day. It was fetched before the flush and
-                // never refetched: the card said "مفتوح" while the history tab, one
-                // tap away, still drew today as "لا سجل" — the app contradicting
-                // itself about the same vote.
-                runCatching { repo.loadHistory(slug) }.getOrNull()?.let { fresh ->
-                    if (generation != refreshGeneration) return@launch
-                    _ui.update { it.copy(history = fresh.first, historyCached = fresh.second) }
-                }
-            }
-            // The counter above was read before the flush, so a queue that just
-            // drained kept advertising "votes waiting to send" over an empty file.
-            val left = PendingVotes.count(app)
-            if (left != _ui.value.pendingVotes && generation == refreshGeneration) {
-                _ui.update { it.copy(pendingVotes = left) }
-            }
-
-            // The review queue exists only in the admin flavor, and only for
-            // the admin profile. is_admin() is asked over RPC with the
-            // caller's own JWT, and the pending list only loads when it answers
-            // true - for everyone else RLS would return empty anyway, but
-            // asking costs a round trip nobody needs. The public build never
-            // asks at all: the queue UI is not compiled into it.
-            val session = if (dz.sntp.market.BuildConfig.IS_ADMIN_APP) {
-                runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+            if (initial) {
+                _ui.update { it.copy(loading = true) }
             } else {
-                null
+                _ui.update { it.copy(refreshing = true) }
             }
-            val admin = session != null && repo.loadIsAdmin(session)
-            if (generation != refreshGeneration) return@launch
-            _ui.update {
-                it.copy(
-                    isAdmin = admin,
-                    myDeviceId = prefs.deviceId,
-                    pendingAdRequests = if (admin) it.pendingAdRequests else emptyList(),
-                )
-            }
-            if (admin) {
-                val pending = repo.loadPendingAdRequests(session)
-                if (generation == refreshGeneration) {
-                    _ui.update { it.copy(pendingAdRequests = pending) }
-                }
-            }
+            // Cleared in a finally rather than at the last write: every
+            // "a newer refresh owns the screen" path inside returns early, and
+            // flags only cleared by the winning run stayed up forever when the
+            // last refresh of a burst was itself superseded.
+            try {
+                // Pick up the market the user chose (widget and worker read the same key).
+                val selected = prefs.selectedMarket()
+                val markets = runCatching { repo.loadMarkets() }
+                    .getOrDefault(listOf(repo.seedMarketInfo()))
+                val chosen = markets.firstOrNull { it.slug == selected }
+                    ?: markets.firstOrNull { it.slug == repo.marketSlug }
+                    ?: markets.firstOrNull()
+                    ?: repo.seedMarketInfo()
+                // A newer refresh owns the screen now: applying this run's market
+                // (config slug + UI) would rewrite the market the user just
+                // selected, before the generation check further down ever ran.
+                if (generation != refreshGeneration) return@launch
+                repo.config.marketSlug = chosen.slug
+                val slug = chosen.slug
+                _ui.update { it.copy(markets = markets, currentMarket = chosen) }
 
-            // Trader identity rides the same session: email claims come from
-            // the JWT itself, the role from is_trader() - asked only when an
-            // email is actually present, so guests cost no round trip.
-            val (traderEmail, traderConfirmed) = app.auth.traderClaims()
-            val trader = if (traderEmail != null && traderConfirmed) {
-                val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
-                repo.loadIsTrader(s)
-            } else {
-                false
-            }
-            if (generation == refreshGeneration) {
+                // Six independent calls were run one after another. Each has an 18-second
+                // call timeout, and inside the market the signal is barely alive, so the
+                // spinner could sit for a minute and a half while the trader stood at the
+                // gate. They do not depend on each other: run them together.
+                val state = async { repo.loadState(slug) }
+                val week = async { repo.loadWeek(slug) }
+                val shops = async {
+                    // shops_public computes `mine` from auth.uid(): the read needs
+                    // the real session JWT, established here on cold start rather
+                    // than hoping another path cached one first.
+                    val bearer = app.auth.ensureIdentity().getOrNull() ?: app.auth.bearer()
+                    repo.loadShops(slug, bearer = bearer)
+                }
+                val sponsors = async { repo.loadSponsors() }
+                val history = async { repo.loadHistory(slug) }
+                // Offers are granted to `authenticated` only, so the read needs the
+                // anonymous session JWT; without it the answer is 401 and the tab
+                // shows the empty state forever.
+                val ads = async {
+                    // bearer() falls back to the anon key when no session exists
+                    // yet, which silently 401'd this authenticated-only read on
+                    // cold start. Establish identity first, fall back second.
+                    val bearer = app.auth.ensureIdentity().getOrNull() ?: app.auth.bearer()
+                    repo.loadAdItems(slug, bearer = bearer)
+                }
+                val forecasts = async { repo.loadForecasts(slug = slug) }
+                val announcements = async { repo.loadAnnouncements(slug) }
+                // Ask the server for the score it actually computed; the cached value
+                // is only a fallback for the offline case.
+                val rep = async { votes.syncReputation() ?: prefs.reputation() }
+
+                val stateV = runCatching { state.await() }.getOrElse { _ui.value.state }
+                val weekV = runCatching { week.await() }.getOrElse { _ui.value.week }
+                val shopsV = runCatching { shops.await() }.getOrElse { _ui.value.shops }
+                val sponsorsV = runCatching { sponsors.await() }.getOrElse { _ui.value.sponsors }
+                // The fallback keeps the flag that came with the map it is keeping.
+                // Holding the old rows while asserting `false` ("read from the server
+                // just now") drew a stale archive with no caveat at all — the one thing
+                // the flag exists to prevent.
+                val historyV = runCatching { history.await() }
+                    .getOrElse { _ui.value.history to _ui.value.historyCached }
+                val repV = runCatching { rep.await() }.getOrElse { _ui.value.reputation }
+                val adsV = runCatching { ads.await() }.getOrElse {
+                    AdFeed(_ui.value.adItems, unreachable = true)
+                }
+                val forecastV = runCatching {
+                    val days = forecasts.await()
+                    val ann = announcements.await()
+                    // Announcement-only days (ranges with no forecast rows) must
+                    // reach the week screen too: mergeDay already handles a
+                    // missing forecast map entry, but iterating days.keys alone
+                    // dropped those days before it ever ran.
+                    (days.keys + ann.keys).associate { key ->
+                        key.toString() to repo.mergeDay(days, ann, key)
+                    }
+                }.getOrElse { emptyMap() }
+
+                // The spec asks for a notification when the state changes, not only at
+                // dawn. Compared against the last status this device saw, so a change
+                // the user already saw does not push again, and only for real server
+                // truth: a seed guess flipping to UNKNOWN is not news.
+                // A newer refresh already owns the screen. Writing here would replace
+                // the market it just selected with this run's older rows.
+                if (generation != refreshGeneration) return@launch
+
+                notifyStateChange(stateV, generation)
+
+                // notifyStateChange suspends: a newer refresh may have started
+                // meanwhile, and writing this run's rows over theirs is exactly
+                // the stale-overwrite the guard exists to prevent.
+                if (generation != refreshGeneration) return@launch
+
                 _ui.update {
                     it.copy(
-                        traderEmail = traderEmail,
-                        traderConfirmed = traderConfirmed,
-                        isTrader = trader,
+                        // A thrown call must never leave the app on the spinner forever;
+                        // the fallbacks above keep the last good values on screen.
+                        loading = false,
+                        state = stateV,
+                        week = weekV,
+                        shops = shopsV,
+                        sponsors = sponsorsV,
+                        adItems = adsV.items,
+                        adsUnreachable = adsV.unreachable,
+                        forecasts = forecastV,
+                        history = historyV.first,
+                        historyCached = historyV.second,
+                        pendingVotes = PendingVotes.count(app),
+                        configured = repo.isConfigured,
+                        reputation = repV,
                     )
                 }
-            }
-            if (trader && generation == refreshGeneration) {
-                val voteSlug = slug
-                val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
-                val mine = repo.loadMyTraderVoteToday(s, voteSlug, MarketTime.isoDay())
-                // Both awaits above suspend: a newer refresh (market switch)
-                // may own the screen now, and its week/slug differ from this
-                // run's. Recheck before writing, over the captured slug.
-                if (generation != refreshGeneration) return@launch
-                val cutoff = _ui.value.week
-                    .firstOrNull { it.day == MarketTime.today().dayOfWeek.value }
-                    ?.close ?: "15:00"
-                _ui.update { it.copy(myVoteStatus = mine, myVoteCutoff = cutoff) }
-            } else if (generation == refreshGeneration) {
-                _ui.update { it.copy(myVoteStatus = null, myVoteCutoff = null) }
-            }
+                // Anything queued while offline goes out on the next successful read.
+                //
+                // The flush changes the answer. Those votes are the trader's own
+                // observations from inside the market, the server recomputes the state
+                // the moment they land, and the read above happened *before* they were
+                // sent — so the screen kept showing the pre-flush verdict while the
+                // server already held his vote. He sees "غير مؤكد", concludes the app
+                // lost it, taps again, and the 20-minute rule refuses him. Re-read
+                // whenever something actually arrived.
+                val sent = runCatching { votes.flushPending() }.getOrDefault(0)
+                if (sent > 0 && generation == refreshGeneration) {
+                    runCatching { repo.loadState(slug) }.getOrNull()?.let { fresh ->
+                        if (generation != refreshGeneration) return@launch
+                        notifyStateChange(fresh, generation)
+                        if (generation != refreshGeneration) return@launch
+                        _ui.update { it.copy(state = fresh) }
+                    }
+                    // The calendar is written by the same server function that recomputes
+                    // the state, so a vote that just landed usually turns today's cell
+                    // from empty into a real day. It was fetched before the flush and
+                    // never refetched: the card said "مفتوح" while the history tab, one
+                    // tap away, still drew today as "لا سجل" — the app contradicting
+                    // itself about the same vote.
+                    runCatching { repo.loadHistory(slug) }.getOrNull()?.let { fresh ->
+                        if (generation != refreshGeneration) return@launch
+                        _ui.update { it.copy(history = fresh.first, historyCached = fresh.second) }
+                    }
+                }
+                // The counter above was read before the flush, so a queue that just
+                // drained kept advertising "votes waiting to send" over an empty file.
+                val left = PendingVotes.count(app)
+                if (left != _ui.value.pendingVotes && generation == refreshGeneration) {
+                    _ui.update { it.copy(pendingVotes = left) }
+                }
 
-            // The widget shows the same cached row the screen does, so a refresh is
-            // exactly when it needs redrawing. Its own 30-minute tick cannot know
-            // that the app just learned something newer.
-            runCatching { StatusWidgetProvider.updateAll(app) }
+                // The review queue exists only in the admin flavor, and only for
+                // the admin profile. is_admin() is asked over RPC with the
+                // caller's own JWT, and the pending list only loads when it answers
+                // true - for everyone else RLS would return empty anyway, but
+                // asking costs a round trip nobody needs. The public build never
+                // asks at all: the queue UI is not compiled into it.
+                val session = if (dz.sntp.market.BuildConfig.IS_ADMIN_APP) {
+                    runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+                } else {
+                    null
+                }
+                val admin = session != null && repo.loadIsAdmin(session)
+                if (generation != refreshGeneration) return@launch
+                _ui.update {
+                    it.copy(
+                        isAdmin = admin,
+                        myDeviceId = prefs.deviceId,
+                        pendingAdRequests = if (admin) it.pendingAdRequests else emptyList(),
+                    )
+                }
+                if (admin) {
+                    val pending = repo.loadPendingAdRequests(session)
+                    if (generation == refreshGeneration) {
+                        _ui.update { it.copy(pendingAdRequests = pending) }
+                    }
+                }
+
+                // Trader identity rides the same session: email claims come from
+                // the JWT itself, the role from is_trader() - asked only when an
+                // email is actually present, so guests cost no round trip.
+                val (traderEmail, traderConfirmed) = app.auth.traderClaims()
+                val trader = if (traderEmail != null && traderConfirmed) {
+                    val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+                    repo.loadIsTrader(s)
+                } else {
+                    false
+                }
+                if (generation == refreshGeneration) {
+                    _ui.update {
+                        it.copy(
+                            traderEmail = traderEmail,
+                            traderConfirmed = traderConfirmed,
+                            isTrader = trader,
+                        )
+                    }
+                }
+                if (trader && generation == refreshGeneration) {
+                    val voteSlug = slug
+                    val s = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+                    val mine = repo.loadMyTraderVoteToday(s, voteSlug, MarketTime.isoDay())
+                    // Both awaits above suspend: a newer refresh (market switch)
+                    // may own the screen now, and its week/slug differ from this
+                    // run's. Recheck before writing, over the captured slug.
+                    if (generation != refreshGeneration) return@launch
+                    val cutoff = _ui.value.week
+                        .firstOrNull { it.day == MarketTime.today().dayOfWeek.value }
+                        ?.close ?: "15:00"
+                    _ui.update { it.copy(myVoteStatus = mine, myVoteCutoff = cutoff) }
+                } else if (generation == refreshGeneration) {
+                    _ui.update { it.copy(myVoteStatus = null, myVoteCutoff = null) }
+                }
+
+                // The widget shows the same cached row the screen does, so a refresh is
+                // exactly when it needs redrawing. Its own 30-minute tick cannot know
+                // that the app just learned something newer.
+                runCatching { StatusWidgetProvider.updateAll(app) }
+            } finally {
+                // Only the owning run puts the indicator down: a superseded one
+                // that cleared it would blink the spinner off under the refresh
+                // that replaced it. `loading` goes with it: the first load can
+                // itself be superseded (the user pulls or resumes before it
+                // lands), and the run that replaced it never clears `loading` —
+                // the screen then stayed on the skeleton over data already
+                // fetched.
+                if (generation == refreshGeneration) {
+                    _ui.update { it.copy(refreshing = false, loading = false) }
+                }
+            }
         }
     }
 
