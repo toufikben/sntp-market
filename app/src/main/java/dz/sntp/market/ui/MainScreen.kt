@@ -534,6 +534,7 @@ private fun MainContent(
                         onLogoutTrader = { vm.logoutTrader() },
                         onResendConfirmation = { vm.resendTraderConfirmation() },
                         onRecoverPassword = { vm.recoverTraderPassword(it) },
+                        onClearTraderResult = vm::clearTraderResult,
                     )
                 }
             }

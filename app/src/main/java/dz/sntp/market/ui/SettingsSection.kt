@@ -87,6 +87,8 @@ fun SettingsSection(
     onLogoutTrader: () -> Unit = {},
     onResendConfirmation: () -> Unit = {},
     onRecoverPassword: (String) -> Unit = {},
+    /** Drops a previous attempt's outcome so a reopened auth dialog starts clean. */
+    onClearTraderResult: () -> Unit = {},
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -187,6 +189,7 @@ fun SettingsSection(
                 onLogout = onLogoutTrader,
                 onResend = onResendConfirmation,
                 onRecover = onRecoverPassword,
+                onClearResult = onClearTraderResult,
             )
             SntpDivider(Modifier.padding(horizontal = 16.dp))
         }
@@ -458,6 +461,7 @@ private fun TraderAccountBlock(
     onLogout: () -> Unit,
     onResend: () -> Unit,
     onRecover: (String) -> Unit,
+    onClearResult: () -> Unit,
 ) {
     var dialogMode by remember { mutableStateOf<String?>(null) }
     // A signed-in result closes the auth dialog: leaving it open showed a
@@ -568,6 +572,7 @@ private fun TraderAccountBlock(
                 if (mode == "register") onRegister(e, p) else onLogin?.invoke(e, p)
             },
             onRecover = onRecover,
+            onClearResult = onClearResult,
             onDismiss = { dialogMode = null },
         )
     }
@@ -580,10 +585,18 @@ private fun TraderAuthDialog(
     result: String?,
     onSubmit: (String, String) -> Unit,
     onRecover: (String) -> Unit,
+    onClearResult: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    // A previous attempt's outcome is NOT this attempt's. `traderResult` lives in
+    // the ViewModel and outlives the dialog, so opening the form again after a
+    // failed sign-in printed «تعذّر الاتصال» over a form the user had not
+    // submitted yet — and after a recovery request it printed «تم إرسال الرابط»
+    // as if the fresh dialog had already sent one. Cleared once, on open; the
+    // outcome of the submit that follows arrives afterwards and is shown.
+    androidx.compose.runtime.LaunchedEffect(Unit) { onClearResult() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {

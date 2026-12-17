@@ -958,6 +958,17 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Drops the outcome of a previous auth attempt. The auth dialog calls this
+     * when it opens: `traderResult` outlives the dialog, so without it a form
+     * the user had not submitted yet opened wearing the last attempt's verdict
+     * («تعذّر الاتصال», «تم إرسال الرابط»).
+     */
+    fun clearTraderResult() {
+        if (_ui.value.traderResult == null) return
+        _ui.update { it.copy(traderResult = null) }
+    }
+
     fun recoverTraderPassword(email: String) {
         viewModelScope.launch {
             val ok = runCatching { app.auth.recoverTraderPassword(email.trim()) }

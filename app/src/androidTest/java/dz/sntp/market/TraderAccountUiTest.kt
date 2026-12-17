@@ -34,9 +34,11 @@ class TraderAccountUiTest {
         email: String? = null,
         confirmed: Boolean = false,
         pendingEmail: String? = null,
+        result: String? = null,
         onRegister: ((String, String) -> Unit)? = { _, _ -> },
         onLogin: ((String, String) -> Unit)? = { _, _ -> },
         onLogout: () -> Unit = {},
+        onClearResult: () -> Unit = {},
     ) {
         compose.setContent {
             SntpTheme(darkTheme = false) {
@@ -59,9 +61,11 @@ class TraderAccountUiTest {
                         traderEmail = email,
                         traderConfirmed = confirmed,
                         traderPendingEmail = pendingEmail,
+                        traderResult = result,
                         onRegisterTrader = onRegister,
                         onLoginTrader = onLogin,
                         onLogoutTrader = onLogout,
+                        onClearTraderResult = onClearResult,
                     )
                 }
             }
@@ -99,5 +103,21 @@ class TraderAccountUiTest {
         compose.onNodeWithText("trader@example.dz").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("تسجيل الخروج").performScrollTo().performClick()
         assertEquals(true, loggedOut)
+    }
+
+    /**
+     * `traderResult` outlives the dialog. Reopening the form after a failed
+     * sign-in used to paint «تعذّرت العملية» over a form the user had not
+     * submitted yet, and after a recovery request it painted «أُرسل رابط
+     * استعادة كلمة السر» as if this dialog had already sent one. Opening the
+     * form clears the old verdict; the next submit's verdict is shown instead.
+     */
+    @Test
+    fun reopenedDialogDoesNotInheritPreviousVerdict() {
+        var clears = 0
+        render(result = "failed", onClearResult = { clears++ })
+        compose.onNodeWithText("لدي حساب تاجر").performScrollTo().performClick()
+        compose.onNodeWithText("كلمة السر").assertIsDisplayed()
+        assertEquals(1, clears)
     }
 }
