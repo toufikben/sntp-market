@@ -1072,3 +1072,35 @@ Owner questions: is the logic correct — email registration, password reset, ac
 | 257 | **`link-email` moved votes, forecasts and free boosts but never the `feedback` rows.** A guest who reported bad data and then registered saw his own reports disappear from `read_own_feedback` (`user_id` still pointed at the anonymous uid that is deleted at the end of the merge) - the very complaint he filed was erased by signing up. | MED | `["feedback", "user_id"]` added to the `moves` list, so the rows follow the account and abort the merge before the anon user is deleted if the move fails. | Edge CI on the fix commit. |
 | 258 | **`submit-shop` had no cap either, and each attempt could carry a 3 MB photo.** Same shape as 256: a claim row has no natural key, so any trader who could pass Play Integrity could queue claims without limit - and because the photo is uploaded to the public `shop-images` bucket BEFORE the row is written, a loop filled Storage as well as the moderation queue. | HIGH | `MAX_PER_HOUR = 5` per user, counted before the upload so a refused attempt writes no bytes; 429 with `too many claims`. Client maps 429 to `"limit"`, `AddShopDialog` shows `shop_claim_limit` (ar + fr). | New tests `a sixth claim inside the hour is refused and uploads nothing` and `the fifth claim inside the hour still goes through`; Edge CI on the fix commit. |
 | 259 | **`submit-forecast` checked Play Integrity before the trader role, and its own comment claimed the opposite.** A nonce is single-use, so a demoted or not-yet-promoted account had its nonce consumed by a 403 it could never pass, and the app could not retry without minting a new one. `trader-vote` and `vote` already gate role first; this path was the lone inversion. | MED | Profile read (device + role) and the role gate moved above `verifyIntegrity`; comment now matches the code. | New test `a non-trader is refused without spending an integrity nonce` asserts the verify double is never called; Edge CI on the fix commit. |
+
+## Cycle 3 - closed (green on c77e7fe)
+
+- Rows 247-252: distance arithmetic single-sourced (`distanceWithAccuracy`, `withinShopRadius`) so client and server agree on what is inside the gate; `restoreOneTime()` for consumable boosts; boost replay toasts once per process; history window comments corrected to 31 days.
+- Server sweep of `admin-ads`, `admin-offer`, `verify-purchase`, `rtdn`, `claim-free-boost`, `_shared/entitlements.ts`, `vote`, `submit-shop`, `request-ad` against their client callers: authorization, price and device-binding held.
+
+## Cycle 4 - closed (green on 030abd8)
+
+- Rows 254-255: `UiState.refreshing` as its own signal, and the terminal `loading` clear moved into a `finally` owned by the newest generation.
+
+## Cycle 5 - closed (green on 4ec4924)
+
+- Rows 256-258: per-hour caps before the write on `submit-feedback` (10) and before the upload on `submit-shop` (5), with 429 and dedicated client banners; `link-email` now moves `feedback` rows with the account.
+
+## Cycle 6 - closed (green on f9e2000)
+
+- Row 259: `submit-forecast` gates the trader role before `verifyIntegrity`, so a refused caller no longer burns a single-use nonce; the three write paths now share one ordering.
+- Confirmation pass after the fix read every Kotlin source file end to end (`MainViewModel`, all `ui/` screens and components, every `data/` repository, auth, integrity, billing, worker and util file), plus the 13 edge functions and the migrations — no new defect.
+
+## Cycle 7 - confirmation pass, nothing found
+
+- Re-read of the last unread surface (`ShopDetailScreen.kt` 1-484) against its callers in `MainScreen.kt` 540-580 and `ShopsSection.kt`:
+  - the phone/WhatsApp card is gated on `unlocked` exactly like the list row, so opening the detail page cannot bypass the rewarded unlock;
+  - every trader-only write (claim, `ad_request_shop`, free boost) becomes a lock opening trader registration when `isTrader` is false, matching the server's confirmed-caller checks;
+  - the instant Play boosts stay ungated by trader status because `owner_device` proves ownership, and they render only when Play returned a real price for the device country;
+  - directions fall back `geo:` to OSM, both scheme-validated, with the OSM attribution rendered whenever a link is shown;
+  - `onTraderRequired` is non-null from the only producer (`MainScreen`), so no lock is a dead button.
+- No code changed this cycle. **Cycle 7 is clean: the audit exit condition is met.**
+
+## Release - v18 (0.1.13, versionCode 18)
+
+- Version bump applied after the clean cycle. Internal upload and alpha promote via `play.yml` from the green commit; production rollout remains the owner's.
