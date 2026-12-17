@@ -38,6 +38,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -103,6 +104,14 @@ def check(resp: requests.Response, what: str) -> Dict[str, Any]:
 def read(path: str) -> str:
     with open(path, encoding="utf-8") as fh:
         return fh.read().strip()
+
+
+def _sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def locale_list(arg: str | None) -> List[str]:
@@ -914,11 +923,13 @@ def cmd_audit(args) -> None:
                 log(f"{name:11s} HTTP {r.status_code}")
                 continue
             body = check(r, f"countryAvailability.get ({name})")
-            restored = body.get("restOfWorld") or {}
-            targets = body.get("targetCountries") or []
-            log(f"{name:11s} restOfWorld={restored.get('restOfWorld')} "
-                f"targetCountries={len(targets)}")
-            if name in ("alpha", "beta") and not targets and not restored.get("restOfWorld"):
+            countries = [c.get("regionCode") for c in (body.get("countries") or [])]
+            sync = body.get("syncWithProduction")
+            log(f"{name:11s} syncWithProduction={sync} "
+                f"restOfWorld={body.get('restOfWorld')} countries={len(countries)}")
+            if sync:
+                log(f"{name:11s}   (availability follows production)")
+            if name in ("alpha", "beta") and not sync and not countries and not body.get("restOfWorld"):
                 problems.append(f"{name} is available in no country")
 
         log("\n=== listings ===")
@@ -932,37 +943,39 @@ def cmd_audit(args) -> None:
             title = d.get("title") or ""
             short = d.get("shortDescription") or ""
             full = d.get("fullDescription") or ""
-            video = d.get("video")
-            log(f"{language}: title={len(title)} short={len(short)} full={len(full)} "
-                f"video={'yes' if video else 'no'}")
+            log(f"{language}: title={len(title)} short={len(short)} full={len(full)}")
             if not title:
                 problems.append(f"{language}: empty title")
             if not full:
                 problems.append(f"{language}: empty full description")
-            for image_type, want in (("icon", 1), ("featureGraphic", 1),
-                                     ("phoneScreenshots", 2)):
+            # Image dimensions are not in the API's Image resource, so the check
+            # is on the bytes: Play's sha256 must equal the local file's, which
+            # proves both that the asset is the one we mean to ship and that the
+            # local copy is still the uploaded one.
+            for image_type, local in (
+                ("icon", [os.path.join(args.root, "images", "icon-512.png")]),
+                ("featureGraphic",
+                 [os.path.join(args.root, "images", "feature-graphic-1024x500.png")]),
+                ("phoneScreenshots", sorted(
+                    os.path.join(args.screens, f) for f in os.listdir(args.screens)
+                    if f.endswith(".png"))),
+            ):
                 ir = s.get(f"{BASE}/{args.package}/edits/{edit_id}/listings/{language}/{image_type}")
                 if not ir.ok:
                     problems.append(f"{language}/{image_type}: HTTP {ir.status_code}")
                     log(f"  {image_type:16s} HTTP {ir.status_code}")
                     continue
                 images = check(ir, "images.list").get("images", [])
-                dims = [f"{i.get('width')}x{i.get('height')}" for i in images]
-                log(f"  {image_type:16s} {len(images)} {dims}")
-                if len(images) < want:
-                    problems.append(f"{language}/{image_type}: {len(images)} < {want}")
-                if image_type == "icon" and images:
-                    if (images[0].get("width"), images[0].get("height")) != (512, 512):
-                        problems.append(f"{language}/icon is not 512x512")
-                if image_type == "featureGraphic" and images:
-                    if (images[0].get("width"), images[0].get("height")) != (1024, 500):
-                        problems.append(f"{language}/featureGraphic is not 1024x500")
-                for i in images if image_type == "phoneScreenshots" else []:
-                    w, h = i.get("width") or 0, i.get("height") or 0
-                    if w < 320 or h < 320 or max(w, h) > 3840:
-                        problems.append(f"{language}/screenshot {w}x{h} outside 320..3840")
-                    if w >= h:
-                        problems.append(f"{language}/screenshot {w}x{h} is not portrait")
+                stored = [i.get("sha256") for i in images]
+                local_sha = [_sha256(p) for p in local if os.path.exists(p)]
+                log(f"  {image_type:16s} {len(images)} stored, {len(local_sha)} local")
+                if not images:
+                    problems.append(f"{language}/{image_type}: nothing uploaded")
+                    continue
+                if local_sha and sorted(stored) != sorted(local_sha):
+                    problems.append(
+                        f"{language}/{image_type}: stored bytes differ from the local "
+                        "files (re-run the listing stage)")
 
         log("\n=== details ===")
         d = check(s.get(f"{BASE}/{args.package}/edits/{edit_id}/details"), "details.get")
