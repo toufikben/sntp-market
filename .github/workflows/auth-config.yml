@@ -19,6 +19,12 @@ on:
         default: "false"
         type: choice
         options: ["false", "true"]
+      enable_email:
+        description: "true = turn the email provider on if GoTrue has it off"
+        required: true
+        default: "false"
+        type: choice
+        options: ["false", "true"]
 
 env:
   PROJECT_REF: achhfcaxesujgglcjqdk
@@ -82,6 +88,31 @@ jobs:
           fi
           echo "both deep links are on the allowlist"
 
+      - name: Assert the email provider is on
+        # The shipped client signs traders up and in with email + password only.
+        # When GoTrue has the email provider switched off, every one of these
+        # calls answers `email_provider_disabled` and the app shows the generic
+        # «تعذّرت العملية» — no trader can register, log in, vote, claim a shop
+        # or resend a confirmation. Nothing in the repo can fix that by itself.
+        run: |
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("auth.json"))
+          on = d.get("external_email_enabled")
+          print("external_email_enabled =", on)
+          print("disable_signup =", d.get("disable_signup"))
+          print("mailer_autoconfirm =", d.get("mailer_autoconfirm"))
+          if on is not True:
+              print("::error::the email provider is OFF - every trader signup, "
+                    "login, vote, claim and resend returns "
+                    "email_provider_disabled. Re-run with enable_email=true.")
+              sys.exit(1)
+          if d.get("disable_signup") is True:
+              print("::error::signups are disabled - registration cannot work.")
+              sys.exit(1)
+          print("email provider is on")
+          PY
+
       - name: Site URL
         run: |
           python - <<'PY'
@@ -92,6 +123,50 @@ jobs:
           if site.startswith("sntp:"):
               print("note: Site URL is the app scheme; confirmations without an "
                     "explicit redirect_to will open the app")
+          PY
+
+      - name: Turn the email provider on
+        if: ${{ inputs.enable_email == 'true' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+
+          token = os.environ["SUPABASE_ACCESS_TOKEN"]
+          ref = os.environ["PROJECT_REF"]
+          base = f"https://api.supabase.com/v1/projects/{ref}/config/auth"
+
+          def get():
+              req = urllib.request.Request(
+                  base, headers={"Authorization": f"Bearer {token}"})
+              return json.loads(urllib.request.urlopen(req).read())
+
+          def patch(body):
+              req = urllib.request.Request(
+                  base, data=json.dumps(body).encode(), method="PATCH",
+                  headers={"Authorization": f"Bearer {token}",
+                           "Content-Type": "application/json"})
+              return json.loads(urllib.request.urlopen(req).read() or b"{}")
+
+          cur = get()
+          body = {}
+          if cur.get("external_email_enabled") is not True:
+              body["external_email_enabled"] = True
+          if cur.get("disable_signup") is True:
+              body["disable_signup"] = False
+          if body:
+              patch(body)
+              print("patched:", json.dumps(body))
+          else:
+              print("email provider already on; nothing to patch")
+
+          after = get()
+          print("--- readback ---")
+          print("external_email_enabled =", after.get("external_email_enabled"))
+          print("disable_signup =", after.get("disable_signup"))
+          if after.get("external_email_enabled") is not True:
+              raise SystemExit("email provider still off after patch")
           PY
 
       - name: Add the missing entries
