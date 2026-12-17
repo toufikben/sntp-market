@@ -864,6 +864,131 @@ def cmd_readback(args) -> None:
         delete_edit(s, args.package, edit_id)
 
 
+def cmd_audit(args) -> None:
+    """Read-only pre-submission sweep over the whole store record.
+
+    Everything here is data Play already holds — no edit is committed and the
+    edit is discarded, so it is safe to run against production. The point is a
+    single machine-checkable pass over the things that actually block a review:
+    release state per track, tester lists, image geometry, character caps, the
+    contact details Play refuses to publish without, and the country
+    availability of every live track.
+    """
+    s = make_session(args.key)
+    edit_id = insert_edit(s, args.package)
+    problems: List[str] = []
+    try:
+        log("=== tracks ===")
+        tracks = check(s.get(f"{BASE}/{args.package}/edits/{edit_id}/tracks"), "edits.tracks.list")
+        for t in tracks.get("tracks", []):
+            name = t.get("track")
+            for rel in t.get("releases", []):
+                codes = rel.get("versionCodes", [])
+                log(f"track {name:12s} status={rel.get('status'):10s} "
+                    f"name={(rel.get('name') or '<none>'):10s} codes={codes} "
+                    f"fraction={rel.get('userFraction')}")
+                if rel.get("status") in (None, "draft"):
+                    problems.append(f"track {name} holds a draft release")
+            if not t.get("releases"):
+                log(f"track {name:12s} empty")
+
+        log("\n=== testers ===")
+        for name in ("internal", "alpha", "beta"):
+            r = s.get(f"{BASE}/{args.package}/edits/{edit_id}/testers/{name}")
+            if r.status_code == 404:
+                log(f"{name:9s} no tester resource")
+                continue
+            body = check(r, f"edits.testers.get ({name})")
+            groups = body.get("googleGroups") or []
+            emails = body.get("emails") or []
+            # email lists are not exposed by the API; only Google Groups are.
+            log(f"{name:9s} groups={groups} emails_visible={len(emails)}")
+            if name in ("alpha", "beta") and not groups and not emails:
+                problems.append(f"{name} has no testers listed (or they are an "
+                                "email list, which this API cannot see — check the Console)")
+
+        log("\n=== country availability ===")
+        for name in ("internal", "alpha", "beta", "production"):
+            r = s.get(f"{BASE}/{args.package}/edits/{edit_id}/countryAvailability/{name}")
+            if not r.ok:
+                log(f"{name:11s} HTTP {r.status_code}")
+                continue
+            body = check(r, f"countryAvailability.get ({name})")
+            restored = body.get("restOfWorld") or {}
+            targets = body.get("targetCountries") or []
+            log(f"{name:11s} restOfWorld={restored.get('restOfWorld')} "
+                f"targetCountries={len(targets)}")
+            if name in ("alpha", "beta") and not targets and not restored.get("restOfWorld"):
+                problems.append(f"{name} is available in no country")
+
+        log("\n=== listings ===")
+        for language in locale_list(args.locale_map):
+            r = s.get(f"{BASE}/{args.package}/edits/{edit_id}/listings/{language}")
+            if r.status_code == 404:
+                log(f"{language}: ABSENT")
+                problems.append(f"listing {language} missing")
+                continue
+            d = check(r, f"edits.listings.get ({language})")
+            title = d.get("title") or ""
+            short = d.get("shortDescription") or ""
+            full = d.get("fullDescription") or ""
+            video = d.get("video")
+            log(f"{language}: title={len(title)} short={len(short)} full={len(full)} "
+                f"video={'yes' if video else 'no'}")
+            if not title:
+                problems.append(f"{language}: empty title")
+            if not full:
+                problems.append(f"{language}: empty full description")
+            for image_type, want in (("icon", 1), ("featureGraphic", 1),
+                                     ("phoneScreenshots", 2)):
+                ir = s.get(f"{BASE}/{args.package}/edits/{edit_id}/listings/{language}/{image_type}")
+                if not ir.ok:
+                    problems.append(f"{language}/{image_type}: HTTP {ir.status_code}")
+                    log(f"  {image_type:16s} HTTP {ir.status_code}")
+                    continue
+                images = check(ir, "images.list").get("images", [])
+                dims = [f"{i.get('width')}x{i.get('height')}" for i in images]
+                log(f"  {image_type:16s} {len(images)} {dims}")
+                if len(images) < want:
+                    problems.append(f"{language}/{image_type}: {len(images)} < {want}")
+                if image_type == "icon" and images:
+                    if (images[0].get("width"), images[0].get("height")) != (512, 512):
+                        problems.append(f"{language}/icon is not 512x512")
+                if image_type == "featureGraphic" and images:
+                    if (images[0].get("width"), images[0].get("height")) != (1024, 500):
+                        problems.append(f"{language}/featureGraphic is not 1024x500")
+                for i in images if image_type == "phoneScreenshots" else []:
+                    w, h = i.get("width") or 0, i.get("height") or 0
+                    if w < 320 or h < 320 or max(w, h) > 3840:
+                        problems.append(f"{language}/screenshot {w}x{h} outside 320..3840")
+                    if w >= h:
+                        problems.append(f"{language}/screenshot {w}x{h} is not portrait")
+
+        log("\n=== details ===")
+        d = check(s.get(f"{BASE}/{args.package}/edits/{edit_id}/details"), "details.get")
+        log(f"defaultLanguage={d.get('defaultLanguage')} "
+            f"contactEmail={d.get('contactEmail')!r} contactWebsite={d.get('contactWebsite')!r}")
+        if not d.get("contactEmail"):
+            problems.append("no contact email — Play refuses to publish")
+        langs = s.get(f"{BASE}/{args.package}/edits/{edit_id}/listings")
+        if langs.ok:
+            present = [l.get("language") for l in check(langs, "listings.list").get("listings", [])]
+            log(f"languages present: {present}")
+            default = d.get("defaultLanguage")
+            if default not in present:
+                problems.append(f"default language {default} has no listing")
+    finally:
+        delete_edit(s, args.package, edit_id)
+
+    log("\n=== verdict ===")
+    if problems:
+        for p in problems:
+            log(f"  BLOCKER: {p}")
+        log(f"{len(problems)} problem(s)")
+    else:
+        log("clean: no store-level blocker found")
+
+
 def cmd_promote(args) -> None:
     validate_release_args(args)
     s = make_session(args.key)
@@ -990,6 +1115,11 @@ def main() -> None:
     p.add_argument("--locale-map", default="ar=ar,fr=fr-FR,en=en-US")
     p.add_argument("--raw", action="store_true", help="print the raw API response")
     p.set_defaults(func=cmd_readback)
+
+    p = sub.add_parser("audit", help="read-only sweep of tracks, testers, listings, images, details")
+    add_common(p)
+    p.add_argument("--locale-map", default="ar=ar,fr=fr-FR,en=en-US")
+    p.set_defaults(func=cmd_audit)
 
     p = sub.add_parser("promote", help="move an existing versionCode to a track")
     add_common(p)

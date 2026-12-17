@@ -9,11 +9,11 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "probe = تحقق المصادقة فقط · subs = بيع الخطط في كل الدول · listing = تعبئة الصفحة · upload = رفع AAB · all = الكل"
+        description: "probe = تحقق المصادقة فقط · subs = بيع الخطط في كل الدول · listing = تعبئة الصفحة · upload = رفع AAB · audit = تدقيق صفحة المتجر · all = الكل"
         required: true
         default: all
         type: choice
-        options: [probe, subs, listing, upload, promote, products, all]
+        options: [probe, subs, listing, upload, promote, products, audit, all]
       track:
         description: "مسار الرفع (internal = الاختبار الداخلي)"
         required: true
@@ -143,6 +143,19 @@ jobs:
             --track "${{ inputs.track }}" \
             --release-name "0.1.13" \
             --status "${{ inputs.release_status }}"
+
+      # Read-only sweep of everything Play holds for this app: tracks and their
+      # release state, tester lists, country availability, every listing's text
+      # and image geometry, contact details. Discards its edit, so it is safe to
+      # point at production.
+      - name: Audit the store record
+        if: ${{ inputs.stage == 'audit' }}
+        run: |
+          python scripts/play_publish.py audit --package "$PACKAGE" 2>&1 | tee audit.txt
+          if grep -q 'BLOCKER' audit.txt; then
+            echo "::error::store audit found blockers (see the log above)"
+            exit 1
+          fi
 
       # Fill the listing. Images are deleted then re-uploaded, so re-running is
       # idempotent: no duplicate icons, no duplicate screenshot sets. A locale

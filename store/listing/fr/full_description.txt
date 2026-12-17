@@ -28,4 +28,7 @@ Pas d'inscription, pas de numéro, pas d'e-mail. Un identifiant aléatoire sur v
 ■ Confidentialité
 La position n'est lue qu'au moment du vote. Les votes bruts sont supprimés après 30 jours. Aucun réseau publicitaire, aucun traçage.
 
+■ Abonnement PRO facultatif
+Un abonnement mensuel ou annuel facultatif ajoute des options d'affichage pour les propriétaires de boutiques. Toutes les autres fonctions marchent sans lui. Résiliable à tout moment depuis le Play Store.
+
 Avertissement : application indépendante. Informations non officielles collectées par les commerçants ; elle ne représente ni la direction du marché ni une autorité publique. Vérifiez avant de vous déplacer.

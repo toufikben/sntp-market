@@ -29,6 +29,6 @@ No sign-up, no phone number, no e-mail. Just a random identifier on your device.
 Location is read only at the moment you vote. Raw votes are deleted after 30 days. No advertising network, no tracking.
 
 ■ Optional PRO subscription
-An optional monthly or yearly subscription adds display options for boutique owners. Every other feature works without it.
+An optional monthly or yearly subscription adds display options for boutique owners. Every other feature works without it. Cancel any time from the Play Store.
 
 Disclaimer: independent app. Unofficial information collected by traders; it represents neither the market management nor any public authority. Check before you travel.
