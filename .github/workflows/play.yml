@@ -141,6 +141,7 @@ jobs:
           python scripts/play_publish.py promote --package "$PACKAGE" \
             --version-code "${{ inputs.version_code }}" \
             --track "${{ inputs.track }}" \
+            --release-name "0.1.13" \
             --status "${{ inputs.release_status }}"
 
       # Fill the listing. Images are deleted then re-uploaded, so re-running is
