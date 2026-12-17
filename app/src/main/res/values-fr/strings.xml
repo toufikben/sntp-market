@@ -327,6 +327,8 @@
     <string name="trader_unverified">E-mail non confirmé — confirmez-le pour voter</string>
     <string name="trader_logout">Se déconnecter</string>
     <string name="trader_failed">Échec. Vérifiez la connexion et réessayez</string>
+    <string name="trader_failed_rate">Trop d\'envois vers cette adresse. Patientez une minute puis réessayez</string>
+    <string name="trader_failed_server">Le serveur a refusé la demande. Réessayez dans un instant ; si cela se répète, écrivez-nous</string>
     <string name="trader_hint">Commerçants uniquement : voter, ajouter un magasin ou demander une pub exige un compte, pour tout conserver malgré un changement de téléphone</string>
     <string name="ad_request_shop">Demander une pub pour ce magasin</string>
     <string name="ad_request_sent">Demande envoyée — visible après accord et paiement</string>

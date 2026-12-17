@@ -527,6 +527,16 @@ private fun TraderAccountBlock(
                         style = MaterialTheme.typography.labelSmall,
                         color = SntpColors.Closed,
                     )
+                    "failed_rate" -> Text(
+                        stringResource(R.string.trader_failed_rate),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.Closed,
+                    )
+                    "failed_server" -> Text(
+                        stringResource(R.string.trader_failed_server),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SntpColors.Closed,
+                    )
                 }
             }
             else -> {

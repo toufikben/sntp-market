@@ -226,7 +226,11 @@ class SupabaseClient(
             .build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw ApiException(resp.code, "auth request failed")
+            // The body is the only place GoTrue says WHY: `email_provider_disabled`,
+            // `email_address_not_authorized`, `over_email_send_rate_limit`. The
+            // caller turned every one of them into «تعذّرت العملية. تحقق من
+            // الاتصال» because this line replaced the body with a fixed string.
+            if (!resp.isSuccessful) throw ApiException(resp.code, text)
             text
         }
     }

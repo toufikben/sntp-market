@@ -361,6 +361,8 @@
     <string name="trader_unverified">بريدك غير مؤكد بعد — أكّده لتفعيل التصويت</string>
     <string name="trader_logout">تسجيل الخروج</string>
     <string name="trader_failed">تعذّرت العملية. تحقق من الاتصال وحاول مجدداً</string>
+    <string name="trader_failed_rate">أرسلنا رسائل كثيرة إلى هذا البريد. انتظر دقيقة ثم أعد المحاولة</string>
+    <string name="trader_failed_server">رفض الخادم الطلب. أعد المحاولة بعد قليل، وإن تكرر فراسلنا</string>
     <string name="trader_hint">للتجار فقط: التصويت وإضافة المحلات وطلب الإعلانات تحتاج حساباً، ليبقى كل شيء محفوظاً مهما تغيّر هاتفك</string>
     <string name="ad_request_shop">اطلب إعلاناً لهذا المحل</string>
     <string name="ad_request_sent">وصل طلبك — سيظهر بعد موافقة الإدارة واستلام الدفع</string>

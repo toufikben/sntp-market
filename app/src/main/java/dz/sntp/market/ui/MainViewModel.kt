@@ -995,9 +995,30 @@ class MainViewModel : ViewModel() {
     fun resendTraderConfirmation() {
         val email = _ui.value.traderEmail ?: _ui.value.traderPendingEmail ?: return
         viewModelScope.launch {
-            val ok = runCatching { app.auth.resendTraderConfirmation(email) }
-                .getOrNull()?.isSuccess == true
-            _ui.update { it.copy(traderResult = if (ok) "resent" else "failed") }
+            val res = runCatching { app.auth.resendTraderConfirmation(email) }.getOrNull()
+            _ui.update { it.copy(traderResult = traderOutcome(res)) }
+        }
+    }
+
+    /**
+     * Turns a resend/recover failure into something the trader can act on.
+     * GoTrue answers 429 `over_email_send_rate_limit` when the hourly mail cap
+     * is hit and 5xx (or 4xx `email_provider_disabled`) when the project itself
+     * refuses to send. Both used to read «تحقق من الاتصال», which sent people
+     * to their Wi-Fi for a server-side condition they cannot fix.
+     */
+    private fun traderOutcome(res: Result<Unit>?): String {
+        val err = res?.exceptionOrNull()
+        if (res?.isSuccess == true) return "resent"
+        if (err == null) return "failed"
+        val api = err as? ApiException
+        val body = api?.body.orEmpty()
+        return when {
+            api == null -> "failed"
+            api.code == 429 || body.contains("rate_limit") -> "failed_rate"
+            body.contains("email_provider_disabled") -> "failed"
+            api.code >= 500 -> "failed"
+            else -> "failed_server"
         }
     }
 
@@ -1014,9 +1035,9 @@ class MainViewModel : ViewModel() {
 
     fun recoverTraderPassword(email: String) {
         viewModelScope.launch {
-            val ok = runCatching { app.auth.recoverTraderPassword(email.trim()) }
-                .getOrNull()?.isSuccess == true
-            _ui.update { it.copy(traderResult = if (ok) "recovered" else "failed") }
+            val res = runCatching { app.auth.recoverTraderPassword(email.trim()) }.getOrNull()
+            val ok = res?.isSuccess == true
+            _ui.update { it.copy(traderResult = if (ok) "recovered" else traderOutcome(res)) }
         }
     }
 
