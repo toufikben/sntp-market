@@ -63,6 +63,9 @@ jobs:
           PY
 
       - name: Assert the two deep links are allowlisted
+        # Skipped when apply is set: the read is the same, but a missing entry
+        # there is the thing about to be fixed, not a reason to stop.
+        if: ${{ inputs.apply != 'true' }}
         run: |
           missing=""
           for u in "sntp://reset-password" "sntp://confirm-email"; do
