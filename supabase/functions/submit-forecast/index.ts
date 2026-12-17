@@ -92,6 +92,23 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     }
   }
 
+  // The device label comes from the server's own profile row, never the body.
+  //
+  // The role check runs BEFORE integrity, as this comment always claimed: a
+  // nonce is single-use, so verifying first meant a demoted or not-yet-promoted
+  // account had its nonce consumed by a refusal and could not retry until the
+  // app minted another. Cheaper to refuse the role than to pay for a Play
+  // Integrity round-trip on a caller that cannot write anyway.
+  const { data: profile } = await deps.db.from("profiles")
+    .select("device_id, role").eq("user_id", user.id).single();
+  if (!profile?.device_id) return json(400, "link a device first");
+  // Confirmed email alone is not a trader (pre-promotion window, demoted
+  // role): forecasts shape the public claim, so they clear the same role
+  // bar as voter writes.
+  if (!["trader", "admin", "owner"].includes(profile.role)) {
+    return json(403, "trader account required");
+  }
+
   const hash = `submit_forecast:${body.market}:${body.nonce}`;
   const verify = deps.verify ?? verifyIntegrity;
   const ok = await (verify as (...args: any[]) => Promise<boolean>)(
@@ -103,18 +120,6 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     ...(deps.cfg ? [deps.cfg] : []),
   );
   if (!ok) return json(403, "integrity failed");
-
-  // The device label comes from the server's own profile row, never the body.
-  const { data: profile } = await deps.db.from("profiles")
-    .select("device_id, role").eq("user_id", user.id).single();
-  if (!profile?.device_id) return json(400, "link a device first");
-  // Confirmed email alone is not a trader (pre-promotion window, demoted
-  // role): forecasts shape the public claim, so they clear the same role
-  // bar as voter writes. Checked before integrity, so a refused role does
-  // not burn the caller's nonce.
-  if (!["trader", "admin", "owner"].includes(profile.role)) {
-    return json(403, "trader account required");
-  }
 
   const { data: market } = await deps.db.from("markets")
     .select("slug").eq("slug", body.market).maybeSingle();

@@ -3,7 +3,7 @@ import { handler } from "./index.ts";
 
 type Row = Record<string, unknown>;
 
-function db(deviceId: string | null = "dev-1") {
+function db(deviceId: string | null = "dev-1", role = "trader") {
   const upserts: Row[][] = [];
   return {
     upserts,
@@ -38,7 +38,7 @@ function db(deviceId: string | null = "dev-1") {
             eq: () => ({
               single: () =>
                 Promise.resolve({
-                  data: deviceId ? { device_id: deviceId, role: "trader" } : null,
+                  data: deviceId ? { device_id: deviceId, role } : null,
                   error: null,
                 }),
             }),
@@ -147,6 +147,27 @@ Deno.test("rejects a failed integrity check", async () => {
     { db: d as never, verify: () => Promise.resolve(false) },
   );
   assertEquals(res.status, 403);
+  assertEquals(d.upserts.length, 0);
+});
+
+Deno.test("a non-trader is refused without spending an integrity nonce", async () => {
+  // The role gate must run BEFORE Play Integrity: a nonce is single-use, so
+  // verifying first burned the caller's only retry on a refusal it could
+  // never have passed.
+  const d = db("dev-1", "user");
+  let verified = 0;
+  const res = await handler(
+    req({ ...base, days: [{ date: isoDay(1), status: "open" }] }),
+    {
+      db: d as never,
+      verify: () => {
+        verified++;
+        return Promise.resolve(true);
+      },
+    },
+  );
+  assertEquals(res.status, 403);
+  assertEquals(verified, 0);
   assertEquals(d.upserts.length, 0);
 });
 
