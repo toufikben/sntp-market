@@ -169,6 +169,11 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
     ["ad_requests", "requested_by"],
     ["integrity_grants", "user_id"],
     ["ad_purchases", "user_id"],
+    // Reports the guest filed before registering. Without this the rows keep
+    // pointing at the anonymous uid that is deleted at the end of the merge:
+    // the trader loses his own reports, and the queue loses the complaint
+    // filed from the phone that had the problem.
+    ["feedback", "user_id"],
   ];
   for (const [table, column] of moves) {
     const { error: moveError } = await deps.db

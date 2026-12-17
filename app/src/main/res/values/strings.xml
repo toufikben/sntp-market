@@ -277,6 +277,7 @@
     <string name="feedback_sent_body">شكراً — سيُراجع المشرف البلاغ.</string>
     <string name="feedback_empty">اكتب وصفاً قصيراً للمشكلة</string>
     <string name="feedback_failed">تعذر إرسال البلاغ</string>
+    <string name="feedback_limit">تجاوزت عدد البلاغات المسموح في الساعة. جرّب لاحقاً.</string>
     <string name="ramadan_advisory">قد تتغير الأوقات في رمضان — تحقق من تصويت التجار</string>
     <string name="settings_oem">ضبط الإشعارات على جهازك</string>
     <string name="settings_oem_desc">على Xiaomi وOppo وRealme، فعّل التشغيل التلقائي والسماح بإشعارات الخلفية للتطبيق؛ قد يتأخر الإشعار إذا قفل النظام التطبيق.</string>

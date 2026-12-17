@@ -21,6 +21,7 @@ import dz.sntp.market.data.model.VoteMessage
 import dz.sntp.market.data.model.VoteOutcome
 import dz.sntp.market.data.repo.AdFeed
 import dz.sntp.market.data.repo.PendingVotes
+import dz.sntp.market.data.remote.ApiException
 import dz.sntp.market.notify.Notifier
 import dz.sntp.market.notify.Scheduler
 import dz.sntp.market.util.MarketTime
@@ -876,8 +877,17 @@ class MainViewModel : ViewModel() {
                 val body = "{" + f("market", currentSlug()) + "," +
                     f("kind", kind) + "," + f("text", escapeJson(text)) + "}"
                 val result = repo.postFunction("submit-feedback", body, session)
+                // A capped session is told so: «تعذر الإرسال» would blame the
+                // network for a server that read the report and refused it.
+                val limited = (result.exceptionOrNull() as? ApiException)?.code == 429
                 _ui.update {
-                    it.copy(feedbackResult = if (result.isSuccess) "sent" else "failed")
+                    it.copy(
+                        feedbackResult = when {
+                            result.isSuccess -> "sent"
+                            limited -> "limit"
+                            else -> "failed"
+                        },
+                    )
                 }
             } finally {
                 _ui.update { it.copy(feedbackSending = false) }

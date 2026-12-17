@@ -119,6 +119,18 @@ fun FeedbackDialog(
                             )
                             Spacer(Modifier.height(12.dp))
                         }
+                        "limit" -> {
+                            // Named as a limit, not a failure: the report was
+                            // refused on purpose, and retrying right now will
+                            // only be refused again.
+                            SntpInfoBanner(
+                                text = stringResource(R.string.feedback_limit),
+                                icon = Icons.Filled.Info,
+                                foreground = SntpColors.AmberDark,
+                                background = SntpColors.Amber.copy(alpha = 0.18f),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
                     }
                     kinds.chunked(2).forEach { pair ->
                         Row(

@@ -1,8 +1,24 @@
 export interface Deps {
   db: any;
+  /** Injectable clock so the window can be tested without waiting an hour. */
+  now?: () => Date;
 }
 
 const KINDS = new Set(["wrong_time", "wrong_shop", "ad", "other"]);
+
+/**
+ * Reports one trader may file per hour.
+ *
+ * This is the only write in the project with nothing bounding it: votes hit a
+ * settled-day cap, forecasts and free boosts are upserts on a unique key, ad
+ * requests are stopped by the per-shop partial index. A report row has no key,
+ * so any confirmed session could post them as fast as the network allows and
+ * bury the owner's review queue — the one place real complaints are read —
+ * under rows nobody will ever open. Ten an hour is far above what an honest
+ * session needs (the dialog shows a "sent" screen and must be reopened for
+ * each one) and far below what a script produces.
+ */
+const MAX_PER_HOUR = 10;
 
 export async function handler(req: Request, deps: Deps): Promise<Response> {
   const auth = req.headers.get("authorization") ?? "";
@@ -26,6 +42,22 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
   }
   if (text.length === 0 || text.length > 2000 || !market) {
     return new Response(JSON.stringify({ message: "bad text" }), { status: 400 });
+  }
+
+  // Coarse per-user window, checked before the insert. Not a security boundary
+  // (a second account gets its own allowance) but the only thing standing
+  // between a script and an unbounded review queue.
+  const since = new Date((deps.now?.() ?? new Date()).getTime() - 3_600_000).toISOString();
+  const { data: recent, error: countError } = await deps.db.from("feedback")
+    .select("id")
+    .eq("user_id", user.id)
+    .gte("created_at", since)
+    .limit(MAX_PER_HOUR);
+  if (countError) {
+    return new Response(JSON.stringify({ message: "insert failed" }), { status: 400 });
+  }
+  if ((recent ?? []).length >= MAX_PER_HOUR) {
+    return new Response(JSON.stringify({ message: "too many reports" }), { status: 429 });
   }
 
   const { error: insertError } = await deps.db.from("feedback").insert({

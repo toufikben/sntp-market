@@ -166,7 +166,7 @@ Deno.test("merge carries role, best reputation and the device", async () => {
   assertEquals(emailRow.reputation, 150);
   // History tables were pointed at the email uid.
   const tables = d.updates.map((u) => u.table);
-  for (const t of ["shop_claims", "market_forecast", "ad_requests", "integrity_grants", "shops", "trader_votes", "ad_purchases", "free_boost_claims"]) {
+  for (const t of ["shop_claims", "market_forecast", "ad_requests", "integrity_grants", "shops", "trader_votes", "ad_purchases", "free_boost_claims", "feedback"]) {
     assertEquals(tables.includes(t), true, `expected update on ${t}`);
   }
   assertEquals(d.deleted, ["anon-1"]);

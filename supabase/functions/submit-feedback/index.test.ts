@@ -1,7 +1,7 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handler } from "./index.ts";
 
-function db(authed = true) {
+function db(authed = true, existing = 0) {
   const rows: Record<string, unknown>[] = [];
   return {
     rows,
@@ -14,6 +14,19 @@ function db(authed = true) {
     from(table: string) {
       if (table !== "feedback") throw new Error(`unexpected ${table}`);
       return {
+        // The hourly window read: `existing` rows already sit in it.
+        select: (_cols: string) => {
+          const chain: any = {
+            eq: () => chain,
+            gte: () => chain,
+            limit: () =>
+              Promise.resolve({
+                data: Array.from({ length: existing }, (_, i) => ({ id: i })),
+                error: null,
+              }),
+          };
+          return chain;
+        },
         insert: (row: Record<string, unknown>) => {
           rows.push(row);
           return Promise.resolve({ error: null });
@@ -62,4 +75,19 @@ Deno.test("writes an open report attributed to the JWT user", async () => {
   assertEquals(d.rows[0]!.user_id, "u1");
   assertEquals(d.rows[0]!.kind, "wrong_time");
   assertEquals(d.rows[0]!.status, "open");
+});
+
+Deno.test("refuses an 11th report inside the hour", async () => {
+  const d = db(true, 10);
+  const res = await handler(req(good), { db: d as never });
+  assertEquals(res.status, 429);
+  // Nothing written: the refusal must not be the row that pushes the queue over.
+  assertEquals(d.rows.length, 0);
+});
+
+Deno.test("still writes the 10th report inside the hour", async () => {
+  const d = db(true, 9);
+  const res = await handler(req(good), { db: d as never });
+  assertEquals(res.status, 200);
+  assertEquals(d.rows.length, 1);
 });
