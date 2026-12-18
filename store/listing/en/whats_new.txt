@@ -1,1 +1,1 @@
-Choose the exact time of the morning notification instead of a fixed hour, and a faster refresh of the market status when you open the app. Fixes for shop reports and trust scoring, and Arabic and French polish.
+The free Pro offer now covers the first 100 shop owners instead of 20, plus choosing the exact time of the morning notification, a faster refresh of the market status at launch, and fixes for shop reports and trust scoring.

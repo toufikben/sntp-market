@@ -1,1 +1,1 @@
-Choisissez l'heure exacte de la notification du matin au lieu d'une heure fixe, et une mise a jour plus rapide de l'etat du marche a l'ouverture. Corrections sur les signalements de boutiques et la fiabilite, et ameliorations en arabe et en francais.
+L'offre Pro gratuite passe aux 100 premiers proprietaires de boutique au lieu de 20, avec le choix de l'heure de la notification du matin, une mise a jour plus rapide de l'etat du marche a l'ouverture, et des corrections sur les signalements de boutiques et la fiabilite.
