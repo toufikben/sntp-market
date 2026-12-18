@@ -2723,6 +2723,14 @@ begin
         return;
     end if;
 
+    -- Ownership gate: see the first definition above. Duplicated here because
+    -- this second body replaces the first one when the script runs again. Kept
+    -- in the same order as the first body (gate, then count) so a future edit
+    -- cannot leave the two disagreeing about what a seat means.
+    if not public.owns_shop(v_device) then
+        return;
+    end if;
+
     -- Only the 20 owner seats count. The counter used to be a plain COUNT(*),
     -- which the retired offer had already pushed to 90: 90 guests held lifetime
     -- Pro, the cap compared 90 >= 20 on the first owner, and the replacement
@@ -2732,12 +2740,6 @@ begin
     select count(*) into v_granted
       from public.promo_grants
      where reason = 'first-20-owners';
-
-    -- Ownership gate: see the first definition above. Duplicated here because
-    -- this second body replaces the first one when the script runs again.
-    if not public.owns_shop(v_device) then
-        return;
-    end if;
 
     if v_granted < 20 then
         insert into public.promo_grants (device_id, tier, reason)

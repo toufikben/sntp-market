@@ -189,7 +189,7 @@ class EntitlementRepository(
 
         val raw = result.getOrElse { return Answer.Unreachable }
         // A body we cannot parse is not an answer. It used to fall through to
-        // Empty, and for `claim_promo` Empty means "the 500 seats are gone" — so a
+        // Empty, and for `claim_promo` Empty means "the 20 owner seats are gone" — so a
         // truncated or HTML error page burned the device's single promo attempt on
         // a response that never said anything about seats. Unreachable is the
         // honest classification: nothing was decided.
