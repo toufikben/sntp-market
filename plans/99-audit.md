@@ -1028,6 +1028,42 @@ Owner order: no local builds (weak PC — local gradle died twice; GitHub only, 
 
 **Final state:** HEAD b4e9ee5. All CI green on the shipped code (Android, Edge 113/113, SQL, Emulator UI, Admin build). Server: migration 0011 + 13 functions live on sntp-market only. License testers: all 7 owner email lists saved. Phone: both apps closed, device at launcher, notify/theme left exactly as found (ON / تلقائي).
 
+## Release - v20 (0.1.15, versionCode 20, `33c6a6f`)
+
+**Reason:** the server moved to 100 owner seats while the installed package still said 20. A phone promising twenty while the server grants a hundred is worse than either number alone.
+
+| Step | Result |
+|---|---|
+| String source (ar/fr) | `upgrade_promo` → 100 in both, plus `claim_promo` bodies, SQL test (1 grant + 99 fillers, seat 101 refused), README, client comments |
+| Server deploy | run 50242923864 — `promo_cap_100=true`, `promo_limit_100=true`, `promo_owner_gate=true`, `owns_shop_fn=1`, `owner_seats=0`, `legacy_seats=90` |
+| CI on `33c6a6f` | Android 50244836631 · SQL 50244836682 · Edge 50244836751 · Emulator 50244836767 — all success |
+| Package proof | AAB from 50244836631, `base/resources.pb` contains «أول 100 صاحب محل يحصلون على Pro مدى الحياة، مجاناً.» and «premiers propriétaires de boutique obtiennent Pro…» |
+| Internal upload | run 50245932684 — `uploaded versionCode 20`, mapping uploaded, `track internal set to completed` |
+| Alpha promote | draft promote 50246893229 failed (`Only releases with status draft may be created on draft app`, defect 270); 50247457757 succeeded — `track alpha set to draft`, `versionCode 20 on track alpha` |
+
+**Not yet done:** the tester list on alpha (blocked on the owner creating the Google Group; the API exposes `googleGroups` only), and the production rollout, which is the owner's decision.
+
+## Session 54 — promo readback, 90 → 100 seats, v20 (2026-12-18)
+
+**Owner questions answered:** eligibility by approved shop ownership (not registration); the 90 legacy grants explained; tester emails acknowledged as the owner's own; defect 268 explained and fixed.
+
+**Readback that settled the 90** (from `deploy-server.yml` verify, runs 50241474757 / 50241878088 / 50242923864):
+
+| Counter | Value |
+|---|---|
+| `promo_seats_taken` | 90 |
+| `promo_distinct_devices` | **90** (`device_id` is unique, so 90 rows were 90 devices) |
+| `legacy_with_profile` / `legacy_orphan` | 90 / 0 — every grant has a real profile behind it |
+| `legacy_with_email` | 0 — all anonymous installs, no email account |
+| `legacy_still_pro` | 90 |
+| first / last grant | 2026-11-30 05:52 → 2026-12-17 11:52 |
+| grants per day | 15, 5, 7, 3, 14, 1, 24, 8, 10, 3 across ten days |
+| `trader_profiles` / `active_shops` | 0 / 7 — confirms the trades already on file are unregistered, i.e. ownership ≠ role |
+
+**Decision:** 90 genuine lifetime seats handed out by the retired "first 500" offer in under three weeks is a real accident, not seeded test data, so a 20-seat replacement offer was smaller than the accident it replaced. Owner raised it to **100**; the reason tag became `first-100-owners` (zero rows existed under the old tag, so the rename was safe).
+
+**Kept:** the 90 legacy rows are untouched — revoking them would silently downgrade 90 people, and the reason filter means they no longer consume the new budget.
+
 ## Session 53 - Account-logic deep audit: legacy promotion, guest gating, full password reset (2026-12-16)
 
 Owner questions: is the logic correct — email registration, password reset, account-name display, all other variables/constants? Does add-shop show for guests? Is the phone build current? Settings account block seemed incomplete.
@@ -1137,4 +1173,6 @@ Two defects found on the phone after the audit closed, both fixed in `4d574f8`.
 - Internal upload from `5eaf732`: run 50238073635 -> `uploaded versionCode 19`, mapping uploaded, `track internal set to completed`, AAB 5.4 MB.
 - **Upload nuance:** `commit attempt (changesNotSentForReview=True) failed: HTTP 400`, and the script then committed **without** that flag — i.e. the edit went to review although the workflow asked it not to. Green, but not the intended behaviour; `play_publish.py` should surface that fallback in its own output line instead of leaving it inside a log. Tracked below as defect 268.
 - Emulator suite on the docs commit 50237463483: success.
-| 268 | **The upload silently abandoned `changesNotSentForReview`.** On the v19 internal upload the commit with `changesNotSentForReview=True` was rejected `HTTP 400`, and `play_publish.py` retried without the flag — so an edit the caller explicitly asked to keep out of review was sent to review anyway. The run reported success and the only trace was one line inside the step log. | **P2 (release)** | Recorded rather than patched inside this release: changing the retry needs a decision from the owner (fail loudly and require a rerun, or accept review). The recommended fix is to print `changesNotSentForReview NOT honoured — edit submitted for review` on its own line and keep going, so it is visible in the Actions summary. | run 50238073635, step "Upload AAB": `commit attempt (changesNotSentForReview=True) failed: HTTP 400` then `committed (without changesNotSentForReview)`. |
+| 268 | **The upload silently abandoned `changesNotSentForReview`.** On the v19 internal upload the commit with `changesNotSentForReview=True` was rejected `HTTP 400`, and `play_publish.py` retried without the flag — so an edit the caller explicitly asked to keep out of review was sent to review anyway. The run reported success and the only trace was one line inside the step log. | **P2 (release)** | **Fixed** in `8612a66`: when the flag is dropped the script now prints its own line, `note: changesNotSentForReview NOT honoured — Play rejected it and this edit was committed WITHOUT it, so Play may submit it for review`, and then continues. Failing the run was rejected: the bundle is already in place and a rerun reaches the same state. | v20 upload 50245932684: that line appears in the log, `edit … committed` follows. |
+| 269 | **The store audit failed on the only release state Play accepts for a draft app.** Every draft release was reported as `BLOCKER: track alpha holds a draft release`, so the audit exited non-zero on a healthy record and buried the real blockers behind a false one. | **P2 (tooling)** | `cmd_audit` now reads the whole track list first: if no track carries `completed`/`inProgress`/`halted`, the app has never shipped, and a draft release is logged as `(draft app: expected)` instead of appended to `problems`. Once a live release exists the check is back in force. | audit run 50243584115 failed on `track alpha holds a draft release` while v20 had not even been uploaded yet. |
+| 270 | **A promote to `completed` cannot succeed while the app is a draft.** `play.yml` offers `release_status=completed` for every track, but Play answers `HTTP 400 Only releases with status draft may be created on draft app` until a first live release exists — so alpha can only ever hold a draft until production ships once. | **P3 (documentation)** | Recorded, not patched: the refusal is correct and Play's, and the input is still needed for the day the app leaves draft. The workaround is to promote with `draft` until then. | promote run 50246893229 failed with that message; the same promote with `draft` succeeded in 50247457757 (`track alpha set to draft`, `versionCode 20 on track alpha`). |

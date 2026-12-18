@@ -899,6 +899,27 @@ def cmd_audit(args) -> None:
     try:
         log("=== tracks ===")
         tracks = check(s.get(f"{BASE}/{args.package}/edits/{edit_id}/tracks"), "edits.tracks.list")
+        # A brand-new app has no live release on production, and Play refuses any
+        # status but draft until one exists ("Only releases with status draft
+        # may be created on draft app", HTTP 400). So a draft release is only a
+        # defect once the app has shipped: before that it is the only state Play
+        # accepts, and failing the audit on it reports the expected state as a
+        # blocker and hides the real ones.
+        #
+        # The signal is production, not "any completed release anywhere": an
+        # internal track holding `completed` is normal on a draft app — Play
+        # still answered the alpha promote with "draft app" (defect 270).
+        live_statuses = {"completed", "inProgress", "halted"}
+        production_live = any(
+            rel.get("status") in live_statuses
+            for t in tracks.get("tracks", [])
+            if t.get("track") == "production"
+            for rel in t.get("releases", [])
+        )
+        app_is_draft = not production_live
+        if app_is_draft:
+            log("app has no live production release — draft releases are the "
+                "only state Play accepts, so they are reported, not failed")
         for t in tracks.get("tracks", []):
             name = t.get("track")
             for rel in t.get("releases", []):
@@ -907,7 +928,10 @@ def cmd_audit(args) -> None:
                     f"name={(rel.get('name') or '<none>'):10s} codes={codes} "
                     f"fraction={rel.get('userFraction')}")
                 if rel.get("status") in (None, "draft"):
-                    problems.append(f"track {name} holds a draft release")
+                    if app_is_draft:
+                        log(f"track {name:12s}   (draft app: expected)")
+                    else:
+                        problems.append(f"track {name} holds a draft release")
             if not t.get("releases"):
                 log(f"track {name:12s} empty")
 
