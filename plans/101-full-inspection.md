@@ -10,6 +10,29 @@ Evidence locations:
 - Emulator: instrumented tests (JVM assertions) + GitHub run reports.
 - Phone: screenshots saved under `evidence/phone-v15/` (before/after per flow).
 
+## A0. v19 device pass (18 Dec 2026)
+
+APK `app-public-debug.apk` from CI run 50225902584 (commit `17148c1`), `adb install -r`.
+Evidence: `C:\Users\Administrator\Desktop\sntp-evidence-v18\` shots 52-67.
+
+| Shot | Row | Result |
+|---|---|---|
+| 52-v19-launch | cold start | Today loads, reputation 0%, no verdict for today (Thursday row only) |
+| 53-settings-before-picker | notify row | prints `05:00`, row is tappable |
+| 54-picker-open | time picker | 24-hour picker opens on 05 / 00, hour + minute columns |
+| 55-picker-hour-6 | hour change | tap landed on 07 (grid pitch), wheel shows 07 |
+| 56-settings-after-0700 | confirm | row reprints `07:00` - the value is now writable |
+| - | persisted | `notify_hour` = 07, `notify_minute` = 00 read from `sntp_prefs.preferences_pb` |
+| - | rescheduled | `dumpsys jobscheduler` job `#u0a1105/7` earliest `+1d0h8m` from 05:51 CET -> next 07:00 |
+| 57-settings-scrolled-plan | plan row | `الخطة: Pro` + `خطتك الحالية`, row now has a click handler |
+| 58-plan-sheet-open | Pro sheet | sheet opens for a Pro holder, prints `1000 دج / شهر` and `9000 دج / سنة`, both buttons greyed by `upgrade_already_pro` |
+| 60-shops-tab | shops list | 3 shops, category chips, call + WhatsApp actions |
+| 61/63-add-shop-gate | guest add | lock icon -> settings surface opens over the shops list (`a9ff78d` ordering fix) |
+| 66-shop-detail-page | shop page | detail with number, WhatsApp, claim copy |
+| 67-claim-gate-over-shop | claim gate | «ادّعِ ملكية المحل» -> settings surface draws above the shop page, guest sees the gate |
+
+Defects 260 and 261 are proven fixed on hardware, not only in the emulator.
+
 ## A. Public app (`dz.sntp.market`)
 
 ### A1. Boot + onboarding
