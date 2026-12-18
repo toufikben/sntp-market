@@ -84,12 +84,7 @@ begin
         return;
     end if;
 
-    if not exists (
-        select 1 from public.shops s
-         where s.active
-           and (s.owner_id = auth.uid()
-                or (s.owner_device is not null and s.owner_device = v_device))
-    ) then
+    if not public.owns_shop(v_device) then
         return;
     end if;
 
