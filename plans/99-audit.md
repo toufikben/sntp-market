@@ -1104,3 +1104,15 @@ Owner questions: is the logic correct — email registration, password reset, ac
 ## Release - v18 (0.1.13, versionCode 18)
 
 - Version bump applied after the clean cycle. Internal upload and alpha promote via `play.yml` from the green commit; production rollout remains the owner's.
+
+## Post-audit defect pass (owner: «واصلح كل العيوب»)
+
+Two defects found on the phone after the audit closed, both fixed in `4d574f8`.
+
+| # | Defect | Severity | Fix | Evidence |
+|---|---|---|---|---|
+| 260 | **The morning-notification hour was display-only.** `SettingsSection` printed «05:00» from `Prefs.notifyHour`, and `Scheduler.scheduleMorning(app, hour, 0)` consumed it — but nothing on screen wrote it. Every scheduler call site also hardcoded minute `0`, so `Prefs.notifyMinute` was persisted, loaded and then thrown away. The one setting a trader actually cares about (his alarm) could not be changed. | **P1** | 24-hour `TimePicker` in an `AlertDialog`, opened by tapping the row. `onNotifyTime(h, m)` → `MainViewModel.setNotificationsTime` writes `Prefs.setNotifyTime` and re-anchors the WorkManager job in the same coroutine, so the row and the alarm cannot disagree. `notifyMinute` added to `UiState` and used at all four scheduler call sites (`setNotifications` on, `gateNotificationsOff` repair, `reanchorMorningIfSafe` incl. `isBeforeTarget`, `ensureMorning` on launch). | `SettingsUiTest.notifyRowOpensTheTimePickerAndConfirms` asserts the dialog opens and hands back `5:0`; `notifyMinute` update was missing in the first draft of the setter and was caught in review before push. |
+| 261 | **A Pro holder had no way to open the plan sheet.** The plan row rendered `«خطتك الحالية»` with no click handler, so a paying user could not reach the sheet that lists what Pro includes and what it costs. Reported by the owner as «Pro has no purchase price and shows only a badge». The device in question is Pro via `source=promo` (first-500 lifetime grant, read from `sntp_prefs.preferences_pb`), so `tier != FREE` correctly disables both buy buttons — the missing thing was the sheet itself, not a price. | **P1** | `PlanRow` is clickable in both states; the sheet still disables both rows while a plan is active, and `upgradeCaptionRes` still prints `upgrade_already_pro` for a paying user. | `SettingsUiTest.planRowOpensUpgradeSheetForProTier` taps the pill on `Tier.PRO` and asserts the sheet callback fires. |
+
+- Verified from the device prefs (`run-as dz.sntp.market.debug cat files/datastore/sntp_prefs.preferences_pb`): `entitlement_tier=pro`, `entitlement_source=promo`, `promo_attempted` set. The plans themselves are live and priced in Play (`pro_monthly` DZD 1000, `pro_yearly` DZD 9000, 174 regions) — see rows 175/176.
+
