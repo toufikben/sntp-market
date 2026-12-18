@@ -11,7 +11,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -365,9 +364,9 @@ class ShopPresenceUiTest {
             onTogglePresence = {},
             onRequestAd = {},
         )
-        // Both read in ONE scroll state, otherwise the two coordinates are
-        // measured against different offsets and the comparison means nothing.
-        compose.onNodeWithText("اطلب إعلاناً لهذا المحل").performScrollTo()
+        // Scroll to the panel once and measure both there: scrolling again
+        // between the two reads would compare different offsets.
+        compose.onNodeWithText("أنا فاتح الآن").performScrollTo()
         settle()
         val presenceY = compose.onNodeWithText("أنا فاتح الآن")
             .fetchSemanticsNode().boundsInRoot.top
