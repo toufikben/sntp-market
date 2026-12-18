@@ -123,7 +123,23 @@ jobs:
                      select date(granted_at) as d, count(*) as c
                        from public.promo_grants where reason='first-500'
                       group by 1 order by 1) s) as legacy_by_day,
-                  (select status from public.market_state where market_slug='sntp-el-hamiz') as live_status"
+                  (select status from public.market_state where market_slug='sntp-el-hamiz') as live_status,
+                  (select count(*) from information_schema.columns
+                    where table_name='shops' and column_name in ('presence','presence_until','presence_at')) as presence_cols,
+                  (select count(*) from information_schema.tables
+                    where table_schema='public' and table_name='shop_hours') as shop_hours_table,
+                  (select pg_get_function_identity_arguments(p.oid)
+                     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                    where n.nspname='public' and p.proname='shop_mine') as shop_mine_args,
+                  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                    where n.nspname='public' and p.proname='shop_mine') as shop_mine_overloads,
+                  (select count(*) from information_schema.routines
+                    where routine_schema='public'
+                      and routine_name in ('shop_owner_is_pro','shop_set_hours','shop_heartbeat')) as shop_rpc_count,
+                  (select count(*) from information_schema.columns
+                    where table_name='shops_public'
+                      and column_name in ('presence','presence_until','hours','is_pro_shop')) as view_new_cols,
+                  (select count(*) from public.shops_public) as view_rows"
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
