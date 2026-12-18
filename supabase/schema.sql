@@ -1531,8 +1531,30 @@ end;
 $$;
 
 -- ---------------------------------------------------------------- promo
--- أول 500 مستخدم: Pro مدى الحياة. عدّاد داخل قفل استشاري حتى لا يمنح
--- طلبان متزامنان المقعد 500 و501 معاً.
+-- أول 20 صاحب محل: Pro مدى الحياة. عدّاد داخل قفل استشاري حتى لا يمنح
+-- طلبان متزامنان المقعد 20 و21 معاً. المقعد لصاحب محلّ، لا لأي زائر ثبّت
+-- التطبيق: العرض موجَّه لأصحاب المحلات وحدهم.
+--
+-- The ownership test lives in its own function because three call sites need
+-- the exact same answer: the gate below, the counter branch, and the client
+-- (`owns_shop`). plpgsql on purpose: `shops.owner_id` is added further down
+-- this script, and a `language sql` body would be validated before the column
+-- exists on a fresh project (the same reason my_entitlement is plpgsql).
+create or replace function public.owns_shop(p_device_id text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+    if auth.uid() is null and (p_device_id is null or p_device_id = '') then
+        return false;
+    end if;
+    return exists (
+        select 1 from public.shops s
+         where s.active
+           and (s.owner_id = auth.uid()
+                or (s.owner_device is not null
+                    and s.owner_device = p_device_id))
+    );
+end $$;
+
 create or replace function public.claim_promo(p_device_id text)
 returns table (tier text, source text, expires_at timestamptz)
 language plpgsql
@@ -1576,11 +1598,33 @@ begin
         return;
     end if;
 
+    -- A live admin grant is not a promo seat to consume or overwrite: the
+    -- upsert below used to accept source='admin' in its WHERE, flipping an
+    -- admin grant's provenance to 'promo' the first time the owner opened
+    -- the app. Live admin rows return unchanged, like live Play rows.
+    if v_source = 'admin' and (v_expires is null or v_expires > now()) then
+        return query
+            select e.tier, e.source, e.expires_at
+            from public.entitlements e
+            where e.device_id = v_device
+            limit 1;
+        return;
+    end if;
+
+    -- Eligibility is ownership, decided here rather than by the caller. The
+    -- client-side gate is only a courtesy: builds already installed call this
+    -- unconditionally at first launch, and a guest must not take one of the 20
+    -- seats. No shop on file means no grant and no seat consumed, so the same
+    -- device can claim the day its shop is approved.
+    if not public.owns_shop(v_device) then
+        return;
+    end if;
+
     select count(*) into v_granted from public.promo_grants;
 
-    if v_granted < 500 then
+    if v_granted < 20 then
         insert into public.promo_grants (device_id, tier, reason)
-        values (v_device, 'pro', 'first-500')
+        values (v_device, 'pro', 'first-20-owners')
         on conflict (device_id) do nothing;
 
         insert into public.entitlements (device_id, tier, source, expires_at)
@@ -2673,9 +2717,15 @@ begin
 
     select count(*) into v_granted from public.promo_grants;
 
-    if v_granted < 500 then
+    -- Ownership gate: see the first definition above. Duplicated here because
+    -- this second body replaces the first one when the script runs again.
+    if not public.owns_shop(v_device) then
+        return;
+    end if;
+
+    if v_granted < 20 then
         insert into public.promo_grants (device_id, tier, reason)
-        values (v_device, 'pro', 'first-500')
+        values (v_device, 'pro', 'first-20-owners')
         on conflict (device_id) do nothing;
 
         insert into public.entitlements (device_id, tier, source, expires_at)
@@ -2700,3 +2750,5 @@ $$;
 
 revoke all on function public.claim_promo(text) from public;
 grant execute on function public.claim_promo(text) to authenticated;
+revoke all on function public.owns_shop(text) from public;
+grant execute on function public.owns_shop(text) to authenticated;

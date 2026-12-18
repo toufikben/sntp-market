@@ -170,8 +170,9 @@ internal fun upgradeCaptionRes(
 ): Int = when {
     buyError -> R.string.upgrade_failed
     // Already Pro — whether the tier came from a live Play subscription or a
-    // grant (the first-500 promo, an admin grant). Both rows are disabled in that
-    // state, so the free-plan caption would be wrong on someone who is paying.
+    // grant (the first-20 shop-owner promo, an admin grant). Both rows are
+    // disabled in that state, so the free-plan caption would be wrong on someone
+    // who is paying.
     tier != Tier.FREE -> R.string.upgrade_already_pro
     // Play answered but no product carries a usable offer, so no row can actually
     // be bought. "Not activated" is the honest message; "check your connection"

@@ -409,3 +409,85 @@ begin
         raise exception 'a system approval has no user actor';
     end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Promo: the first 20 SHOP OWNERS, not the first 20 installs
+-- ---------------------------------------------------------------------------
+-- The offer shipped as "first 500 users", which handed lifetime Pro to any
+-- visitor who installed the app and burned a seat per install. The gate is now
+-- ownership, and the cap is 20. Both halves are asserted here because the
+-- client-side gate cannot be trusted: already-installed builds call
+-- claim_promo unconditionally on first launch.
+do $$
+declare
+    v_rows int;
+    v_tier text;
+begin
+    delete from public.promo_grants;
+
+    -- A guest identity: a device, a profile, no shop.
+    insert into auth.users (id, email, email_confirmed_at)
+    values ('00000000-0000-0000-0000-0000000000b1', 'guest@test.local', now());
+    insert into public.profiles (user_id, device_id, role)
+    values ('00000000-0000-0000-0000-0000000000b1', 'promo-guest', 'user');
+
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000b1', true);
+    set local role authenticated;
+    select count(*) into v_rows from public.claim_promo('promo-guest');
+    reset role;
+
+    if v_rows <> 0 then
+        raise exception 'a guest with no shop took a promo seat';
+    end if;
+    if (select count(*) from public.promo_grants) <> 0 then
+        raise exception 'a refused claim must not consume a seat';
+    end if;
+
+    -- The owner of an active shop claims that same device.
+    insert into auth.users (id, email, email_confirmed_at)
+    values ('00000000-0000-0000-0000-0000000000b2', 'owner@test.local', now());
+    insert into public.profiles (user_id, device_id, role)
+    values ('00000000-0000-0000-0000-0000000000b2', 'promo-owner', 'trader');
+    insert into public.shops (id, market_slug, name, owner_id, owner_device, active)
+    values ('promo-shop-1', 'mt', 'Promo Owner Shop',
+            '00000000-0000-0000-0000-0000000000b2', 'promo-owner', true);
+
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000b2', true);
+    set local role authenticated;
+    select tier into v_tier from public.claim_promo('promo-owner') limit 1;
+    reset role;
+
+    if v_tier is distinct from 'pro' then
+        raise exception 'a shop owner must be granted Pro (got %)', coalesce(v_tier, 'none');
+    end if;
+    if (select count(*) from public.promo_grants where device_id = 'promo-owner') <> 1 then
+        raise exception 'an owner grant must be recorded';
+    end if;
+
+    -- 20 seats, not 500: 1 taken above, 19 fillers exhaust it, the next is refused.
+    insert into public.promo_grants (device_id, tier, reason)
+    select 'promo-filler-' || g, 'pro', 'first-20-owners' from generate_series(1, 19) g;
+
+    insert into auth.users (id, email, email_confirmed_at)
+    values ('00000000-0000-0000-0000-0000000000b3', 'owner2@test.local', now());
+    insert into public.profiles (user_id, device_id, role)
+    values ('00000000-0000-0000-0000-0000000000b3', 'promo-owner-2', 'trader');
+    insert into public.shops (id, market_slug, name, owner_id, owner_device, active)
+    values ('promo-shop-2', 'mt', 'Promo Owner Two',
+            '00000000-0000-0000-0000-0000000000b3', 'promo-owner-2', true);
+
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000b3', true);
+    set local role authenticated;
+    select count(*) into v_rows from public.claim_promo('promo-owner-2');
+    reset role;
+
+    if v_rows <> 0 then
+        raise exception 'seat 21 was granted; the cap is not 20';
+    end if;
+    if (select count(*) from public.promo_grants) <> 20 then
+        raise exception 'the promo must stop at 20 seats';
+    end if;
+    if exists (select 1 from public.promo_grants where reason = 'first-500') then
+        raise exception 'the retired first-500 reason must not be written';
+    end if;
+end $$;

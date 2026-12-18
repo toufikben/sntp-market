@@ -16,7 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * One place that answers "what did this device pay for". Three sources feed it:
- * Play (renewing), the first-500 promo (lifetime, server-granted), and admin.
+  * Play (renewing), the first-20-shop-owner promo (lifetime, server-granted),
+  * and admin.
  *
  * The promo claim is deliberately server-side: if the limit were checked here,
  * every install would think it was number one.
@@ -60,6 +61,12 @@ class EntitlementRepository(
         if (local.isPro) return@withContext null
         if (prefs.promoAttempted()) return@withContext null
 
+        // The offer belongs to shop owners, not to whoever installed the app.
+        // The server refuses a non-owner too (and consumes no seat); asking here
+        // first keeps a guest from spending the install's single promo attempt on
+        // an answer that was always going to be empty.
+        if (!isOwner()) return@withContext null
+
         when (val claimed = ask("claim_promo", device)) {
             is Answer.Found -> {
                 // Only now is the attempt really spent: the server answered.
@@ -68,12 +75,25 @@ class EntitlementRepository(
                 prefs.entitlement().effective()
             }
             Answer.Empty -> {
-                // Answered, and there is no row: the 500 seats are gone.
+                // Answered, and there is no row: the 20 seats are gone.
                 prefs.setPromoAttempted()
                 null
             }
             Answer.Unreachable -> null
         }
+    }
+
+    /**
+     * True when this account owns an active shop. Deliberately NOT `is_trader`:
+     * a claimant whose shop was approved through the review queue keeps
+     * role='user' while owning a live shop, and `owns_shop` is the same test the
+     * server applies inside claim_promo — so client and server cannot disagree
+     * about who qualifies for a seat.
+     */
+    private suspend fun isOwner(): Boolean {
+        val bearer = session?.ensureIdentity()?.getOrNull() ?: return false
+        val body = """{"p_device_id":"${prefs.deviceId.filter { it.isLetterOrDigit() }}"}"""
+        return market.rpc("owns_shop", body, bearer).getOrNull()?.trim() == "true"
     }
 
     /**

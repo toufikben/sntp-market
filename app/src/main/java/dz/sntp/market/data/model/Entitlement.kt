@@ -2,7 +2,7 @@ package dz.sntp.market.data.model
 
 /**
  * Paid level. `source` matters: the same Pro can come from Play, from the
- * first-500 promo, or from an admin grant, and only Play renews by itself.
+ * first-20-owners promo, or from an admin grant, and only Play renews by itself.
  */
 enum class Tier { FREE, PRO, BOUTIQUE }
 
