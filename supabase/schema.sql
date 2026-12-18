@@ -2453,24 +2453,35 @@ revoke all on function public.link_device(text) from public;
 grant execute on function public.link_device(text) to authenticated;
 
 -- ------------------------------------------------- 2. shops_public + revokes
--- shops_public.mine is computed by a DEFINER helper: the view runs
--- security_invoker for RLS (active-only rows), but the helper reads
--- profiles/owner state the caller may not hold privileges for, and
--- auth.uid() null (anon key without a session) must yield false, not NULL
--- (the client DTO field is non-null Boolean).
-create or replace function public.shop_mine(p_owner_id uuid, p_owner_device text)
+-- shops_public.mine is computed by a DEFINER helper, and it takes the shop id
+-- rather than the owner columns: the view runs security_invoker, so anything
+-- passed to the helper is a column the CALLER must be able to read, and
+-- owner_device/owner_id are deliberately withheld from guests (see 0011 and
+-- the column grants below). Resolving the owner inside the definer body is
+-- what actually keeps the view working for an anonymous request.
+-- The 2-arg form is dropped, not kept alongside: it took owner_device as an
+-- argument, which is the very key 0011 removed from guest reach, and an anon
+-- caller could probe it directly. Nothing after 0013 needs it.
+drop function if exists public.shop_mine(uuid, text);
+
+create or replace function public.shop_mine(p_shop_id text)
 returns boolean language sql stable security definer set search_path = public as $$
     select coalesce(
-        p_owner_id = auth.uid()
+        exists (
+            select 1 from public.shops s
+             where s.id = p_shop_id and s.owner_id = auth.uid()
+        )
         or exists (
-            select 1 from public.profiles p
-             where p.user_id = auth.uid() and p.device_id = p_owner_device
+            select 1
+              from public.shops s
+              join public.profiles p on p.device_id = s.owner_device
+             where s.id = p_shop_id and p.user_id = auth.uid()
         ),
         false
     );
 $$;
-revoke all on function public.shop_mine(uuid, text) from public;
-grant execute on function public.shop_mine(uuid, text) to anon, authenticated;
+revoke all on function public.shop_mine(text) from public;
+grant execute on function public.shop_mine(text) to anon, authenticated;
 
 -- Drop-then-create, not create-or-replace: the second pass of this file runs
 -- after 0013 has already widened this view, and `create or replace view` cannot
@@ -2485,7 +2496,7 @@ select
     s.is_verified, s.verified_owner, s.shop_number,
     s.lat, s.lng, s.description_ar, s.description_fr, s.image_path,
     s.tags, s.active, s.owner_id,
-    public.shop_mine(s.owner_id, s.owner_device) as mine
+    public.shop_mine(s.id) as mine
 from public.shops s;
 
 grant select on public.shops_public to anon, authenticated;
@@ -2858,22 +2869,28 @@ create policy read_shop_hours on public.shop_hours for select using (true);
 -- security_invoker, so entitlements/profiles RLS would hide the owner's row
 -- from a guest and every shop would sort as non-Pro for everybody.
 -- ---------------------------------------------------------------------------
-create or replace function public.shop_is_pro(p_owner_id uuid, p_owner_device text)
+-- Takes the shop id, NOT the owner columns: shops_public is security_invoker,
+-- so a guest calling this helper would still have to read the columns it is
+-- passed, and owner_device is deliberately not granted to guests (0011). The
+-- helper resolves the owner itself, inside the definer body.
+create or replace function public.shop_owner_is_pro(p_shop_id text)
 returns boolean language sql stable security definer set search_path = public as $$
     select exists (
         select 1
-          from public.entitlements e
-         where (e.expires_at is null or e.expires_at > now())
-           and e.tier in ('pro', 'boutique')
-           and e.device_id = coalesce(
-                   p_owner_device,
+          from public.shops s
+          join public.entitlements e
+            on e.device_id = coalesce(
+                   s.owner_device,
                    (select pr.device_id from public.profiles pr
-                     where pr.user_id = p_owner_id)
+                     where pr.user_id = s.owner_id)
                )
+         where s.id = p_shop_id
+           and (e.expires_at is null or e.expires_at > now())
+           and e.tier in ('pro', 'boutique')
     );
 $$;
-revoke all on function public.shop_is_pro(uuid, text) from public;
-grant execute on function public.shop_is_pro(uuid, text) to anon, authenticated;
+revoke all on function public.shop_owner_is_pro(text) from public;
+grant execute on function public.shop_owner_is_pro(text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Owner-only guard, shared by both write paths.
@@ -2922,7 +2939,7 @@ begin
 
     -- Pro: the signal is a Pro benefit, not a free listing feature. Checked
     -- against the caller's own linked device, never a supplied one.
-    if not public.shop_is_pro(v_shop.owner_id, v_device) then
+    if not public.shop_owner_is_pro(v_shop.id) then
         raise exception 'pro required';
     end if;
 
@@ -3141,8 +3158,8 @@ select
     s.tags, s.active, s.owner_id,
     s.presence, s.presence_until,
     hs.hours,
-    public.shop_mine(s.owner_id, s.owner_device) as mine,
-    public.shop_is_pro(s.owner_id, s.owner_device) as is_pro_shop
+    public.shop_mine(s.id) as mine,
+    public.shop_owner_is_pro(s.id) as is_pro_shop
 from public.shops s
 left join lateral (
     select coalesce(

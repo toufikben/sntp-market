@@ -71,22 +71,28 @@ create policy read_shop_hours on public.shop_hours for select using (true);
 -- security_invoker, so entitlements/profiles RLS would hide the owner's row
 -- from a guest and every shop would sort as non-Pro for everybody.
 -- ---------------------------------------------------------------------------
-create or replace function public.shop_is_pro(p_owner_id uuid, p_owner_device text)
+-- Takes the shop id, NOT the owner columns: shops_public is security_invoker,
+-- so a guest calling this helper would still have to read the columns it is
+-- passed, and owner_device is deliberately not granted to guests (0011). The
+-- helper resolves the owner itself, inside the definer body.
+create or replace function public.shop_owner_is_pro(p_shop_id text)
 returns boolean language sql stable security definer set search_path = public as $$
     select exists (
         select 1
-          from public.entitlements e
-         where (e.expires_at is null or e.expires_at > now())
-           and e.tier in ('pro', 'boutique')
-           and e.device_id = coalesce(
-                   p_owner_device,
+          from public.shops s
+          join public.entitlements e
+            on e.device_id = coalesce(
+                   s.owner_device,
                    (select pr.device_id from public.profiles pr
-                     where pr.user_id = p_owner_id)
+                     where pr.user_id = s.owner_id)
                )
+         where s.id = p_shop_id
+           and (e.expires_at is null or e.expires_at > now())
+           and e.tier in ('pro', 'boutique')
     );
 $$;
-revoke all on function public.shop_is_pro(uuid, text) from public;
-grant execute on function public.shop_is_pro(uuid, text) to anon, authenticated;
+revoke all on function public.shop_owner_is_pro(text) from public;
+grant execute on function public.shop_owner_is_pro(text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Owner-only guard, shared by both write paths.
@@ -135,7 +141,7 @@ begin
 
     -- Pro: the signal is a Pro benefit, not a free listing feature. Checked
     -- against the caller's own linked device, never a supplied one.
-    if not public.shop_is_pro(v_shop.owner_id, v_device) then
+    if not public.shop_owner_is_pro(v_shop.id) then
         raise exception 'pro required';
     end if;
 
@@ -343,6 +349,33 @@ grant execute on function public.shop_heartbeat(text, text) to authenticated;
 -- tiebreak inside the same city, never a removal - every active shop still
 -- appears, and paid placements stay the separate, labelled layer.
 -- ---------------------------------------------------------------------------
+-- shop_mine() is rebuilt first, and it now takes the SHOP ID rather than the
+-- owner columns. The view below runs security_invoker, so every argument is a
+-- column the caller must be able to read, and owner_device is exactly what
+-- 0011 removed from guest reach. Resolving the owner inside the definer body
+-- is what keeps the guest directory working. The old 2-arg form is dropped:
+-- it was anon-executable and took the device key as an argument.
+drop function if exists public.shop_mine(uuid, text);
+
+create or replace function public.shop_mine(p_shop_id text)
+returns boolean language sql stable security definer set search_path = public as $$
+    select coalesce(
+        exists (
+            select 1 from public.shops s
+             where s.id = p_shop_id and s.owner_id = auth.uid()
+        )
+        or exists (
+            select 1
+              from public.shops s
+              join public.profiles p on p.device_id = s.owner_device
+             where s.id = p_shop_id and p.user_id = auth.uid()
+        ),
+        false
+    );
+$$;
+revoke all on function public.shop_mine(text) from public;
+grant execute on function public.shop_mine(text) to anon, authenticated;
+
 drop view if exists public.shops_public;
 
 create view public.shops_public
@@ -354,8 +387,8 @@ select
     s.tags, s.active, s.owner_id,
     s.presence, s.presence_until,
     hs.hours,
-    public.shop_mine(s.owner_id, s.owner_device) as mine,
-    public.shop_is_pro(s.owner_id, s.owner_device) as is_pro_shop
+    public.shop_mine(s.id) as mine,
+    public.shop_owner_is_pro(s.id) as is_pro_shop
 from public.shops s
 left join lateral (
     select coalesce(
