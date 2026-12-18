@@ -378,5 +378,6 @@
     <string name="shop_hours_pick_close">Heure de fermeture</string>
     <string name="shop_hours_saved">Horaires enregistrés</string>
     <string name="shop_hours_failed">Horaires refusés — vérifiez les heures</string>
+    <string name="shop_hours_closed_day">Ferme</string>
     <string name="shop_hours_owner_only">Seul le propriétaire définit les horaires</string>
 </resources>

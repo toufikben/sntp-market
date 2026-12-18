@@ -2472,7 +2472,13 @@ $$;
 revoke all on function public.shop_mine(uuid, text) from public;
 grant execute on function public.shop_mine(uuid, text) to anon, authenticated;
 
-create or replace view public.shops_public
+-- Drop-then-create, not create-or-replace: the second pass of this file runs
+-- after 0013 has already widened this view, and `create or replace view` cannot
+-- drop columns ("cannot drop columns from view"). Dropping is safe - the grant
+-- is reissued two lines below and no other object depends on the view.
+drop view if exists public.shops_public;
+
+create view public.shops_public
 with (security_invoker = on) as
 select
     s.id, s.market_slug, s.name, s.category, s.phone, s.whatsapp,

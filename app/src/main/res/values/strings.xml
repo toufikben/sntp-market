@@ -412,5 +412,6 @@
     <string name="shop_hours_pick_close">ساعة الإغلاق</string>
     <string name="shop_hours_saved">تم حفظ التوقيت</string>
     <string name="shop_hours_failed">لم يُحفظ التوقيت — تحقق من الساعات</string>
+    <string name="shop_hours_closed_day">مغلق</string>
     <string name="shop_hours_owner_only">التوقيت يضعه صاحب المحل وحده</string>
 </resources>
