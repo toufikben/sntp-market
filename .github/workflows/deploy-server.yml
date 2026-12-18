@@ -112,6 +112,14 @@ jobs:
                                    where e.device_id = g.device_id and e.source='promo')) as legacy_still_pro,
                   (select count(*) from public.profiles where role='trader') as trader_profiles,
                   (select count(*) from public.shops where active) as active_shops,
+                  (select count(*) from public.promo_grants g
+                     join public.profiles p on p.device_id = g.device_id
+                     join auth.users u on u.id = p.user_id
+                    where g.reason='first-500' and u.email is not null) as legacy_with_email,
+                  (select json_object_agg(d::text, c) from (
+                     select date(granted_at) as d, count(*) as c
+                       from public.promo_grants where reason='first-500'
+                      group by 1 order by 1) s) as legacy_by_day,
                   (select status from public.market_state where market_slug='sntp-el-hamiz') as live_status"
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
