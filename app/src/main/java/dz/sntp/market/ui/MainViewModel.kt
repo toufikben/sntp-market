@@ -121,6 +121,10 @@ data class UiState(
     val freeBoostClaimed: Boolean = false,
     /** The free-boost claim is on the wire; the button must not fire twice. */
     val freeBoostBusy: Boolean = false,
+    /** A presence tap is on the wire. */
+    val presenceBusy: Boolean = false,
+    /** A week save is on the wire. */
+    val hoursBusy: Boolean = false,
     val unlockedShops: Set<String> = emptySet(),
     val tab: Int = 0,
     val markets: List<dz.sntp.market.data.model.MarketInfo> = emptyList(),
@@ -1165,6 +1169,63 @@ class MainViewModel : ViewModel() {
             val result = repo.rejectAdRequest(id, session)
             if (result.isFailure) showToast(VoteMessage.AD_REQUEST_FAILED)
             refresh()
+        }
+    }
+
+    /**
+     * The owner's one tap: "we are open now" / "we are closed now". No
+     * scheduled reminder: the owner decided presence lives until the declared
+     * close, so one tap in the morning keeps the dot green all day.
+     */
+    fun toggleShopPresence(shopId: String, open: Boolean) {
+        if (_ui.value.presenceBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(presenceBusy = true) }
+            try {
+                val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+                val result = repo.heartbeatShop(shopId, open, session)
+                val message = when {
+                    result.isSuccess && open -> VoteMessage.SHOP_OPEN_CONFIRMED
+                    result.isSuccess -> VoteMessage.SHOP_CLOSED_CONFIRMED
+                    result.exceptionOrNull()?.message.orEmpty().contains("pro required") ->
+                        VoteMessage.FREE_BOOST_PRO_REQUIRED
+                    result.exceptionOrNull()?.message.orEmpty().contains("too soon") ->
+                        VoteMessage.SHOP_PRESENCE_TOO_SOON
+                    else -> VoteMessage.SHOP_PRESENCE_FAILED
+                }
+                if (message == VoteMessage.FREE_BOOST_PRO_REQUIRED) {
+                    _ui.update { it.copy(showUpgrade = true) }
+                }
+                showToast(message)
+                if (result.isSuccess) refresh()
+            } finally {
+                _ui.update { it.copy(presenceBusy = false) }
+            }
+        }
+    }
+
+    /** Saves the owner's declared week. Any cleared day is cleared on the server too. */
+    fun saveShopHours(shopId: String, hours: List<dz.sntp.market.data.model.DaySchedule>) {
+        if (_ui.value.hoursBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(hoursBusy = true) }
+            try {
+                val session = runCatching { app.auth.ensureIdentity().getOrNull() }.getOrNull()
+                val result = repo.saveShopHours(shopId, hours, session)
+                val message = when {
+                    result.isSuccess -> VoteMessage.SHOP_HOURS_SAVED
+                    result.exceptionOrNull()?.message.orEmpty().contains("pro required") ->
+                        VoteMessage.FREE_BOOST_PRO_REQUIRED
+                    else -> VoteMessage.SHOP_HOURS_FAILED
+                }
+                if (message == VoteMessage.FREE_BOOST_PRO_REQUIRED) {
+                    _ui.update { it.copy(showUpgrade = true) }
+                }
+                showToast(message)
+                if (result.isSuccess) refresh()
+            } finally {
+                _ui.update { it.copy(hoursBusy = false) }
+            }
         }
     }
 

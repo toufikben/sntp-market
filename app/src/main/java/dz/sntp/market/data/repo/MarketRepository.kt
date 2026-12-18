@@ -364,7 +364,15 @@ class MarketRepository(
         // server-side instead. Requires the caller's JWT for auth.uid();
         // without one the rows still read, with mine=false for every shop.
         val body = runCatching {
-            client.get("shops_public?market_slug=eq.$slug&select=*&order=name.asc", bearer).getOrNull()
+            // Pro owners first inside the same city, then alphabetical: the
+            // owner decided Pro buys a tiebreak over the alphabet, never a
+            // removal - every active shop still reads. Paid placements stay
+            // the separate, labelled layer (ad_items / sponsors).
+            client.get(
+                "shops_public?market_slug=eq.$slug&select=*" +
+                    "&order=is_pro_shop.desc,name.asc",
+                bearer,
+            ).getOrNull()
         }.getOrNull()
 
         if (!body.isNullOrBlank()) {
@@ -699,6 +707,44 @@ class MarketRepository(
     }
 
     /**
+     * The owner's one tap: "we are open" or "we are closed". The server decides
+     * how long the word stands (until today's declared close, or 14h without
+     * hours) and refuses a repeat of the same word inside 15 minutes, so the
+     * button is not a nag. Returns `presence` and `presence_until`.
+     */
+    suspend fun heartbeatShop(shopId: String, open: Boolean, session: String?): Result<String> {
+        if (!isConfigured || session.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("unavailable"))
+        }
+        require(shopId.matches(Regex("[A-Za-z0-9_-]+"))) { "bad shop id" }
+        val body = "{\"p_shop_id\":\"$shopId\",\"p_state\":\"${if (open) "open" else "closed"}\"}"
+        return rpc("shop_heartbeat", body, session)
+    }
+
+    /**
+     * Replaces the owner's declared week wholesale. [hours] is serialised as
+     * the seven-day array the server validates; it refuses half a window
+     * (an open with no close) and any time that is not HH:mm.
+     */
+    suspend fun saveShopHours(
+        shopId: String,
+        hours: List<DaySchedule>,
+        session: String?,
+    ): Result<String> {
+        if (!isConfigured || session.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("unavailable"))
+        }
+        require(shopId.matches(Regex("[A-Za-z0-9_-]+"))) { "bad shop id" }
+        val days = hours.joinToString(",") { d ->
+            val open = d.open?.let { "\"$it\"" } ?: "null"
+            val close = d.close?.let { "\"$it\"" } ?: "null"
+            "{\"day\":${d.day},\"open\":$open,\"close\":$close}"
+        }
+        val body = "{\"p_shop_id\":\"$shopId\",\"p_hours\":[$days]}"
+        return rpc("shop_set_hours", body, session)
+    }
+
+    /**
      * Whether this month's free boost was already spent. RLS scopes the read
      * to the caller's own claim row; the period is the Africa/Algiers
      * calendar month, the same key the server grants on. Any failure reads
@@ -833,6 +879,10 @@ fun ShopDto.toDomain() = Shop(
     imagePath = imagePath,
     tags = tags,
     mine = mine,
+    isProShop = isProShop,
+    presence = presence,
+    presenceUntil = presenceUntil,
+    hours = hours,
 )
 
 @kotlinx.serialization.Serializable

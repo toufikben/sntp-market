@@ -506,3 +506,195 @@ begin
         raise exception 'a new claim must not be recorded as first-500';
     end if;
 end $$;
+
+
+-- ---------------------------------------------------------------------------
+-- حالة المحل (0013): التوقيت يعلنه المالك فقط، والتأكيد ينتهي بانتهاء نافذته،
+-- وحالة المحل لا تتسرّب إلى لوحة السوق.
+-- ---------------------------------------------------------------------------
+-- This block is the contract the client depends on. Three separate promises:
+--   1. Only the owner writes hours, and only with a Pro entitlement.
+--   2. A presence word carries an expiry, so a stale tap cannot stay green.
+--   3. The shop signal never reaches market_state - an owner recolouring the
+--      whole souk by closing early is exactly the failure the split prevents.
+do $$
+declare
+    v_shop_id  text := 'hrs-shop-1';
+    v_rows     int;
+    v_until    timestamptz;
+    v_before   text;
+    v_after    text;
+    v_state    text;
+    v_blocked  boolean;
+begin
+    insert into auth.users (id, email, email_confirmed_at)
+    values ('00000000-0000-0000-0000-0000000000c1', 'hrs-owner@test.local', now())
+    on conflict (id) do nothing;
+    insert into public.profiles (user_id, device_id, role)
+    values ('00000000-0000-0000-0000-0000000000c1', 'hrs-owner-dev', 'trader')
+    on conflict (user_id) do update set device_id = 'hrs-owner-dev', role = 'trader';
+
+    insert into public.shops (id, market_slug, name, owner_id, owner_device, active)
+    values (v_shop_id, 'mt', 'Hours Shop', '00000000-0000-0000-0000-0000000000c1',
+            'hrs-owner-dev', true)
+    on conflict (id) do nothing;
+
+    -- A different trader, for the "not your shop" arm.
+    insert into auth.users (id, email, email_confirmed_at)
+    values ('00000000-0000-0000-0000-0000000000c2', 'hrs-other@test.local', now())
+    on conflict (id) do nothing;
+    insert into public.profiles (user_id, device_id, role)
+    values ('00000000-0000-0000-0000-0000000000c2', 'hrs-other-dev', 'trader')
+    on conflict (user_id) do update set device_id = 'hrs-other-dev', role = 'trader';
+
+    -- An owner with no entitlement at all: the free tier must be refused.
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c1', true);
+    set local role authenticated;
+    begin
+        perform public.shop_set_hours(v_shop_id, '[{"day":1,"open":"08:00","close":"17:00"}]'::jsonb);
+        v_blocked := false;
+    exception when others then
+        v_blocked := true;
+    end;
+    reset role;
+    if not v_blocked then
+        raise exception 'hours were written without Pro';
+    end if;
+
+    -- Grant Pro on the owner's device, as Play/promo would.
+    insert into public.entitlements (device_id, tier, source, expires_at)
+    values ('hrs-owner-dev', 'pro', 'promo', now() + interval '1 year')
+    on conflict (device_id) do update set tier = 'pro', expires_at = now() + interval '1 year';
+
+    -- Now the week is accepted, and only the declared days exist.
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c1', true);
+    set local role authenticated;
+    perform public.shop_set_hours(
+        v_shop_id,
+        '[{"day":1,"open":"08:00","close":"17:00"},
+          {"day":2,"open":"08:00","close":"17:00"},
+          {"day":5,"open":null,"close":null}]'::jsonb
+    );
+    reset role;
+
+    select count(*) into v_rows from public.shop_hours where shop_id = v_shop_id;
+    if v_rows <> 2 then
+        raise exception 'declared week stored % days, expected 2', v_rows;
+    end if;
+
+    -- Half a window is not a window.
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c1', true);
+    set local role authenticated;
+    begin
+        perform public.shop_set_hours(v_shop_id, '[{"day":3,"open":"09:00","close":null}]'::jsonb);
+        v_blocked := false;
+    exception when others then
+        v_blocked := true;
+    end;
+    reset role;
+    if not v_blocked then
+        raise exception 'an open with no close was accepted';
+    end if;
+
+    -- A time the clock cannot parse is refused, not rendered as "7:0".
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c1', true);
+    set local role authenticated;
+    begin
+        perform public.shop_set_hours(v_shop_id, '[{"day":3,"open":"7:0","close":"17:00"}]'::jsonb);
+        v_blocked := false;
+    exception when others then
+        v_blocked := true;
+    end;
+    reset role;
+    if not v_blocked then
+        raise exception 'a malformed time was accepted';
+    end if;
+
+    -- Another trader cannot touch this shop's week, even with Pro of his own.
+    insert into public.entitlements (device_id, tier, source, expires_at)
+    values ('hrs-other-dev', 'pro', 'promo', now() + interval '1 year')
+    on conflict (device_id) do update set tier = 'pro', expires_at = now() + interval '1 year';
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c2', true);
+    set local role authenticated;
+    begin
+        perform public.shop_set_hours(v_shop_id, '[{"day":4,"open":"08:00","close":"17:00"}]'::jsonb);
+        v_blocked := false;
+    exception when others then
+        v_blocked := true;
+    end;
+    reset role;
+    if not v_blocked then
+        raise exception 'a non-owner rewrote the week';
+    end if;
+    if (select count(*) from public.shop_hours where shop_id = v_shop_id) <> 2 then
+        raise exception 'the refused write still changed the stored week';
+    end if;
+
+    -- Presence: a tap stores a state WITH an expiry, and the pair is readable
+    -- from shops_public without any other table.
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c1', true);
+    set local role authenticated;
+    perform public.shop_heartbeat(v_shop_id, 'open');
+    reset role;
+
+    select presence_until into v_until from public.shops where id = v_shop_id;
+    if v_until is null or v_until <= now() then
+        raise exception 'an open tap stored no future expiry';
+    end if;
+    if (select presence from public.shops where id = v_shop_id) <> 'open' then
+        raise exception 'the open tap did not store the word';
+    end if;
+
+    -- The cooldown refuses the same word twice, but a correction is allowed.
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c1', true);
+    set local role authenticated;
+    begin
+        perform public.shop_heartbeat(v_shop_id, 'open');
+        v_blocked := false;
+    exception when others then
+        v_blocked := true;
+    end;
+    reset role;
+    if not v_blocked then
+        raise exception 'the same presence word was accepted twice inside the cooldown';
+    end if;
+
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c1', true);
+    set local role authenticated;
+    perform public.shop_heartbeat(v_shop_id, 'closed');
+    reset role;
+    if (select presence from public.shops where id = v_shop_id) <> 'closed' then
+        raise exception 'a correction open -> closed was refused';
+    end if;
+
+    -- The view: presence and is_pro_shop must be there, and the row must be
+    -- readable by a guest (security_invoker + the explicit column grants).
+    perform set_config('app.test_uid', '', true);
+    set local role anon;
+    select count(*) into v_rows
+      from public.shops_public
+     where id = v_shop_id and presence = 'closed' and is_pro_shop;
+    reset role;
+    if v_rows <> 1 then
+        raise exception 'shops_public did not expose presence/is_pro_shop to a guest';
+    end if;
+
+    -- Isolation: the shop signal must not move the market board. The row is
+    -- seeded here because a missing row would make v_before and v_after both
+    -- null and the comparison would pass without testing anything.
+    insert into public.market_state (market_slug, status)
+    values ('mt', 'open')
+    on conflict (market_slug) do update set status = 'open';
+
+    select status into v_before from public.market_state where market_slug = 'mt';
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000c1', true);
+    set local role authenticated;
+    -- A correction, not a repeat: 'open' after 'closed' is allowed inside the
+    -- cooldown, so this arm measures isolation rather than the throttle.
+    perform public.shop_heartbeat(v_shop_id, 'open');
+    reset role;
+    select status into v_after from public.market_state where market_slug = 'mt';
+    if v_before is distinct from v_after then
+        raise exception 'a shop heartbeat changed the market status (% -> %)', v_before, v_after;
+    end if;
+end $$;

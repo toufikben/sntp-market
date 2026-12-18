@@ -152,7 +152,7 @@
     <string name="plan_pro_yearly">Pro annuel</string>
     <string name="plan_pro_monthly_price">1 000 DZD / mois</string>
     <string name="plan_pro_yearly_price">9 000 DZD / an</string>
-    <string name="plan_pro_features">Sans sponsoring · numéros des boutiques · WhatsApp direct · pub marché gratuite chaque mois · compte à rebours et confiance détaillée</string>
+    <string name="plan_pro_features">Sans sponsoring · numéros des boutiques · WhatsApp direct · état et horaires de votre commerce affichés · pub marché gratuite 10 jours chaque mois · votre commerce en tête de l\'annuaire · compte à rebours et confiance détaillée</string>
     <string name="upgrade_buy">S\'abonner</string>
     <string name="upgrade_unavailable">Le paiement Google Play n\'est pas encore activé pour cette version.</string>
     <string name="upgrade_current">Votre offre</string>
@@ -354,4 +354,29 @@
     <string name="reset_short">Mot de passe trop court — 6 caractères minimum</string>
     <string name="pro_countdown_locked">Compte à rebours en direct avec Pro</string>
     <string name="pro_trust_locked">Confiance détaillée et nombre de votants avec Pro</string>
+
+    <!-- État du commerce : point + mots, jamais la couleur seule -->
+    <string name="shop_state_open">Ouvert — confirmé par le commerçant</string>
+    <string name="shop_state_scheduled">Selon les horaires</string>
+    <string name="shop_state_closed">Fermé</string>
+    <string name="shop_state_unknown">Non confirmé</string>
+    <string name="shop_state_note">L\'état en haut de l\'écran décrit tout le marché ; ceci décrit le commerce. Un commerce peut ouvrir alors que le marché est encore fermé.</string>
+    <string name="shop_presence_open">Je suis ouvert</string>
+    <string name="shop_presence_closed">Je suis fermé</string>
+    <string name="shop_presence_open_done">C\'est fait — votre commerce reste ouvert jusqu\'à la fermeture du jour</string>
+    <string name="shop_presence_closed_done">C\'est fait — votre commerce apparaît fermé</string>
+    <string name="shop_presence_too_soon">Déjà confirmé — inutile de répéter avant un quart d\'heure</string>
+    <string name="shop_presence_failed">Non enregistré — l\'état précédent est conservé</string>
+    <string name="shop_hours_title">Horaires du commerce</string>
+    <string name="shop_hours_body">Vos horaires, pas ceux du marché. Ils s\'affichent « selon les horaires » jusqu\'à ce que vous confirmiez vous-même être ouvert.</string>
+    <string name="shop_hours_edit">Modifier les horaires</string>
+    <string name="shop_hours_today">Aujourd\'hui : %1$s – %2$s</string>
+    <string name="shop_presence_title">État de votre commerce</string>
+    <string name="shop_presence_pro_locked">Confirmer l\'état et les horaires avec Pro</string>
+    <string name="shop_presence_trader_locked">Confirmez depuis un compte commerçant</string>
+    <string name="shop_hours_pick_open">Heure d\'ouverture</string>
+    <string name="shop_hours_pick_close">Heure de fermeture</string>
+    <string name="shop_hours_saved">Horaires enregistrés</string>
+    <string name="shop_hours_failed">Horaires refusés — vérifiez les heures</string>
+    <string name="shop_hours_owner_only">Seul le propriétaire définit les horaires</string>
 </resources>

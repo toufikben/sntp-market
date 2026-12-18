@@ -1,5 +1,7 @@
 package dz.sntp.market.util
 
+import dz.sntp.market.data.model.DaySchedule
+import dz.sntp.market.data.model.ShopPresence
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -116,4 +118,52 @@ object MarketTime {
     /** "نوفمبر 2026" / "novembre 2026" — spelled out, because "11 / 2026" reads badly in RTL. */
     fun monthLabel(ym: java.time.YearMonth, locale: Locale): String =
         ym.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+
+    // ------------------------------------------------------- shop presence
+
+    /**
+     * What a shop's dot says, decided from the two server facts only.
+     *
+     * Order matters. A live confirmation always beats the timetable: the owner
+     * is standing in the shop and the schedule is what he wrote last week. The
+     * timetable is then consulted and reported as SCHEDULED - never as OPEN -
+     * because "should be open" and "is open" are different claims and this
+     * screen is not allowed to blur them.
+     */
+    fun shopPresence(
+        presence: String?,
+        presenceUntil: String?,
+        hours: List<DaySchedule>,
+        nowMin: Int = nowMinutes(),
+        day: Int = isoDayNumber(),
+    ): ShopPresence {
+        val untilMs = parseInstant(presenceUntil)
+        val live = untilMs != null && untilMs > now().toEpochMilli()
+        if (live) {
+            when (presence) {
+                "open" -> return ShopPresence.OPEN
+                "closed" -> return ShopPresence.CLOSED
+            }
+        }
+        // An expired "closed" is not information: the shop may have opened
+        // since. Fall through to the declared week like any other silence.
+        val today = hours.firstOrNull { it.day == day } ?: return ShopPresence.UNKNOWN
+        if (today.open == null || today.close == null) return ShopPresence.CLOSED
+        return if (isWithin(today.open, today.close, nowMin)) {
+            ShopPresence.SCHEDULED
+        } else {
+            ShopPresence.CLOSED
+        }
+    }
+
+    private fun parseInstant(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        return runCatching { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
+            .recoverCatching { java.time.Instant.parse(raw).toEpochMilli() }
+            .getOrNull()
+    }
+
+    /** Today's declared window for a shop, or null when it declared none. */
+    fun shopHoursToday(hours: List<DaySchedule>, day: Int = isoDayNumber()): DaySchedule? =
+        hours.firstOrNull { it.day == day }
 }

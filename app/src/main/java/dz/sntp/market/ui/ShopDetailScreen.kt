@@ -51,9 +51,12 @@ import dz.sntp.market.ui.components.SntpButton
 import dz.sntp.market.ui.components.SntpButtonStyle
 import dz.sntp.market.ui.components.SntpCard
 import dz.sntp.market.ui.components.SntpDivider
+import dz.sntp.market.ui.components.ShopPresenceNote
+import dz.sntp.market.ui.components.ShopPresenceTag
 import dz.sntp.market.ui.components.StatusPill
 import dz.sntp.market.ui.media.SntpRemoteImage
 import dz.sntp.market.ui.theme.SntpColors
+import dz.sntp.market.util.MarketTime
 
 /** Full shop card: description, phone and a directions button only when pinned. */
 @Composable
@@ -100,10 +103,28 @@ fun ShopDetailScreen(
      */
     isTrader: Boolean = true,
     onTraderRequired: (() -> Unit)? = null,
+    /** A presence tap is on the wire; both state buttons wait. */
+    presenceBusy: Boolean = false,
+    /** A week save is on the wire; the dialog stays open and disabled. */
+    hoursBusy: Boolean = false,
+    /** Owner tapped "open now" (true) or "closed now" (false). */
+    onTogglePresence: ((Boolean) -> Unit)? = null,
+    /** Owner saved a declared week; null hides the editor. */
+    onSaveShopHours: ((List<dz.sntp.market.data.model.DaySchedule>) -> Unit)? = null,
+    /** Free-tier hint inside the owner panel: opens the upgrade sheet. */
+    onUpgrade: (() -> Unit)? = null,
 ) {
     val handler = LocalUriHandler.current
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
+    var showHours by remember { mutableStateOf(false) }
+    // Computed once: the same value drives the header tag and the owner
+    // panel's selected button, so the two can never disagree on one screen.
+    val shopPresence = MarketTime.shopPresence(
+        presence = shop.presence,
+        presenceUntil = shop.presenceUntil,
+        hours = shop.hours,
+    )
     // The app ships `values/` (Arabic) and `values-fr/` only, so a phone set to
     // English shows Arabic. Reading the raw device locale picked the French
     // description on a phone whose every other word is Arabic.
@@ -167,14 +188,22 @@ fun ShopDetailScreen(
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        text = shop.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = SntpColors.TextPrimary,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = shop.name,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = SntpColors.TextPrimary,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                    // The state belongs beside the name, not under the photo:
+                    // a fact the customer must scroll to find is a fact he
+                    // will not use. Dot + words, never colour alone.
+                    Spacer(Modifier.height(4.dp))
+                    ShopPresenceTag(presence = shopPresence)
                     val sub = listOfNotNull(
                         shop.category,
                         shop.shopNumber?.let { "#$it" },
@@ -197,6 +226,22 @@ fun ShopDetailScreen(
                     background = SntpColors.OpenBg,
                 )
             }
+            // Today's declared window, when there is one. It is an addition to
+            // the dot's own words, never a replacement: the dot says what is
+            // confirmed NOW, the window says what the owner promised.
+            val todayHours = MarketTime.shopHoursToday(shop.hours)
+            if (todayHours?.open != null && todayHours.close != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(
+                        R.string.shop_hours_today, todayHours.open, todayHours.close,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            ShopPresenceNote()
         }
 
         val description = if (language == "ar") shop.descriptionAr else shop.descriptionFr
@@ -338,6 +383,34 @@ fun ShopDetailScreen(
                         icon = Icons.Filled.Lock,
                     )
                 }
+            }
+        }
+
+        // Owner controls come first, above the paid actions: the state of the
+        // shop is free information the customer needs; the boosts are how the
+        // owner gets seen. Putting the sale on top of the truth was backwards.
+        if (ownShop && onTogglePresence != null) {
+            Spacer(Modifier.height(12.dp))
+            OwnerShopPanel(
+                presence = shopPresence,
+                isPro = isPro,
+                isTrader = isTrader,
+                busy = presenceBusy,
+                onTogglePresence = onTogglePresence,
+                onEditHours = { showHours = true },
+                onUpgrade = onUpgrade ?: {},
+                onTraderRequired = onTraderRequired,
+            )
+            if (showHours && onSaveShopHours != null) {
+                ShopHoursDialog(
+                    initial = shop.hours,
+                    saving = hoursBusy,
+                    onDismiss = { showHours = false },
+                    onSave = { hours ->
+                        showHours = false
+                        onSaveShopHours(hours)
+                    },
+                )
             }
         }
 

@@ -185,7 +185,7 @@
     <string name="plan_pro_yearly">Pro سنوي</string>
     <string name="plan_pro_monthly_price">1000 دج / شهر</string>
     <string name="plan_pro_yearly_price">9000 دج / سنة</string>
-    <string name="plan_pro_features">بلا رعاية · أرقام المحلات · واتساب مباشر · إعلان سوق مجاني كل شهر · عدّاد حي وتفاصيل ثقة</string>
+    <string name="plan_pro_features">بلا رعاية · أرقام المحلات · واتساب مباشر · حالة محلك وتوقيته أمام الزبائن · إعلان سوق مجاني 10 أيام كل شهر · محلّك أولاً في الدليل · عدّاد حي وتفاصيل ثقة</string>
     <string name="upgrade_buy">اشتراك</string>
     <string name="upgrade_unavailable">الدفع عبر Google Play لم يُفعّل لهذا الإصدار بعد.</string>
     <string name="upgrade_current">خطتك الحالية</string>
@@ -388,4 +388,29 @@
     <string name="reset_short">كلمة السر قصيرة — ٦ أحرف على الأقل</string>
     <string name="pro_countdown_locked">العدّ التنازلي الحي في Pro</string>
     <string name="pro_trust_locked">نسبة الثقة مفصّلة وعدد المصوّتين في Pro</string>
+
+    <!-- حالة المحل: نقطة + كلمات، لا لون وحده -->
+    <string name="shop_state_open">فاتح الآن — أكّده صاحب المحل</string>
+    <string name="shop_state_scheduled">حسب التوقيت</string>
+    <string name="shop_state_closed">مغلق</string>
+    <string name="shop_state_unknown">بلا تأكيد</string>
+    <string name="shop_state_note">حالة السوق أعلى الشاشة توقّع للمركب كلّه؛ هذه حالة المحل نفسه. قد يفتح محل وسوق المركب ما زال مغلقاً.</string>
+    <string name="shop_presence_open">أنا فاتح الآن</string>
+    <string name="shop_presence_closed">أنا مغلق الآن</string>
+    <string name="shop_presence_open_done">تم — سيظهر محلك فاتحاً حتى إغلاق اليوم</string>
+    <string name="shop_presence_closed_done">تم — سيظهر محلك مغلقاً</string>
+    <string name="shop_presence_too_soon">قلتها الآن — لا حاجة للتكرار قبل ربع ساعة</string>
+    <string name="shop_presence_failed">لم يُحفظ — حالتك السابقة باقية</string>
+    <string name="shop_hours_title">توقيت المحل</string>
+    <string name="shop_hours_body">ساعاتك أنت، لا ساعات السوق. ما تكتبه هنا يظهر بعبارة «حسب التوقيت» حتى تؤكّد بنفسك أنك فاتح.</string>
+    <string name="shop_hours_edit">تعديل التوقيت</string>
+    <string name="shop_hours_today">توقيت اليوم: %1$s – %2$s</string>
+    <string name="shop_presence_title">حالة محلك</string>
+    <string name="shop_presence_pro_locked">تأكيد الحالة وتوقيت المحل في Pro</string>
+    <string name="shop_presence_trader_locked">أكّد الحالة من حساب تاجر</string>
+    <string name="shop_hours_pick_open">ساعة الفتح</string>
+    <string name="shop_hours_pick_close">ساعة الإغلاق</string>
+    <string name="shop_hours_saved">تم حفظ التوقيت</string>
+    <string name="shop_hours_failed">لم يُحفظ التوقيت — تحقق من الساعات</string>
+    <string name="shop_hours_owner_only">التوقيت يضعه صاحب المحل وحده</string>
 </resources>

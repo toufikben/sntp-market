@@ -58,9 +58,11 @@ import dz.sntp.market.ui.components.SectionHeader
 import dz.sntp.market.ui.components.SntpButton
 import dz.sntp.market.ui.components.SntpCard
 import dz.sntp.market.ui.components.SntpMiniAction
+import dz.sntp.market.ui.components.ShopPresenceTag
 import dz.sntp.market.ui.media.SntpRemoteImage
 import dz.sntp.market.ui.theme.SntpColors
 import dz.sntp.market.util.ArabicText
+import dz.sntp.market.util.MarketTime
 
 /**
  * The shop directory. Free users see names and categories; the telephone number
@@ -328,6 +330,17 @@ private fun ShopRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                // The dot says what is known, and says how it knows: a
+                // confirmed open is the owner's word, "per schedule" is the
+                // timetable. The line travels with the dot so colour is never
+                // the only channel.
+                val presence = MarketTime.shopPresence(
+                    presence = shop.presence,
+                    presenceUntil = shop.presenceUntil,
+                    hours = shop.hours,
+                )
+                Spacer(Modifier.height(4.dp))
+                ShopPresenceTag(presence = presence)
 
                 if (shop.hasPhone) {
                     Spacer(Modifier.height(8.dp))

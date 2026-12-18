@@ -211,7 +211,7 @@ Deno.test("an inactive shop is refused", async () => {
   assertEquals(res.status, 400);
 });
 
-Deno.test("Pro claim reserves, publishes a 7-day market campaign, and links it", async () => {
+Deno.test("Pro claim reserves, publishes a 10-day market campaign, and links it", async () => {
   const d = db();
   const res = await handler(req({ shop_id: "shop-1" }), { db: d as never, now: () => NOW });
   assertEquals(res.status, 200);
@@ -230,7 +230,7 @@ Deno.test("Pro claim reserves, publishes a 7-day market campaign, and links it",
   assertEquals(c.nationwide, false);
   assertEquals(
     new Date(c.ends_at).getTime() - new Date(c.starts_at).getTime(),
-    7 * 86_400_000,
+    10 * 86_400_000,
   );
 
   assertEquals(d.items.length, 1);

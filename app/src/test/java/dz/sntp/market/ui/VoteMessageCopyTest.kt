@@ -39,6 +39,25 @@ class VoteMessageCopyTest {
         VoteMessage.TRADER_REQUIRED -> R.string.trader_required_toast
         VoteMessage.SHOP_DELETED -> R.string.shop_deleted_toast
         VoteMessage.SHOP_DELETE_FAILED -> R.string.shop_delete_failed
+        VoteMessage.SHOP_OPEN_CONFIRMED -> R.string.shop_presence_open_done
+        VoteMessage.SHOP_CLOSED_CONFIRMED -> R.string.shop_presence_closed_done
+        VoteMessage.SHOP_PRESENCE_TOO_SOON -> R.string.shop_presence_too_soon
+        VoteMessage.SHOP_PRESENCE_FAILED -> R.string.shop_presence_failed
+        VoteMessage.SHOP_HOURS_SAVED -> R.string.shop_hours_saved
+        VoteMessage.SHOP_HOURS_FAILED -> R.string.shop_hours_failed
+    }
+
+    @Test
+    fun `presence and hours messages do not borrow the ad copy`() {
+        assertNotEquals(R.string.ad_request_failed, stringOf(VoteMessage.SHOP_PRESENCE_FAILED))
+        assertNotEquals(R.string.ad_request_failed, stringOf(VoteMessage.SHOP_HOURS_FAILED))
+        // The two successes must not read the same: "now open" and "now
+        // closed" are opposite facts, and a shared sentence would make the
+        // toast lie half the time.
+        assertNotEquals(
+            stringOf(VoteMessage.SHOP_OPEN_CONFIRMED),
+            stringOf(VoteMessage.SHOP_CLOSED_CONFIRMED),
+        )
     }
 
     @Test

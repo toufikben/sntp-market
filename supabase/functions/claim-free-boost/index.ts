@@ -20,7 +20,7 @@ function json(status: number, body: unknown) {
  * the free_boost_claims primary key: a second tap (same or another shop)
  * answers with the campaign already granted that month.
  *
- * The campaign is the usual ten_shops_10d package with a 7-day window,
+ * The campaign is the usual ten_shops_10d package with a 10-day window,
  * market-scoped, created active from the shop snapshot - the same shape a
  * paid ad_market_7d purchase produces, minus the payment.
  */
@@ -116,7 +116,11 @@ export async function handler(req: Request, deps: Deps): Promise<Response> {
       .eq("period", period);
   };
 
-  const ends = new Date(now.getTime() + 7 * 86_400_000);
+  // 10 days, not 7: Pro's free boost was extended to match the ceiling the
+  // ten_shops_10d package already allows (owner decision, 18 Dec 2026). The
+  // window is still checked by ad_package_window, so the ceiling is not a
+  // promise this line can break on its own.
+  const ends = new Date(now.getTime() + 10 * 86_400_000);
   const { data: campaign, error: campError } = await deps.db
     .from("ad_campaigns")
     .insert({

@@ -498,7 +498,11 @@ private fun MainContent(
         // The shop page is a full-screen surface above the tabs, not a row inside
         // the column: it must cover the bottom bar too, and it must not steal the
         // height of the tab content while it is closed.
-        detailShop?.let { shop ->
+        // The captured object is only the entry point: after a presence tap the
+        // list is refreshed, and the page must show the NEW state without the
+        // owner closing and reopening it. Resolving by id keeps the page live.
+        detailShop?.let { captured ->
+            val shop = ui.shops.firstOrNull { it.id == captured.id } ?: captured
             // System back closes the page. Without this it left the activity and
             // the trader lost the list he was reading.
             BackHandler { detailShop = null }
@@ -543,6 +547,11 @@ private fun MainContent(
                         detailShop = null
                         vm.deleteMyShop(shop.id)
                     },
+                    presenceBusy = ui.presenceBusy,
+                    hoursBusy = ui.hoursBusy,
+                    onTogglePresence = { open -> vm.toggleShopPresence(shop.id, open) },
+                    onSaveShopHours = { hours -> vm.saveShopHours(shop.id, hours) },
+                    onUpgrade = { vm.setShowUpgrade(true) },
                 )
             }
         }
@@ -1131,6 +1140,12 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.TRADER_REQUIRED -> R.string.trader_required_toast
         VoteMessage.SHOP_DELETED -> R.string.shop_deleted_toast
         VoteMessage.SHOP_DELETE_FAILED -> R.string.shop_delete_failed
+        VoteMessage.SHOP_OPEN_CONFIRMED -> R.string.shop_presence_open_done
+        VoteMessage.SHOP_CLOSED_CONFIRMED -> R.string.shop_presence_closed_done
+        VoteMessage.SHOP_PRESENCE_TOO_SOON -> R.string.shop_presence_too_soon
+        VoteMessage.SHOP_PRESENCE_FAILED -> R.string.shop_presence_failed
+        VoteMessage.SHOP_HOURS_SAVED -> R.string.shop_hours_saved
+        VoteMessage.SHOP_HOURS_FAILED -> R.string.shop_hours_failed
     }
     val (icon, foreground, background) = when (message) {
         VoteMessage.SENT -> Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
@@ -1172,6 +1187,18 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.SHOP_DELETED ->
             Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
         VoteMessage.SHOP_DELETE_FAILED ->
+            Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
+        VoteMessage.SHOP_OPEN_CONFIRMED ->
+            Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
+        VoteMessage.SHOP_CLOSED_CONFIRMED ->
+            Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
+        VoteMessage.SHOP_PRESENCE_TOO_SOON ->
+            Triple(Icons.Filled.Info, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.SHOP_PRESENCE_FAILED ->
+            Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
+        VoteMessage.SHOP_HOURS_SAVED ->
+            Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
+        VoteMessage.SHOP_HOURS_FAILED ->
             Triple(Icons.Filled.Warning, SntpColors.Closed, SntpColors.ClosedBg)
     }
     LaunchedEffect(message) {

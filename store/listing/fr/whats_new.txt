@@ -1,1 +1,1 @@
-L'offre Pro gratuite passe aux 100 premiers proprietaires de boutique au lieu de 20, avec le choix de l'heure de la notification du matin, une mise a jour plus rapide de l'etat du marche a l'ouverture, et des corrections sur les signalements de boutiques et la fiabilite.
+L'etat de chaque boutique est desormais affiche : ouverte ou fermee, annoncee par son proprietaire, avec les horaires de la semaine. Cote Pro : priorite dans l'annuaire, une mise en avant gratuite de 10 jours par mois, et l'offre Pro gratuite pour les 100 premiers proprietaires.

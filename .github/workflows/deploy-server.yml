@@ -42,7 +42,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql supabase/admin/add-trader-scoring.sql supabase/admin/add-shop-delete.sql supabase/admin/add-live-trader-tally.sql supabase/admin/add-free-boost.sql supabase/admin/add-ad-requests.sql supabase/admin/add-nationwide-ads.sql supabase/admin/add-audit-fixes.sql supabase/admin/add-promo-owners.sql; do
+          for f in supabase/admin/add-trader-accounts.sql supabase/admin/add-retention.sql supabase/admin/add-ad-purchases.sql supabase/admin/add-trader-scoring.sql supabase/admin/add-shop-delete.sql supabase/admin/add-live-trader-tally.sql supabase/admin/add-free-boost.sql supabase/admin/add-ad-requests.sql supabase/admin/add-nationwide-ads.sql supabase/admin/add-audit-fixes.sql supabase/admin/add-promo-owners.sql supabase/admin/add-shop-hours.sql; do
             echo "applying $f"
             payload=$(jq -Rs '{query: .}' "$f")
             # --fail-with-body: an HTTP error must fail the step even when the
