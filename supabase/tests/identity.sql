@@ -425,6 +425,13 @@ declare
 begin
     delete from public.promo_grants;
 
+    -- Rows from the retired offer, seeded FIRST so they are present for every
+    -- claim below. Production carried 90 of them; the budget was a plain
+    -- COUNT(*), so 90 >= 20 refused the very first shop owner and the rewritten
+    -- offer could never grant a single seat. They must not eat this budget.
+    insert into public.promo_grants (device_id, tier, reason)
+    select 'promo-legacy-' || g, 'pro', 'first-500' from generate_series(1, 90) g;
+
     -- A guest identity: a device, a profile, no shop.
     insert into auth.users (id, email, email_confirmed_at)
     values ('00000000-0000-0000-0000-0000000000b1', 'guest@test.local', now());
@@ -439,11 +446,12 @@ begin
     if v_rows <> 0 then
         raise exception 'a guest with no shop took a promo seat';
     end if;
-    if (select count(*) from public.promo_grants) <> 0 then
+    if (select count(*) from public.promo_grants where device_id = 'promo-guest') <> 0 then
         raise exception 'a refused claim must not consume a seat';
     end if;
 
-    -- The owner of an active shop claims that same device.
+    -- The owner of an active shop claims that same device, with the 90 legacy
+    -- rows already sitting in the table.
     insert into auth.users (id, email, email_confirmed_at)
     values ('00000000-0000-0000-0000-0000000000b2', 'owner@test.local', now());
     insert into public.profiles (user_id, device_id, role)
@@ -458,7 +466,8 @@ begin
     reset role;
 
     if v_tier is distinct from 'pro' then
-        raise exception 'a shop owner must be granted Pro (got %)', coalesce(v_tier, 'none');
+        raise exception 'legacy first-500 rows blocked an owner seat (got %)',
+            coalesce(v_tier, 'none');
     end if;
     if (select count(*) from public.promo_grants where device_id = 'promo-owner') <> 1 then
         raise exception 'an owner grant must be recorded';
@@ -468,29 +477,6 @@ begin
     insert into public.promo_grants (device_id, tier, reason)
     select 'promo-filler-' || g, 'pro', 'first-20-owners' from generate_series(1, 19) g;
 
-    -- Rows from the retired offer must not eat this budget. Production carried
-    -- 90 of them, which made the rewritten offer unclaimable: the first owner
-    -- was compared against 90 >= 20 and refused. Give this owner his seat.
-    insert into public.promo_grants (device_id, tier, reason)
-    select 'promo-legacy-' || g, 'pro', 'first-500' from generate_series(1, 90) g;
-
-    insert into auth.users (id, email, email_confirmed_at)
-    values ('00000000-0000-0000-0000-0000000000b4', 'owner3@test.local', now());
-    insert into public.profiles (user_id, device_id, role)
-    values ('00000000-0000-0000-0000-0000000000b4', 'promo-owner-3', 'trader');
-    insert into public.shops (id, market_slug, name, owner_id, owner_device, active)
-    values ('promo-shop-3', 'mt', 'Promo Owner Three',
-            '00000000-0000-0000-0000-0000000000b4', 'promo-owner-3', true);
-
-    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000b4', true);
-    set local role authenticated;
-    select tier into v_tier from public.claim_promo('promo-owner-3') limit 1;
-    reset role;
-
-    if v_tier is distinct from 'pro' then
-        raise exception 'legacy first-500 rows blocked an owner seat (got %)',
-            coalesce(v_tier, 'none');
-    end if;
     if (select count(*) from public.promo_grants where reason = 'first-20-owners') <> 20 then
         raise exception 'the owner seat budget must count owner rows only';
     end if;
