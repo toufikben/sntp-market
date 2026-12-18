@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -33,6 +34,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,10 +68,13 @@ fun SettingsSection(
     notifyEnabled: Boolean,
     notifyHour: Int,
     themeMode: Int,
+    notifyMinute: Int = 0,
     reputation: Int,
     versionName: String,
     tier: Tier,
     onNotifyToggle: (Boolean) -> Unit,
+    /** New minute-of-day anchor for the morning notification (hour 0-23, minute 0-59). */
+    onNotifyTime: (Int, Int) -> Unit = { _, _ -> },
     onThemeMode: (Int) -> Unit,
     onOpenBattery: () -> Unit,
     onPrivacy: () -> Unit,
@@ -112,6 +118,10 @@ fun SettingsSection(
     Spacer(Modifier.height(14.dp))
 
     SettingsGroup(title = stringResource(R.string.settings_group_alerts)) {
+        // The hour is editable, not decoration. It used to be printed as text only,
+        // so «05:00» was a value the app chose and the user could not change — the
+        // one setting a trader actually cares about (his alarm) was read-only.
+        var pickTime by remember { mutableStateOf(false) }
         SettingRow(
             icon = Icons.Filled.Notifications,
             title = stringResource(R.string.settings_notify),
@@ -119,7 +129,8 @@ fun SettingsSection(
                 // Latin digits, like every other hour on screen: `format` follows the
                 // device locale and printed «٠٥:٠٠» on an Arabic phone, next to hours
                 // that came from the server as Latin text.
-                isolate(String.format(java.util.Locale.US, "%02d:%02d", notifyHour, 0)),
+                isolate(String.format(java.util.Locale.US, "%02d:%02d", notifyHour, notifyMinute)),
+            onClick = { pickTime = true },
             trailing = {
                 Switch(
                     checked = notifyEnabled,
@@ -132,6 +143,17 @@ fun SettingsSection(
                 )
             },
         )
+        if (pickTime) {
+            NotifyTimeDialog(
+                hour = notifyHour,
+                minute = notifyMinute,
+                onDismiss = { pickTime = false },
+                onConfirm = { h, m ->
+                    pickTime = false
+                    onNotifyTime(h, m)
+                },
+            )
+        }
     }
 
     SettingsGroup(title = stringResource(R.string.settings_theme)) {
@@ -350,6 +372,53 @@ private fun SettingRow(
     }
 }
 
+/**
+ * The morning-notification time, editable.
+ *
+ * 24-hour dial on purpose: the row subtitle prints «05:00» with Latin digits, and
+ * a 12-hour dial would make the user pick «5» and then read «05:00» or «17:00»
+ * with nothing on the dial to say which one he chose.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NotifyTimeDialog(
+    hour: Int,
+    minute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int) -> Unit,
+) {
+    val state = rememberTimePickerState(
+        initialHour = hour.coerceIn(0, 23),
+        initialMinute = minute.coerceIn(0, 59),
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_notify_time_title)) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                TimePicker(state = state)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.settings_notify_time_desc),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SntpColors.TextSecondary,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(state.hour, state.minute) }) {
+                Text(stringResource(R.string.ok), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
 @Composable
 private fun ReputationRow(reputation: Int) {
     Row(
@@ -406,7 +475,13 @@ private fun ReputationRow(reputation: Int) {
 @Composable
 private fun PlanRow(tier: Tier, onUpgrade: () -> Unit) {
     Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        // Clickable in both states. A Pro holder used to get a dead row with a
+        // «خطتك الحالية» pill and nothing else: no way to see what Pro includes or
+        // what it costs, which read as "I paid and got only a badge".
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onUpgrade)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconTile(

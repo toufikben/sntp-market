@@ -123,6 +123,78 @@ class SettingsUiTest {
         org.junit.Assert.assertEquals(listOf("upgrade"), events)
     }
 
+    /**
+     * The Pro row used to be dead: a pill and nothing to tap, so a paying user
+     * could never open the sheet to see what he bought or what it costs. The row
+     * must open the sheet for a Pro holder too.
+     */
+    @Test
+    fun planRowOpensUpgradeSheetForProTier() {
+        val events = mutableListOf<String>()
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SettingsSection(
+                        notifyEnabled = true,
+                        notifyHour = 5,
+                        themeMode = 0,
+                        reputation = 100,
+                        versionName = "0.1.3",
+                        tier = Tier.PRO,
+                        onNotifyToggle = {},
+                        onThemeMode = {},
+                        onOpenBattery = {},
+                        onPrivacy = {},
+                        onUpgrade = { events.add("upgrade") },
+                        onFeedback = {},
+                        onDeleteAccount = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("خطتك الحالية").performScrollTo().performClick()
+        org.junit.Assert.assertEquals(listOf("upgrade"), events)
+    }
+
+    /**
+     * The hour was display-only. Tapping the row must open the picker and the
+     * picker's confirm must report hour 0-23 back to the caller.
+     */
+    @Test
+    fun notifyRowOpensTheTimePickerAndConfirms() {
+        val events = mutableListOf<String>()
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SettingsSection(
+                        notifyEnabled = true,
+                        notifyHour = 5,
+                        themeMode = 0,
+                        reputation = 100,
+                        versionName = "0.1.3",
+                        tier = Tier.FREE,
+                        onNotifyToggle = {},
+                        onNotifyTime = { h, m -> events.add("time:$h:$m") },
+                        onThemeMode = {},
+                        onOpenBattery = {},
+                        onPrivacy = {},
+                        onUpgrade = {},
+                        onFeedback = {},
+                        onDeleteAccount = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("إشعار الصباح").performScrollTo().performClick()
+        compose.onNodeWithText("وقت إشعار الصباح").assertIsDisplayed()
+        // Confirming the untouched dial must hand back the value it opened on, not
+        // a coerced default: the dialog is a deliberate no-op test of the wiring.
+        compose.onNodeWithText("حسناً").performClick()
+        org.junit.Assert.assertEquals(listOf("time:5:0"), events)
+    }
+
     @Test
     fun deleteAccountRowFires() {
         val events = mutableListOf<String>()

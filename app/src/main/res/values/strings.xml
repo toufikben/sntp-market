@@ -153,6 +153,8 @@
     <string name="settings_notify">إشعار الصباح</string>
     <string name="settings_notify_desc">إشعار كل صباح حتى لو بقيت الحالة كما هي، وتنبيه إضافي إذا تغيّرت داخل اليوم</string>
     <string name="settings_notify_blocked">الإشعارات ممنوعة لهذا التطبيق. اسمح بها من إعدادات النظام</string>
+    <string name="settings_notify_time_title">وقت إشعار الصباح</string>
+    <string name="settings_notify_time_desc">يُرسَل الإشعار في هذه الساعة بتوقيت الجزائر، مع نافذة تأخير حتى 30 دقيقة يحسبها النظام</string>
     <string name="settings_language">اللغة</string>
     <string name="settings_battery">منع إيقاف التطبيق</string>
     <string name="settings_battery_desc">بعض الهواتف توقف الإشعارات. اختر SNTP من القائمة واستثنه من توفير الطاقة</string>

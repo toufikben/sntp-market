@@ -102,6 +102,8 @@ data class UiState(
     val reputation: Int = 100,
     val notifyEnabled: Boolean = true,
     val notifyHour: Int = 5,
+    /** Minute of the morning anchor. Persisted since the first release, never editable until now. */
+    val notifyMinute: Int = 0,
     val themeMode: Int = 0,
     val tier: Tier = Tier.FREE,
     val isPro: Boolean = false,
@@ -280,6 +282,7 @@ class MainViewModel : ViewModel() {
                 it.copy(
                     notifyEnabled = prefs.notifyEnabled.first(),
                     notifyHour = prefs.notifyHour.first(),
+                    notifyMinute = prefs.notifyMinute.first(),
                     themeMode = prefs.themeMode(),
                     tier = stored.tier,
                     isPro = stored.isPro,
@@ -1302,9 +1305,26 @@ class MainViewModel : ViewModel() {
             prefs.setNotifyEnabled(enabled)
             _ui.update { it.copy(notifyEnabled = enabled) }
             if (enabled) {
-                Scheduler.scheduleMorning(app, _ui.value.notifyHour, 0)
+                Scheduler.scheduleMorning(app, _ui.value.notifyHour, _ui.value.notifyMinute)
             } else {
                 Scheduler.cancel(app)
+            }
+        }
+    }
+
+    /**
+     * Moves the morning anchor. The row's subtitle, the stored preference and the
+     * WorkManager job must change together: saving the hour without re-anchoring
+     * would make the screen show 06:30 while the alarm kept firing at 05:00.
+     */
+    fun setNotificationsTime(hour: Int, minute: Int) {
+        viewModelScope.launch {
+            val h = hour.coerceIn(0, 23)
+            val m = minute.coerceIn(0, 59)
+            prefs.setNotifyTime(h, m)
+            _ui.update { it.copy(notifyHour = h, notifyMinute = m) }
+            if (_ui.value.notifyEnabled) {
+                Scheduler.scheduleMorning(app, h, m)
             }
         }
     }
@@ -1337,7 +1357,7 @@ class MainViewModel : ViewModel() {
             prefs.setNotifyGated(false)
             prefs.setNotifyEnabled(true)
             _ui.update { it.copy(notifyEnabled = true) }
-            Scheduler.scheduleMorning(app, _ui.value.notifyHour, 0)
+            Scheduler.scheduleMorning(app, _ui.value.notifyHour, _ui.value.notifyMinute)
         }
     }
 
@@ -1362,10 +1382,11 @@ class MainViewModel : ViewModel() {
         viewModelScope.launch {
             if (!_ui.value.notifyEnabled) return@launch
             val hour = _ui.value.notifyHour
+            val minute = _ui.value.notifyMinute
             val toldToday = runCatching { prefs.lastNotifiedDay() == MarketTime.isoDay() }
                 .getOrDefault(false)
-            if (toldToday || Scheduler.isBeforeTarget(hour, 0)) {
-                Scheduler.scheduleMorning(app, hour, 0)
+            if (toldToday || Scheduler.isBeforeTarget(hour, minute)) {
+                Scheduler.scheduleMorning(app, hour, minute)
             }
         }
     }

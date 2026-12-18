@@ -328,7 +328,7 @@ fun MainScreen(vm: MainViewModel = rememberMainViewModel()) {
             }
             // ensure, not schedule: on every launch this effect runs, and
             // re-enqueueing would cancel a run that is due this minute.
-            Scheduler.ensureMorning(context, ui.notifyHour, 0)
+            Scheduler.ensureMorning(context, ui.notifyHour, ui.notifyMinute)
         }
     }
 
@@ -570,11 +570,13 @@ private fun MainContent(
                     SettingsSection(
                         notifyEnabled = ui.notifyEnabled,
                         notifyHour = ui.notifyHour,
+                        notifyMinute = ui.notifyMinute,
                         themeMode = ui.themeMode,
                         reputation = ui.reputation,
                         versionName = ui.versionName,
                         tier = ui.tier,
                         onNotifyToggle = onNotifyToggle,
+                        onNotifyTime = { h, m -> vm.setNotificationsTime(h, m) },
                         onThemeMode = vm::setThemeMode,
                         onOpenBattery = { openBatterySettings(context) },
                         onPrivacy = { openUrl(context, PRIVACY_URL) },
