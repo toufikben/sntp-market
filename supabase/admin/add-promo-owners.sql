@@ -88,7 +88,11 @@ begin
         return;
     end if;
 
-    select count(*) into v_granted from public.promo_grants;
+    -- Only the 20 owner seats count: see the first definition above. The retired
+    -- offer's rows (reason 'first-500') must not eat this budget.
+    select count(*) into v_granted
+      from public.promo_grants
+     where reason = 'first-20-owners';
 
     if v_granted < 20 then
         insert into public.promo_grants (device_id, tier, reason)

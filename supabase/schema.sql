@@ -1620,7 +1620,15 @@ begin
         return;
     end if;
 
-    select count(*) into v_granted from public.promo_grants;
+    -- Only the 20 owner seats count. The counter used to be a plain COUNT(*),
+    -- which the retired offer had already pushed to 90: 90 guests held lifetime
+    -- Pro, the cap compared 90 >= 20 on the first owner, and the replacement
+    -- offer could never hand out a single seat again. Existing grants are left
+    -- untouched (that decision is the owner's); they simply stop consuming the
+    -- budget of an offer they were never part of.
+    select count(*) into v_granted
+      from public.promo_grants
+     where reason = 'first-20-owners';
 
     if v_granted < 20 then
         insert into public.promo_grants (device_id, tier, reason)
@@ -2715,7 +2723,15 @@ begin
         return;
     end if;
 
-    select count(*) into v_granted from public.promo_grants;
+    -- Only the 20 owner seats count. The counter used to be a plain COUNT(*),
+    -- which the retired offer had already pushed to 90: 90 guests held lifetime
+    -- Pro, the cap compared 90 >= 20 on the first owner, and the replacement
+    -- offer could never hand out a single seat again. Existing grants are left
+    -- untouched (that decision is the owner's); they simply stop consuming the
+    -- budget of an offer they were never part of.
+    select count(*) into v_granted
+      from public.promo_grants
+     where reason = 'first-20-owners';
 
     -- Ownership gate: see the first definition above. Duplicated here because
     -- this second body replaces the first one when the script runs again.

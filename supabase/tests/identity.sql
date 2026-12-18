@@ -468,6 +468,33 @@ begin
     insert into public.promo_grants (device_id, tier, reason)
     select 'promo-filler-' || g, 'pro', 'first-20-owners' from generate_series(1, 19) g;
 
+    -- Rows from the retired offer must not eat this budget. Production carried
+    -- 90 of them, which made the rewritten offer unclaimable: the first owner
+    -- was compared against 90 >= 20 and refused. Give this owner his seat.
+    insert into public.promo_grants (device_id, tier, reason)
+    select 'promo-legacy-' || g, 'pro', 'first-500' from generate_series(1, 90) g;
+
+    insert into auth.users (id, email, email_confirmed_at)
+    values ('00000000-0000-0000-0000-0000000000b4', 'owner3@test.local', now());
+    insert into public.profiles (user_id, device_id, role)
+    values ('00000000-0000-0000-0000-0000000000b4', 'promo-owner-3', 'trader');
+    insert into public.shops (id, market_slug, name, owner_id, owner_device, active)
+    values ('promo-shop-3', 'mt', 'Promo Owner Three',
+            '00000000-0000-0000-0000-0000000000b4', 'promo-owner-3', true);
+
+    perform set_config('app.test_uid', '00000000-0000-0000-0000-0000000000b4', true);
+    set local role authenticated;
+    select tier into v_tier from public.claim_promo('promo-owner-3') limit 1;
+    reset role;
+
+    if v_tier is distinct from 'pro' then
+        raise exception 'legacy first-500 rows blocked an owner seat (got %)',
+            coalesce(v_tier, 'none');
+    end if;
+    if (select count(*) from public.promo_grants where reason = 'first-20-owners') <> 20 then
+        raise exception 'the owner seat budget must count owner rows only';
+    end if;
+
     insert into auth.users (id, email, email_confirmed_at)
     values ('00000000-0000-0000-0000-0000000000b3', 'owner2@test.local', now());
     insert into public.profiles (user_id, device_id, role)
@@ -484,10 +511,12 @@ begin
     if v_rows <> 0 then
         raise exception 'seat 21 was granted; the cap is not 20';
     end if;
-    if (select count(*) from public.promo_grants) <> 20 then
-        raise exception 'the promo must stop at 20 seats';
+    if (select count(*) from public.promo_grants where reason = 'first-20-owners') <> 20 then
+        raise exception 'the owner offer must stop at 20 seats';
     end if;
-    if exists (select 1 from public.promo_grants where reason = 'first-500') then
-        raise exception 'the retired first-500 reason must not be written';
+    -- The retired reasons stay history, they are not rewritten by a new claim.
+    if exists (select 1 from public.promo_grants
+                where device_id = 'promo-owner-2' and reason = 'first-500') then
+        raise exception 'a new claim must not be recorded as first-500';
     end if;
 end $$;
