@@ -94,6 +94,9 @@ jobs:
                     where n.nspname='public' and p.proname='claim_promo') as promo_owner_gate,
                   (select count(*) from information_schema.routines
                     where routine_schema='public' and routine_name='owns_shop') as owns_shop_fn,
+                  (select count(*) from public.promo_grants) as promo_seats_taken,
+                  (select count(*) from public.promo_grants where reason='first-500') as legacy_seats,
+                  (select count(*) from public.promo_grants where reason='first-20-owners') as owner_seats,
                   (select status from public.market_state where market_slug='sntp-el-hamiz') as live_status"
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \

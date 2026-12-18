@@ -33,6 +33,22 @@ Evidence: `C:\Users\Administrator\Desktop\sntp-evidence-v18\` shots 52-67.
 
 Defects 260 and 261 are proven fixed on hardware, not only in the emulator.
 
+### A0-b. Promo target (defect 262), server-verified
+
+The sheet copy changed from «أول 500 مستخدم» to «أول 20 صاحب محل» and the
+counter is now owner-only. The server half is proven by readback; the sheet
+half needs a v20 build on the device (shot 58 still shows the old string,
+which is expected on 0.1.13).
+
+| Check | Result |
+|---|---|
+| deployed cap | `promo_cap_20 = true` (reason `first-20-owners`, not `first-500`) |
+| deployed gate | `promo_owner_gate = true`, calls `public.owns_shop(device)` |
+| helper present | `owns_shop_fn = 1`, execute granted to `authenticated` |
+| guest path | `identity.sql`: no shop -> 0 rows, `promo_grants` unchanged |
+| owner path | `identity.sql`: active shop owned by caller -> `pro` granted |
+| cap path | `identity.sql`: 20 seats filled -> 21st claim returns 0 rows |
+
 ## A. Public app (`dz.sntp.market`)
 
 ### A1. Boot + onboarding
