@@ -33,21 +33,39 @@ Evidence: `C:\Users\Administrator\Desktop\sntp-evidence-v18\` shots 52-67.
 
 Defects 260 and 261 are proven fixed on hardware, not only in the emulator.
 
-### A0-b. Promo target (defect 262), server-verified
+### A0-b. Promo target (defects 262, 265, 266) — proven on server and hardware
 
 The sheet copy changed from «أول 500 مستخدم» to «أول 20 صاحب محل» and the
-counter is now owner-only. The server half is proven by readback; the sheet
-half needs a v20 build on the device (shot 58 still shows the old string,
-which is expected on 0.1.13).
+counter is now owner-only. Both halves are proven below.
+
+**Server** (readback of the installed definition, deploy run 50234754031):
 
 | Check | Result |
 |---|---|
 | deployed cap | `promo_cap_20 = true` (reason `first-20-owners`, not `first-500`) |
 | deployed gate | `promo_owner_gate = true`, calls `public.owns_shop(device)` |
 | helper present | `owns_shop_fn = 1`, execute granted to `authenticated` |
-| guest path | `identity.sql`: no shop -> 0 rows, `promo_grants` unchanged |
-| owner path | `identity.sql`: active shop owned by caller -> `pro` granted |
-| cap path | `identity.sql`: 20 seats filled -> 21st claim returns 0 rows |
+| seat budget | `owner_seats = 0` while `legacy_seats = 90` — the retired offer's rows no longer consume the new budget |
+| anonymous caller | `claim_promo` and `owns_shop` both answer 401; the anon key is valid (it reached PostgREST and got a permission-denied JSON body on a table read), so this is the grant, not a dead key |
+| guest path | `identity.sql`: no shop -> 0 rows, no `promo_grants` row for that device |
+| owner path | `identity.sql`: active shop owned by caller -> `pro`, with 90 legacy rows already present |
+| cap path | `identity.sql`: 20 owner seats filled -> 21st claim returns 0 rows |
+
+**Client (device, shots 68-75)** — APK from CI run 50232651180 (`5cb24c9`),
+`adb install -r` over the v19 build:
+
+| Shot | State | Result |
+|---|---|---|
+| 68-v20-before-launch | v19 installed | Today loads normally, baseline before the string change |
+| 69/70/71-before-settings | v19 | settings surface: notifications, theme, phone, account, trust, plan row |
+| 72-before-promo-500 | v19 Pro sheet | **before**: «أول 500 مستخدم يحصلون على Pro مدى الحياة، مجاناً.» |
+| 73-after-launch | new APK installed | Today loads, no regression from the reinstall |
+| 74-after-settings-plan | new APK | plan row still «الخطة: Pro» / «خطتك الحالية» |
+| 75-after-promo-20 | new APK Pro sheet | **after**: «أول 20 صاحب محل يحصلون على Pro مدى الحياة، مجاناً.» — prices and the already-Pro note unchanged |
+
+Shot 72 vs 75 is the before/after pair for the copy; the server readback is the
+before/after for the counter. The two chats disagreeing is exactly what defect
+265 would have shipped.
 
 ## A. Public app (`dz.sntp.market`)
 
