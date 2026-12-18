@@ -1176,3 +1176,42 @@ Two defects found on the phone after the audit closed, both fixed in `4d574f8`.
 | 268 | **The upload silently abandoned `changesNotSentForReview`.** On the v19 internal upload the commit with `changesNotSentForReview=True` was rejected `HTTP 400`, and `play_publish.py` retried without the flag — so an edit the caller explicitly asked to keep out of review was sent to review anyway. The run reported success and the only trace was one line inside the step log. | **P2 (release)** | **Fixed** in `8612a66`: when the flag is dropped the script now prints its own line, `note: changesNotSentForReview NOT honoured — Play rejected it and this edit was committed WITHOUT it, so Play may submit it for review`, and then continues. Failing the run was rejected: the bundle is already in place and a rerun reaches the same state. | v20 upload 50245932684: that line appears in the log, `edit … committed` follows. |
 | 269 | **The store audit failed on the only release state Play accepts for a draft app.** Every draft release was reported as `BLOCKER: track alpha holds a draft release`, so the audit exited non-zero on a healthy record and buried the real blockers behind a false one. | **P2 (tooling)** | `cmd_audit` now reads the whole track list first: if no track carries `completed`/`inProgress`/`halted`, the app has never shipped, and a draft release is logged as `(draft app: expected)` instead of appended to `problems`. Once a live release exists the check is back in force. | audit run 50243584115 failed on `track alpha holds a draft release` while v20 had not even been uploaded yet. |
 | 270 | **A promote to `completed` cannot succeed while the app is a draft.** `play.yml` offers `release_status=completed` for every track, but Play answers `HTTP 400 Only releases with status draft may be created on draft app` until a first live release exists — so alpha can only ever hold a draft until production ships once. | **P3 (documentation)** | Recorded, not patched: the refusal is correct and Play's, and the input is still needed for the day the app leaves draft. The workaround is to promote with `draft` until then. | promote run 50246893229 failed with that message; the same promote with `draft` succeeded in 50247457757 (`track alpha set to draft`, `versionCode 20 on track alpha`). |
+
+## Session 56 — v21: shop opening hours + owner presence (2026-12-18)
+
+The app already had a market timetable and a market-wide state board. A **shop** had neither: name, phone, photo, claim, and nothing about when it is open. v21 adds the first per-shop information source the app has ever had, and keeps it deliberately separate from the market board so one owner cannot recolour the whole market.
+
+### What ships
+
+- **Declared hours** (`shop_hours`, 7 rows per shop) — the owner's week: «should be open».
+- **Presence** (`shops.presence`, `presence_until`, `presence_at`) — the owner's tap: «is open now». Never inferred from the timetable, because a green dot driven by the schedule is a lie the moment a shop closes early.
+- **`ShopPresenceTag`** beside the shop name in `ShopDetailScreen` and on the directory row: filled green (confirmed now), outlined green (inside declared hours, unconfirmed), red (declared closed / outside hours), faded grey (no data). Always paired with text — never colour-only.
+- **`ShopPresenceNote`** in one sentence: shop status, not market status.
+- **`OwnerShopPanel`** above the paid actions, with the toggle and the hours editor.
+- **Pro-first ordering** in `loadShops`: Pro, then alphabetical, tiebreak inside the same city. Every active shop still appears; paid placements stay the separate, labelled layer.
+
+### Decisions
+
+- **No 3-hour nag** (owner, 18 Dec 2026): one tap keeps the shop green until its declared close. The window ends at the declared close, or at +14h with no hours declared; a write throttle replaces re-confirmation prompts (floor 1h, cap 14h).
+- **Four states, not two** — a two-state dot could not say «inside hours but unconfirmed», which is most of the day for most shops.
+- **Animation:** only OPEN breathes, gated on `areAnimatorsEnabled()` (`Build.VERSION.SDK_INT >= 26`, else `true`); every other state settles at 1f so no frame loop starts.
+- **Hours are SQL RPCs, not Edge functions** — no Deno to run locally, no `functions deploy` entry.
+- **Pro gate** on heartbeat/hours is the same as `claim-free-boost`: `owns_shop(device)` + trader role + confirmed email + Pro.
+- **Half a window is refused** by the server, and the editor makes it unproducible: setting one end seeds the other.
+- **Free boost 7 → 10 days** as part of the Pro package (`claim-free-boost` + ar/fr `plan_pro_features`).
+
+| # | Defect | Severity | Fix | Evidence |
+|---|---|---|---|---|
+| 271 | **`shops_public` is `security_invoker`, so the helper arguments were columns the caller must read.** The first cut of `shop_mine(uuid, text)` and `shop_owner_is_pro(uuid, text)` took `owner_device`/`owner_id`, which 0011 had revoked from guest reach — the guest directory would have died on a permission error the moment the view was queried, and the 2-arg `shop_mine` was itself anon-executable with the device key as an argument. | **P1 (security + regression)** | Both helpers now take `p_shop_id text` and resolve the owner inside the definer body. The retired 2-arg form is dropped. | local PG16 gate: `identity.sql` exit 0 including the guest view read; live readback `shop_mine_args=(p_shop_id text) shop_mine_overloads=1`. |
+| 272 | **The drop order would have failed on the live project and passed on a fresh database.** `schema.sql`/`0013` dropped `shop_mine(uuid,text)` before rebuilding `shops_public`, but the *existing* view still depends on it, so Postgres refuses the drop. A fresh database has no old view and never notices. Caught by rebuilding a database from `456cf3e` (the schema v20 shipped with) and applying `0013` on top. | **P1 (upgrade path)** | Reordered: create `shop_mine(text)`, drop/create `shops_public`, then drop the old 2-arg form. Verified on the real predecessor, then re-applied on top of itself for idempotence. | upgrade DB: old schema exit 0, `0013` exit 0, second apply exit 0, `identity.sql` exit 0; `shop_mine` overloads = 1. |
+| 273 | **`play.yml` `version_code` defaults to `"6"`.** A promote run without the input carries the literal 6, and Play refuses with `The following APK version codes could not be found: [6]` — a failure that looks like a missing build rather than a workflow default. | **P3 (release)** | Recorded; the promote is now always run with `-f version_code=21`. Durable fix would be to read the newest code from the track inside the script. | promote run 50267059019 failed on `[6]`; rerun with `version_code=21` is 50267252162. |
+
+### Evidence
+
+- CI green on `ba505d5` (SQL schema, Android, Edge functions) after the drop-order fix; `e53ff0f` adds the shop-hours probe to the deploy verify step.
+- Server layer live: deploy run 50263804733 (`step=all`) — migrations applied, functions deployed, verify green.
+- Production readback (run 50264837157): `presence_cols` present, `shop_hours_table=1`, `shop_mine_args=(p_shop_id text)`, `shop_mine_overloads=1`, `shop_rpc_count=3`, `view_new_cols=4`, `view_rows=7` (anon-readable).
+- Play audit 50265201099: clean. `(draft app: expected)` on alpha — defect 270 no longer blocks. Only the two known tester gaps remain (alpha/beta `groups=[]`).
+- Upload 50265884845: `uploaded versionCode 21`, mapping uploaded, `track internal set to completed`.
+- Promote 50267252162: `versionCode 21 on track alpha` (draft).
+- Not inspected on a device yet: the phone (`IR7X5DJ7KZGEHMS8`) dropped off adb during this session (`adb devices` empty after a server restart). Nothing about the shop dot has been seen on a screen; that inspection is the next step and it needs the phone back on USB.
