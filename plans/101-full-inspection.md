@@ -62,10 +62,31 @@ counter is now owner-only. Both halves are proven below.
 | 73-after-launch | new APK installed | Today loads, no regression from the reinstall |
 | 74-after-settings-plan | new APK | plan row still «الخطة: Pro» / «خطتك الحالية» |
 | 75-after-promo-20 | new APK Pro sheet | **after**: «أول 20 صاحب محل يحصلون على Pro مدى الحياة، مجاناً.» — prices and the already-Pro note unchanged |
+| 76-fr-launch | `fr` app locale | Today renders in French, tabs `Aujourd'hui` / `Commerces` / `Offres` |
+| 77-fr-settings | French settings | `Offre : Pro` / `Votre offre`, plan row still tappable |
+| 78-fr-promo-20 | French Pro sheet | «Les 20 premiers propriétaires de boutique obtiennent Pro à vie, gratuitement.» |
 
 Shot 72 vs 75 is the before/after pair for the copy; the server readback is the
 before/after for the counter. The two chats disagreeing is exactly what defect
 265 would have shipped.
+
+French was captured under a per-app locale override (`cmd locale set-app-locales
+dz.sntp.market.debug --locales fr`), reverted to `[]` afterwards so the device
+language is untouched. The installed APK was read back with `aapt2 dump
+resources` **before** trusting the screenshot: resource `string/upgrade_promo`
+carries `() "أول 20 صاحب محل …"` and `(fr) "Les 20 premiers propriétaires …"`.
+A screenshot alone would have been a rendering, not a package.
+
+**Client gate — what is and is not proven.** `EntitlementRepository.syncFromServer`
+asks `my_entitlement` first, and this test device already holds a promo row, so
+the promo branch never executes on it (it returns at `local.isPro`). The gate is
+therefore proven by construction and by the server, not by a device trace:
+`isOwner()` calls `owns_shop` and returns before `ask("claim_promo", …)`; the
+server refuses a non-owner by the same function. There is **no JVM unit test**
+for that ordering — `MarketRepository` is a concrete class with no fake in the
+suite, and adding JUnit 5 mocking to the emulator-only test setup is a larger,
+riskier change than this audit should carry. Recorded as a known coverage gap
+rather than claimed as verified.
 
 ## A. Public app (`dz.sntp.market`)
 
