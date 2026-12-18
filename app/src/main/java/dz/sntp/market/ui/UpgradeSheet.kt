@@ -170,7 +170,7 @@ internal fun upgradeCaptionRes(
 ): Int = when {
     buyError -> R.string.upgrade_failed
     // Already Pro — whether the tier came from a live Play subscription or a
-    // grant (the first-20 shop-owner promo, an admin grant). Both rows are
+    // grant (the first-100 shop-owner promo, an admin grant). Both rows are
     // disabled in that state, so the free-plan caption would be wrong on someone
     // who is paying.
     tier != Tier.FREE -> R.string.upgrade_already_pro

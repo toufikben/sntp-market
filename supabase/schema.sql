@@ -1620,19 +1620,21 @@ begin
         return;
     end if;
 
-    -- Only the 20 owner seats count. The counter used to be a plain COUNT(*),
-    -- which the retired offer had already pushed to 90: 90 guests held lifetime
-    -- Pro, the cap compared 90 >= 20 on the first owner, and the replacement
-    -- offer could never hand out a single seat again. Existing grants are left
-    -- untouched (that decision is the owner's); they simply stop consuming the
-    -- budget of an offer they were never part of.
+    -- Only the 100 owner seats count. The counter used to be a plain COUNT(*),
+    -- and the retired offer had already pushed it to 90: 90 installs held
+    -- lifetime Pro, so the cap compared against that total instead of against
+    -- the owner offer's own budget. Existing grants are left untouched (that
+    -- decision is the owner's); the reason filter keeps them from consuming a
+    -- budget they were never part of. Readback on 18 Dec 2026 confirmed those
+    -- 90 are 90 distinct devices, none orphaned, granted over ten days from
+    -- 30 Nov — real seats, not seeded rows.
     select count(*) into v_granted
       from public.promo_grants
-     where reason = 'first-20-owners';
+     where reason = 'first-100-owners';
 
-    if v_granted < 20 then
+    if v_granted < 100 then
         insert into public.promo_grants (device_id, tier, reason)
-        values (v_device, 'pro', 'first-20-owners')
+        values (v_device, 'pro', 'first-100-owners')
         on conflict (device_id) do nothing;
 
         insert into public.entitlements (device_id, tier, source, expires_at)
@@ -2731,19 +2733,21 @@ begin
         return;
     end if;
 
-    -- Only the 20 owner seats count. The counter used to be a plain COUNT(*),
-    -- which the retired offer had already pushed to 90: 90 guests held lifetime
-    -- Pro, the cap compared 90 >= 20 on the first owner, and the replacement
-    -- offer could never hand out a single seat again. Existing grants are left
-    -- untouched (that decision is the owner's); they simply stop consuming the
-    -- budget of an offer they were never part of.
+    -- Only the 100 owner seats count. The counter used to be a plain COUNT(*),
+    -- and the retired offer had already pushed it to 90: 90 installs held
+    -- lifetime Pro, so the cap compared against that total instead of against
+    -- the owner offer's own budget. Existing grants are left untouched (that
+    -- decision is the owner's); the reason filter keeps them from consuming a
+    -- budget they were never part of. Readback on 18 Dec 2026 confirmed those
+    -- 90 are 90 distinct devices, none orphaned, granted over ten days from
+    -- 30 Nov — real seats, not seeded rows.
     select count(*) into v_granted
       from public.promo_grants
-     where reason = 'first-20-owners';
+     where reason = 'first-100-owners';
 
-    if v_granted < 20 then
+    if v_granted < 100 then
         insert into public.promo_grants (device_id, tier, reason)
-        values (v_device, 'pro', 'first-20-owners')
+        values (v_device, 'pro', 'first-100-owners')
         on conflict (device_id) do nothing;
 
         insert into public.entitlements (device_id, tier, source, expires_at)

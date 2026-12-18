@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * One place that answers "what did this device pay for". Three sources feed it:
-  * Play (renewing), the first-20-shop-owner promo (lifetime, server-granted),
+  * Play (renewing), the first-100-shop-owner promo (lifetime, server-granted),
   * and admin.
  *
  * The promo claim is deliberately server-side: if the limit were checked here,
@@ -75,7 +75,7 @@ class EntitlementRepository(
                 prefs.entitlement().effective()
             }
             Answer.Empty -> {
-                // Answered, and there is no row: the 20 seats are gone.
+                // Answered, and there is no row: the 100 seats are gone.
                 prefs.setPromoAttempted()
                 null
             }
@@ -189,7 +189,7 @@ class EntitlementRepository(
 
         val raw = result.getOrElse { return Answer.Unreachable }
         // A body we cannot parse is not an answer. It used to fall through to
-        // Empty, and for `claim_promo` Empty means "the 20 owner seats are gone" — so a
+        // Empty, and for `claim_promo` Empty means "the 100 owner seats are gone" — so a
         // truncated or HTML error page burned the device's single promo attempt on
         // a response that never said anything about seats. Unreachable is the
         // honest classification: nothing was decided.

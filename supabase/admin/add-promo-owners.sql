@@ -1,13 +1,18 @@
 -- ============================================================================
--- Promo: أول 20 صاحب محل (كان: أول 500 مستخدم)
+-- Promo: أول 100 صاحب محل (كان: أول 500 مستخدم، ثم 20)
 -- ============================================================================
 -- The lifetime Pro offer is aimed at shop owners, not at anyone who installs
 -- the app: a guest seat is a permanent free subscription handed to a visitor
 -- who has nothing to promote. Two things change here, both server-side:
 --
---   * the counter drops from 500 to 20 seats;
+--   * the counter becomes 100 owner seats;
 --   * a claim now requires an active shop the caller owns (owner_id = auth.uid()
 --     or owner_device = the caller's device), checked INSIDE the function.
+--
+-- Why 100 and not 20: the readback on 18 Dec 2026 showed the retired "first
+-- 500 users" offer had already granted 90 lifetime seats to 90 distinct
+-- devices, none orphaned, across ten days. At a cap of 20 the owner offer was
+-- smaller than the accidental one the app had handed out, so it was raised.
 --
 -- The client gate is a courtesy only. Builds already installed call
 -- claim_promo unconditionally on first launch, so the refusal has to live here.
@@ -88,15 +93,15 @@ begin
         return;
     end if;
 
-    -- Only the 20 owner seats count: see the first definition above. The retired
+    -- Only the 100 owner seats count: see the first definition above. The retired
     -- offer's rows (reason 'first-500') must not eat this budget.
     select count(*) into v_granted
       from public.promo_grants
-     where reason = 'first-20-owners';
+     where reason = 'first-100-owners';
 
-    if v_granted < 20 then
+    if v_granted < 100 then
         insert into public.promo_grants (device_id, tier, reason)
-        values (v_device, 'pro', 'first-20-owners')
+        values (v_device, 'pro', 'first-100-owners')
         on conflict (device_id) do nothing;
 
         insert into public.entitlements (device_id, tier, source, expires_at)

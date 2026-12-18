@@ -473,11 +473,11 @@ begin
         raise exception 'an owner grant must be recorded';
     end if;
 
-    -- 20 seats, not 500: 1 taken above, 19 fillers exhaust it, the next is refused.
+    -- 100 seats: 1 taken above, 99 fillers exhaust it, the next is refused.
     insert into public.promo_grants (device_id, tier, reason)
-    select 'promo-filler-' || g, 'pro', 'first-20-owners' from generate_series(1, 19) g;
+    select 'promo-filler-' || g, 'pro', 'first-100-owners' from generate_series(1, 99) g;
 
-    if (select count(*) from public.promo_grants where reason = 'first-20-owners') <> 20 then
+    if (select count(*) from public.promo_grants where reason = 'first-100-owners') <> 100 then
         raise exception 'the owner seat budget must count owner rows only';
     end if;
 
@@ -495,10 +495,10 @@ begin
     reset role;
 
     if v_rows <> 0 then
-        raise exception 'seat 21 was granted; the cap is not 20';
+        raise exception 'seat 101 was granted; the cap is not 100';
     end if;
-    if (select count(*) from public.promo_grants where reason = 'first-20-owners') <> 20 then
-        raise exception 'the owner offer must stop at 20 seats';
+    if (select count(*) from public.promo_grants where reason = 'first-100-owners') <> 100 then
+        raise exception 'the owner offer must stop at 100 seats';
     end if;
     -- The retired reasons stay history, they are not rewritten by a new claim.
     if exists (select 1 from public.promo_grants

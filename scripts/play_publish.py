@@ -172,6 +172,11 @@ def commit_edit(
     changes; sending it otherwise is rejected just as firmly as omitting it when
     it is required. So try the preferred form, and fall back to the other one —
     an edit cannot be committed twice, but a rejected commit leaves it intact.
+
+    The fallback is announced on its own line. It used to be a parenthetical
+    glued onto the success message, which read as a detail of a successful
+    commit rather than as "the flag you asked for was NOT honoured" — that is
+    exactly how the v19 internal upload went to review unnoticed (defect 268).
     """
     attempts = [True, False] if changes_not_sent_for_review else [False]
     last = ""
@@ -180,8 +185,13 @@ def commit_edit(
         r = s.post(f"{BASE}/{pkg}/edits/{edit_id}:commit", params=params,
                    headers={"Content-Length": "0"})
         if r.ok:
-            log(f"edit {edit_id} committed"
-                + ("" if flag == changes_not_sent_for_review else " (without changesNotSentForReview)"))
+            if changes_not_sent_for_review and not flag:
+                log(
+                    "note: changesNotSentForReview NOT honoured — Play rejected it "
+                    "and this edit was committed WITHOUT it, so Play may submit "
+                    "it for review"
+                )
+            log(f"edit {edit_id} committed")
             return
         last = f"HTTP {r.status_code}\n{r.text}"
         log(f"commit attempt (changesNotSentForReview={flag}) failed: HTTP {r.status_code}")
