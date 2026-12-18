@@ -349,14 +349,15 @@ grant execute on function public.shop_heartbeat(text, text) to authenticated;
 -- tiebreak inside the same city, never a removal - every active shop still
 -- appears, and paid placements stay the separate, labelled layer.
 -- ---------------------------------------------------------------------------
--- shop_mine() is rebuilt first, and it now takes the SHOP ID rather than the
--- owner columns. The view below runs security_invoker, so every argument is a
--- column the caller must be able to read, and owner_device is exactly what
--- 0011 removed from guest reach. Resolving the owner inside the definer body
--- is what keeps the guest directory working. The old 2-arg form is dropped:
--- it was anon-executable and took the device key as an argument.
-drop function if exists public.shop_mine(uuid, text);
-
+-- shop_mine() is rebuilt to take the SHOP ID rather than the owner columns.
+-- The view runs security_invoker, so every argument is a column the caller
+-- must be able to read, and owner_device is exactly what 0011 removed from
+-- guest reach. Resolving the owner inside the definer body is what keeps the
+-- guest directory working.
+--
+-- Order matters on the live project: the existing shops_public depends on the
+-- old 2-arg form, so it cannot be dropped until the view has been rebuilt.
+-- Create the new signature first, rebuild the view, THEN drop the old one.
 create or replace function public.shop_mine(p_shop_id text)
 returns boolean language sql stable security definer set search_path = public as $$
     select coalesce(
@@ -416,3 +417,9 @@ grant select (
 ) on public.shops to anon, authenticated;
 
 grant select on public.shop_hours to anon, authenticated;
+
+-- Only now that the view no longer references it: the 2-arg form took
+-- owner_device as an argument and was anon-executable, so a guest could probe
+-- the device key it is not allowed to select. Dropped last, because the
+-- previous view definition still depends on it until the lines above run.
+drop function if exists public.shop_mine(uuid, text);
