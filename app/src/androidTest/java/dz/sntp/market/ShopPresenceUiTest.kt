@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -355,6 +356,24 @@ class ShopPresenceUiTest {
 
     // ------------------------------------------------------- order on screen
 
+    /**
+     * Every visible string in composition order.
+     *
+     * Comparing Y coordinates looked simpler and lied: a node scrolled out of
+     * the viewport reports a clipped bound of 0, so "below" and "above the top"
+     * become the same number. Traversal order is what the reader actually
+     * walks, and it does not depend on where the scroll happens to sit.
+     */
+    private fun textOrder(): List<String> {
+        val out = mutableListOf<String>()
+        fun walk(node: androidx.compose.ui.semantics.SemanticsNode) {
+            node.config.getOrNull(SemanticsProperties.Text)?.forEach { out += it.text }
+            node.children.forEach { walk(it) }
+        }
+        walk(compose.onRoot().fetchSemanticsNode())
+        return out
+    }
+
     @Test
     fun theOwnerPanelSitsAboveThePaidActions() {
         render(
@@ -364,20 +383,13 @@ class ShopPresenceUiTest {
             onTogglePresence = {},
             onRequestAd = {},
         )
-        // Scroll to the panel once and measure both there: scrolling again
-        // between the two reads would compare different offsets.
-        compose.onNodeWithText("أنا فاتح الآن").performScrollTo()
-        settle()
-        val presenceY = compose.onNodeWithText("أنا فاتح الآن")
-            .fetchSemanticsNode().boundsInRoot.top
-        val paidY = compose.onNodeWithText("اطلب إعلاناً لهذا المحل")
-            .fetchSemanticsNode().boundsInRoot.top
+        val order = textOrder()
+        val panel = order.indexOf("حالة محلك")
+        val paid = order.indexOf("اطلب إعلاناً لهذا المحل")
+        assertTrue("both blocks must be composed: panel=$panel paid=$paid", panel >= 0 && paid >= 0)
         // The state of the shop is free information the customer needs; the
         // boost is how the owner gets seen. The sale must not sit on top.
-        assertTrue(
-            "owner panel must be above the paid actions: $presenceY vs $paidY",
-            presenceY < paidY,
-        )
+        assertTrue("owner panel must come first: panel=$panel paid=$paid", panel < paid)
     }
 
     // -------------------------------------------------------- hours editor
