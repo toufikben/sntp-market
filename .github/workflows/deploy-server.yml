@@ -86,6 +86,14 @@ jobs:
                   (select count(*) from information_schema.routines where routine_name='purge_old_market_data') as purge_fn,
                   (select max_voters_per_day from public.markets where slug='sntp-el-hamiz') as max_voters,
                   (select count(*) from information_schema.routines where routine_name='recompute_market_state') as recompute_fn,
+                  (select pg_get_functiondef(p.oid) like '%first-20-owners%'
+                     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                    where n.nspname='public' and p.proname='claim_promo') as promo_cap_20,
+                  (select pg_get_functiondef(p.oid) like '%owns_shop%'
+                     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                    where n.nspname='public' and p.proname='claim_promo') as promo_owner_gate,
+                  (select count(*) from information_schema.routines
+                    where routine_schema='public' and routine_name='owns_shop') as owns_shop_fn,
                   (select status from public.market_state where market_slug='sntp-el-hamiz') as live_status"
           curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
