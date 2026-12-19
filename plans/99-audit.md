@@ -1249,3 +1249,81 @@ Two smaller things fixed while in there: the auth dialog's content now scrolls w
 ### Still unverified on a phone
 
 The whole presence path belongs to a shop owner, and this device owns no shop. `OwnerShopPanel`, the week editor, the presence toggle and the heartbeat have only ever run under `ShopPresenceUiTest`. Making them phone-testable needs one of: an owned shop on the test account, or an admin-side grant of ownership. Recorded as a live-data gap, not a defect.
+
+---
+
+## Session 58 — product review: what the code says the app should become (2026-12-19)
+
+The owner asked for a product/idea review rather than another polish pass: how the wiring and
+logic should be redefined and expanded. The full document is `plans/102-product-review.md`; this
+session entry records only the findings that came out of reading the code, because those are the
+ones that change decisions.
+
+### Facts read out of the code, not recalled
+
+| # | Fact | Where |
+|---|---|---|
+| F1 | Bottom bar has five tabs: Today, Week, Shops, History, Offers | `MainScreen.kt:1008-1014` |
+| F2 | `NavState` still documents Settings as moved out of the bar to a gear | `Navigation.kt:3-7` |
+| F3 | History is a month grid over `state_history`; Week is a 7-day habitual schedule — different data | `HistorySection.kt:67`, `VoteSection.kt:238` |
+| F4 | `ad_items.shop_id` exists in the DB (`on delete set null`) and is filled by the ad request | `schema.sql:276`, `request-ad/index.ts:82` |
+| F5 | `AdsScreen` never reads `shopId` — no shop name, no presence, no way through to the shop | `AdsScreen.kt` (no `shopId` match) |
+| F6 | `ShopDetailScreen` shows no offers at all | `ShopDetailScreen.kt` |
+| F7 | The ad client caps the whole market at 10 items after filtering, not 10 per campaign | `AdItem.kt:84` |
+| F8 | `shop_hours` is one row per day with a single open/close window — no second period, no exception, no holiday | `schema.sql:2849-2855` |
+| F9 | `MarketTime.isWithin` handles one window and crossing midnight only | `MarketTime.kt:54-64` |
+| F10 | The live open/closed heartbeat (`shop_set_presence`) is **Pro-gated server-side** | `schema.sql:2937-2943` |
+| F11 | Nothing links a notification to a shop; no follow, no "remind me tomorrow" | no match in the project |
+| F12 | `minutesUntil()` exists, is used for the week, and is never used for shops | `MarketTime.kt:47` |
+
+### What those facts actually mean
+
+- **F4 + F5 + F6 is the owner's complaint in machine form.** The shop↔ad link was built on the
+  server and abandoned in the UI. The ad is an orphan card: title, text, photo, WhatsApp. It
+  cannot say which shop, at what price, or whether that shop is open now. The fix is linking,
+  not merging: show the shop name and its `ShopPresenceTag` on each ad card, let the card open
+  the shop page, and add an "offers now" section to the shop page. The `take(10)` in F7 then has
+  to move from per-market to per-shop, because today a busy shop's offer vanishes behind nine
+  others.
+- **F10 is a product defect, not a bug report.** The filled green dot — the only state that
+  carries fresh information — exists only for a paying Pro owner. With zero Pro subscribers
+  every shop reads "unconfirmed", so the trust feature that was built to make the directory
+  believable currently makes it look dead. Either the heartbeat is free for all owners and Pro
+  buys placement and the "opens in X" line, or the upgrade sheet stops selling it as a general
+  property. Recorded, not changed: it is the owner's pricing call.
+- **F8 is the market's actual trade pattern, unrepresented.** Wholesale shops here close at
+  midday. One window per day forces every such shop to declare either "closed" or a wrong
+  schedule, which is a false statement inside the directory. Two periods per day (`slot` 1..3)
+  plus a rewritten `isWithin` is the correction; the editor already refuses half a window, so it
+  only has to allow a second one.
+- **F12 is the cheapest visible win.** "Opens in 40 minutes" needs no schema change, no new
+  screen, and no new string beyond one line.
+
+### Recommended order (three rounds, each shippable alone)
+
+- **A, no server work:** "opens in X" in the directory; an "open now" filter; move Week inside
+  Today and delete its tab; put Settings in the bottom bar (the `tab_settings` string already
+  exists at `strings.xml:97`, and `NavState` already separates tab from overlay, so this is a
+  second entry point, not a rewrite).
+- **B, link the layers:** shop name + presence on the ad card, tap-through to the shop, the
+  "offers now" section, per-shop ad cap.
+- **C, hours:** two periods per day, "closed until Thursday", and the F10 decision.
+
+### Comparative research folded in
+
+Google Maps / Business Profile failures map onto this app's model: the wrong closure type
+producing a false "permanently closed", hour edits that silently revert, iOS/Android hour desync,
+competitor closure suggestions, duplicate listings with contradictory hours, and "open 24 hours"
+swallowing later edits. Two of the six are structurally impossible here (ownership is checked
+server-side by `owner_shop_or_raise`; one shop row per id), one is not a risk (the server is the
+only clock), and the rest argue for a "closed until…" bound rather than a bare "closed" — a
+single boolean closure is exactly the input that produces the false permanent closure elsewhere.
+
+### Open questions for the owner (the document's §11)
+
+1. F10 — free heartbeat for all owners, or keep it Pro and stop selling it as a directory feature?
+2. Week — fold into Today, or keep the tab and drop a different one?
+3. Two periods — do these shops really close at midday? If not, round C is cancelled.
+4. Wholesale prices inside the ad — legal/competitive effect in Algeria, and it changes which
+   ads the owner accepts.
+5. Ad cap — 10 per market as today, or 10 per advertiser?
