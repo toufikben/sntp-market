@@ -361,7 +361,7 @@ private fun CredentialForm(
 
 @Composable
 private fun ErrorLine(result: String?) {
-    val text: String? = when {
+    val text = when {
         result == null -> null
         result.startsWith("auth_") -> stringResource(authErrorRes(result))
         result.startsWith("failed_") -> stringResource(authErrorResForLegacy(result))
