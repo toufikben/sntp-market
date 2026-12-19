@@ -386,7 +386,10 @@ private fun MainContent(
     val pickerScope = rememberCoroutineScope()
     // Which shop number the user is unlocking right now (null = no dialog).
     var adShop by remember { mutableStateOf<Shop?>(null) }
-    var detailShop by remember { mutableStateOf<Shop?>(null) }
+    // The open shop page lives in the view model now (`ui.openShopId`), not in
+    // a `remember` here: an offer card and a follow notification must be able
+    // to open a shop, and neither of them is a child of this composable.
+    val shopIndex = remember(ui.shops) { ui.shops.associateBy { it.id } }
 
     // The photo is read and re-encoded off the main thread inside the view model;
     // here we only hand over the bytes. A null read (a cloud provider that hands
@@ -448,7 +451,7 @@ private fun MainContent(
                                 isPro = ui.isPro,
                                 unlocked = ui.unlockedShops,
                                 onUnlock = { adShop = it },
-                                onOpenShop = { detailShop = it },
+                                onOpenShop = { vm.openShop(it.id) },
                                 onAddShop = { vm.showAddShop(true) },
                                 isTrader = ui.isTrader,
                                 onTraderRequired = { vm.requestTraderSignIn() },
@@ -477,19 +480,6 @@ private fun MainContent(
                         }
                     }
                 }
-
-                // Anchored to the content area, not to the screen: the bottom bar
-                // grows with the font scale, so a fixed 100dp offset would either
-                // float too high or sit under the bar at 200% text.
-                ui.toast?.let { msg ->
-                    ToastBanner(
-                        message = msg,
-                        onDismiss = vm::clearToast,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-                    )
-                }
             }
 
             SntpBottomBar(selected = ui.tab, onSelect = vm::selectTab)
@@ -498,14 +488,24 @@ private fun MainContent(
         // The shop page is a full-screen surface above the tabs, not a row inside
         // the column: it must cover the bottom bar too, and it must not steal the
         // height of the tab content while it is closed.
-        // The captured object is only the entry point: after a presence tap the
-        // list is refreshed, and the page must show the NEW state without the
-        // owner closing and reopening it. Resolving by id keeps the page live.
-        detailShop?.let { captured ->
-            val shop = ui.shops.firstOrNull { it.id == captured.id } ?: captured
+        // The page is resolved by id, not by a captured object: after a presence
+        // tap the list is refreshed, and the page must show the NEW state without
+        // the owner closing and reopening it. An id that no longer resolves (the
+        // shop was deleted, or the market switched) closes the page instead of
+        // leaving an empty surface over the tabs.
+        val openShop = ui.openShopId?.let { shopIndex[it] }
+        // A page whose shop vanished (deleted from another device, or the market
+        // switched under it) would otherwise be a blank surface with a back
+        // arrow and no content, sitting over the tabs until the user guesses.
+        LaunchedEffect(ui.openShopId, shopIndex) {
+            if (ui.openShopId != null && openShop == null && ui.shops.isNotEmpty()) {
+                vm.closeShop()
+            }
+        }
+        if (openShop != null) {
             // System back closes the page. Without this it left the activity and
             // the trader lost the list he was reading.
-            BackHandler { detailShop = null }
+            BackHandler { vm.closeShop() }
             Box(
                 Modifier
                     .fillMaxSize()
@@ -519,38 +519,38 @@ private fun MainContent(
                     .navigationBarsPadding()
             ) {
                 ShopDetailScreen(
-                    shop = shop,
-                    onBack = { detailShop = null },
-                    unlocked = ui.isPro || ui.unlockedShops.contains(shop.id),
+                    shop = openShop,
+                    onBack = { vm.closeShop() },
+                    unlocked = ui.isPro || ui.unlockedShops.contains(openShop.id),
                     // The rewarded sheet is the only path to a free number, so
                     // the detail page opens the same one instead of printing it.
-                    onUnlock = { adShop = shop },
+                    onUnlock = { adShop = openShop },
                     onClaim = {
-                        detailShop = null
-                        vm.showClaimShop(shop.id, shop.name)
+                        vm.closeShop()
+                        vm.showClaimShop(openShop.id, openShop.name)
                     },
                     isTrader = ui.isTrader,
                     onTraderRequired = { vm.requestTraderSignIn() },
-                    ownShop = shop.mine,
-                    onRequestAd = { vm.requestAd(shop.id) },
+                    ownShop = openShop.mine,
+                    onRequestAd = { vm.requestAd(openShop.id) },
                     isPro = ui.isPro,
                     freeBoostClaimed = ui.freeBoostClaimed,
-                    onClaimFreeBoost = { vm.claimFreeBoost(shop.id) },
+                    onClaimFreeBoost = { vm.claimFreeBoost(openShop.id) },
                     onFreeBoostProRequired = { vm.setShowUpgrade(true) },
                     boostPrices = ui.prices.filterKeys {
                         it in dz.sntp.market.data.billing.BillingManager.ONE_TIME_SKUS
                     },
                     onBuyBoost = { sku ->
-                        (context as? android.app.Activity)?.let { vm.buyAdBoost(it, sku, shop.id) }
+                        (context as? android.app.Activity)?.let { vm.buyAdBoost(it, sku, openShop.id) }
                     },
                     onDeleteShop = {
-                        detailShop = null
-                        vm.deleteMyShop(shop.id)
+                        vm.closeShop()
+                        vm.deleteMyShop(openShop.id)
                     },
                     presenceBusy = ui.presenceBusy,
                     hoursBusy = ui.hoursBusy,
-                    onTogglePresence = { open -> vm.toggleShopPresence(shop.id, open) },
-                    onSaveShopHours = { hours -> vm.saveShopHours(shop.id, hours) },
+                    onTogglePresence = { open -> vm.toggleShopPresence(openShop.id, open) },
+                    onSaveShopHours = { hours -> vm.saveShopHours(openShop.id, hours) },
                     onUpgrade = { vm.setShowUpgrade(true) },
                 )
             }
@@ -747,6 +747,21 @@ private fun MainContent(
                     adShop = null
                 },
                 onDismiss = { adShop = null },
+            )
+        }
+
+        // Last child of the screen on purpose: every full-page surface above
+        // (shop, Settings) is drawn in the same Box, and only the last one is
+        // guaranteed visible. A toast that explains why a lock opened Settings
+        // is worthless underneath the Settings page.
+        ui.toast?.let { msg ->
+            ToastBanner(
+                message = msg,
+                onDismiss = vm::clearToast,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
             )
         }
     }

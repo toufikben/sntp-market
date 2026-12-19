@@ -126,6 +126,13 @@ data class UiState(
     /** A week save is on the wire. */
     val hoursBusy: Boolean = false,
     val unlockedShops: Set<String> = emptySet(),
+    /**
+     * The shop whose page is open, by id. Lifted out of the screen on purpose:
+     * while it lived in `MainScreen`'s `remember`, only the directory could
+     * open a shop, so an offer card that knows its `shop_id` had no way to
+     * reach the shop it belongs to.
+     */
+    val openShopId: String? = null,
     val tab: Int = 0,
     val markets: List<dz.sntp.market.data.model.MarketInfo> = emptyList(),
     val currentMarket: dz.sntp.market.data.model.MarketInfo? = null,
@@ -590,6 +597,16 @@ class MainViewModel : ViewModel() {
     }
 
     fun selectTab(index: Int) = _ui.update { it.copy(tab = index) }
+
+    /**
+     * Opens one shop's page from anywhere - the directory, an offer card, a
+     * follow notification. Keeping the id (not the object) means the page is
+     * resolved against the freshest list every recomposition, so a presence
+     * tap inside the page redraws it instead of freezing the row it opened on.
+     */
+    fun openShop(id: String) = _ui.update { it.copy(openShopId = id) }
+
+    fun closeShop() = _ui.update { it.copy(openShopId = null) }
 
     fun markOnboarded() {
         _ui.update { it.copy(onboarded = true) }
