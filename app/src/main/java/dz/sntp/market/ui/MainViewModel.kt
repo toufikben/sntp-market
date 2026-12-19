@@ -349,7 +349,10 @@ class MainViewModel : ViewModel() {
      * says how old it is — opening from disk must never look like a live answer.
      */
     private suspend fun hydrateFromCache() {
-        val slug = prefs.selectedMarket()
+        // Nothing selected yet means the app opens on its configured market, the
+        // same one the first refresh will choose. Reading the null slug here would
+        // hydrate from a cache key no save ever writes.
+        val slug = prefs.selectedMarket() ?: repo.marketSlug
         val cachedState = runCatching { repo.cachedStateOnly(slug) }.getOrNull()
         val cachedShops = runCatching { repo.loadShopsFromCache(slug) }.getOrNull()
         if (cachedState == null && cachedShops.isNullOrEmpty()) return
