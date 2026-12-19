@@ -4,25 +4,36 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dz.sntp.market.data.model.Tier
 import dz.sntp.market.ui.SettingsSection
+import dz.sntp.market.ui.TraderAuthScreen
+import dz.sntp.market.ui.looksLikeEmail
+import dz.sntp.market.ui.passwordStrengthRes
 import dz.sntp.market.ui.theme.SntpTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The trader account block in Settings: guests get register/login entry
- * points, a pending trader gets the confirmation hint, a verified trader
- * sees their email and logout. Browsing stays account-free - this block is
- * additive and never gates the rest of the screen.
+ * The trader account block in Settings and the screen it opens.
+ *
+ * The block is a status card: it says who you are and offers the door. The form
+ * itself lives on [TraderAuthScreen], which replaces a dialog that could not
+ * show a password, named one failure out of six, and was unreachable except
+ * through Settings.
  */
 @RunWith(AndroidJUnit4::class)
 class TraderAccountUiTest {
@@ -30,17 +41,13 @@ class TraderAccountUiTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun render(
+    private fun renderCard(
         email: String? = null,
         confirmed: Boolean = false,
         pendingEmail: String? = null,
         result: String? = null,
-        onRegister: ((String, String) -> Unit)? = { _, _ -> },
-        onLogin: ((String, String) -> Unit)? = { _, _ -> },
         onLogout: () -> Unit = {},
-        onClearResult: () -> Unit = {},
-        signInRequested: Boolean = false,
-        onSignInHandled: () -> Unit = {},
+        onOpenAccount: () -> Unit = {},
     ) {
         compose.setContent {
             SntpTheme(darkTheme = false) {
@@ -64,37 +71,70 @@ class TraderAccountUiTest {
                         traderConfirmed = confirmed,
                         traderPendingEmail = pendingEmail,
                         traderResult = result,
-                        onRegisterTrader = onRegister,
-                        onLoginTrader = onLogin,
+                        showTraderAccount = true,
                         onLogoutTrader = onLogout,
-                        onClearTraderResult = onClearResult,
-                        traderSignInRequested = signInRequested,
-                        onTraderSignInHandled = onSignInHandled,
+                        onOpenAccount = onOpenAccount,
                     )
                 }
             }
         }
     }
 
+    private fun renderScreen(
+        signedIn: Boolean = false,
+        confirmed: Boolean = false,
+        pendingEmail: String? = null,
+        startAtRegister: Boolean = false,
+        busy: Boolean = false,
+        result: String? = null,
+        onSubmit: (String, String, Boolean) -> Unit = { _, _, _ -> },
+        onRecover: (String) -> Unit = {},
+        onResend: (String) -> Unit = {},
+        onClearResult: () -> Unit = {},
+        onDismiss: () -> Unit = {},
+    ) {
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                TraderAuthScreen(
+                    signedIn = signedIn,
+                    confirmed = confirmed,
+                    pendingEmail = pendingEmail,
+                    busy = busy,
+                    result = result,
+                    startAtRegister = startAtRegister,
+                    onSubmit = onSubmit,
+                    onRecover = onRecover,
+                    onResend = onResend,
+                    onClearResult = onClearResult,
+                    onDismiss = onDismiss,
+                )
+            }
+        }
+    }
+
+    // ---- the card ---------------------------------------------------------
+
     @Test
-    fun guestSeesRegisterEntryPoint() {
-        render()
-        compose.onNodeWithText("سجّل كتاجر بالإيميل").performScrollTo().assertExists()
-        compose.onNodeWithText("لدي حساب تاجر").performScrollTo().assertExists()
+    fun guestCardOffersTheAccountDoor() {
+        var opened = 0
+        renderCard(onOpenAccount = { opened++ })
+        compose.onNodeWithText("حساب التاجر").performScrollTo().assertExists()
+        compose.onNodeWithText("سجّل كتاجر بالإيميل").performScrollTo().performClick()
+        assertEquals(1, opened)
     }
 
     @Test
-    fun registerDialogShowsEmailAndPassword() {
-        render()
-        compose.onNodeWithText("سجّل كتاجر بالإيميل").performScrollTo().performClick()
-        compose.onNodeWithText("البريد الإلكتروني").assertIsDisplayed()
-        compose.onNodeWithText("كلمة السر").assertIsDisplayed()
-        compose.onNodeWithText("إنشاء الحساب").assertIsDisplayed()
+    fun guestCardIsNotACredentialForm() {
+        renderCard()
+        // The card no longer asks for a password inline: two entry points in a
+        // settings list is what made sign-in feel like a form nobody could find.
+        compose.onNodeWithText("كلمة السر").assertDoesNotExist()
+        compose.onNodeWithText("البريد الإلكتروني").assertDoesNotExist()
     }
 
     @Test
     fun pendingTraderSeesConfirmationHint() {
-        render(pendingEmail = "trader@example.dz")
+        renderCard(pendingEmail = "trader@example.dz")
         compose.onNodeWithText("trader@example.dz").performScrollTo().assertExists()
         compose.onNodeWithText("إعادة إرسال رسالة التأكيد").performScrollTo().assertExists()
         compose.onNodeWithText("سجّل كتاجر بالإيميل").assertDoesNotExist()
@@ -103,46 +143,107 @@ class TraderAccountUiTest {
     @Test
     fun verifiedTraderSeesEmailAndLogout() {
         var loggedOut = false
-        render(email = "trader@example.dz", confirmed = true, onLogout = { loggedOut = true })
+        renderCard(
+            email = "trader@example.dz",
+            confirmed = true,
+            onLogout = { loggedOut = true },
+        )
         compose.onNodeWithText("trader@example.dz").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("تسجيل الخروج").performScrollTo().performClick()
-        assertEquals(true, loggedOut)
+        assertTrue(loggedOut)
     }
 
-    /**
-     * `traderResult` outlives the dialog. Reopening the form after a failed
-     * sign-in used to paint «تعذّرت العملية» over a form the user had not
-     * submitted yet, and after a recovery request it painted «أُرسل رابط
-     * استعادة كلمة السر» as if this dialog had already sent one. Opening the
-     * form clears the old verdict; the next submit's verdict is shown instead.
-     */
+    // ---- the screen -------------------------------------------------------
+
     @Test
-    fun reopenedDialogDoesNotInheritPreviousVerdict() {
-        var clears = 0
-        render(result = "failed", onClearResult = { clears++ })
-        compose.onNodeWithText("لدي حساب تاجر").performScrollTo().performClick()
-        compose.onNodeWithText("كلمة السر").assertIsDisplayed()
-        assertEquals(1, clears)
+    fun welcomeSaysWhyBeforeAskingForAPassword() {
+        renderScreen()
+        compose.onNodeWithText("نشر محلّك وعروضك يحتاج حساباً. التصفّح بلا حساب.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("إنشاء حساب").assertIsDisplayed()
+        compose.onNodeWithText("عندي حساب").assertIsDisplayed()
+        compose.onNodeWithText("كلمة السر").assertDoesNotExist()
     }
 
-    /**
-     * A lock on the shop page used to open Settings at the top - notification
-     * switches and theme - and the owner had no way to tell a lock from a plain
-     * Settings visit. A request from outside must land on the trade-account form.
-     */
+    /** Create is the first button: the common case is a shop that has none yet. */
     @Test
-    fun externalRequestOpensRegisterForm() {
-        render(signInRequested = true)
-        compose.onNodeWithText("البريد الإلكتروني").assertIsDisplayed()
+    fun createAccountComesBeforeSignIn() {
+        renderScreen()
+        compose.onNodeWithText("إنشاء حساب").assertIsDisplayed()
+        compose.onNodeWithText("عندي حساب").assertIsDisplayed()
+    }
+
+    @Test
+    fun registerFormHasEmailPasswordAndReveal() {
+        renderScreen(startAtRegister = true)
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(2)
+        compose.onNodeWithText("إظهار").assertIsDisplayed()
         compose.onNodeWithText("إنشاء الحساب").assertIsDisplayed()
     }
 
-    /** The request is one-shot: Settings keeps rendering after it is consumed. */
+    /**
+     * A trader who cannot sign in is already lost. Recovery has to be on the
+     * sign-in form itself, not behind a link to another screen.
+     */
     @Test
-    fun externalRequestIsReportedHandledOnce() {
-        var handled = 0
-        render(signInRequested = true, onSignInHandled = { handled++ })
+    fun loginFormHasForgotInPlace() {
+        renderScreen()
+        compose.onNodeWithText("عندي حساب").performClick()
+        compose.onNodeWithText("نسيت كلمة السر؟").assertIsDisplayed()
+        compose.onNodeWithText("دخول").assertIsDisplayed()
+    }
+
+    @Test
+    fun submitReportsWhichActionWasChosen() {
+        var register: Boolean? = null
+        renderScreen(startAtRegister = true, onSubmit = { _, _, r -> register = r })
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("owner@example.dz")
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("secret123")
+        compose.onNodeWithText("إنشاء الحساب").performClick()
+        assertEquals(true, register)
+    }
+
+    /** A pending account lands on the wait state, not on a blank form. */
+    @Test
+    fun pendingAccountOpensTheWaitState() {
+        renderScreen(pendingEmail = "owner@example.dz")
+        compose.onNodeWithText("owner@example.dz", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("غيّرت البريد").assertIsDisplayed()
+    }
+
+    @Test
+    fun waitStateCanResend() {
+        var resent = ""
+        renderScreen(pendingEmail = "owner@example.dz", onResend = { resent = it })
+        compose.onNodeWithText("إعادة إرسال رسالة التأكيد").performClick()
+        assertEquals("owner@example.dz", resent)
+    }
+
+    @Test
+    fun screenClearsThePreviousVerdictOnOpen() {
+        var clears = 0
+        renderScreen(startAtRegister = true, onClearResult = { clears++ })
         compose.waitForIdle()
-        assertEquals(1, handled)
+        assertEquals(1, clears)
+    }
+
+    // ---- pure helpers -----------------------------------------------------
+
+    @Test
+    fun emailValidationRejectsObviousTypos() {
+        assertTrue(looksLikeEmail("owner@example.dz"))
+        assertFalse(looksLikeEmail("owner"))
+        assertFalse(looksLikeEmail("owner@"))
+        assertFalse(looksLikeEmail("@example.dz"))
+        assertFalse(looksLikeEmail("owner@example"))
+        assertFalse(looksLikeEmail("own er@example.dz"))
+        assertFalse(looksLikeEmail("a@b@c.dz"))
+    }
+
+    @Test
+    fun passwordStrengthMovesWithLengthAndDigits() {
+        assertEquals(R.string.trader_strength_weak, passwordStrengthRes("123"))
+        assertEquals(R.string.trader_strength_ok, passwordStrengthRes("secret12"))
+        assertEquals(R.string.trader_strength_strong, passwordStrengthRes("secret12345"))
     }
 }

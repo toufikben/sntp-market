@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
@@ -55,7 +56,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -422,6 +422,7 @@ private fun MainContent(
             MarketTopBar(
                 ui = ui,
                 onOpenSettings = { vm.setShowSettings(true) },
+                onOpenAccount = { vm.openAccount() },
                 onSelectMarket = vm::selectMarket,
             )
 
@@ -603,14 +604,10 @@ private fun MainContent(
                         traderPendingEmail = ui.traderPendingEmail,
                         traderBusy = ui.traderBusy,
                         traderResult = ui.traderResult,
-                        onRegisterTrader = { e, p -> vm.registerTrader(e, p) },
-                        onLoginTrader = { e, p -> vm.loginTrader(e, p) },
+                        showTraderAccount = true,
                         onLogoutTrader = { vm.logoutTrader() },
                         onResendConfirmation = { vm.resendTraderConfirmation() },
-                        onRecoverPassword = { vm.recoverTraderPassword(it) },
-                        onClearTraderResult = vm::clearTraderResult,
-                        traderSignInRequested = ui.traderSignInRequest,
-                        onTraderSignInHandled = vm::clearTraderSignInRequest,
+                        onOpenAccount = { vm.openAccount() },
                     )
                 }
             }
@@ -623,6 +620,30 @@ private fun MainContent(
             onSubmit = { vm.completePasswordReset(it) },
             onDismiss = { vm.dismissPasswordReset() },
         )
+
+        // Account last: a lock on the shop page can open it while the page and
+        // Settings are both still composed, and this one has to be on top.
+        if (ui.showAccount) {
+            BackHandler { vm.closeAccount() }
+            // The page is full-screen, so a tap on its empty area must not reach
+            // the bar underneath and switch tabs behind it.
+            Box(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
+                TraderAuthScreen(
+                    signedIn = ui.traderEmail != null,
+                    confirmed = ui.traderConfirmed,
+                    pendingEmail = ui.traderPendingEmail,
+                    busy = ui.traderBusy,
+                    result = ui.traderResult,
+                    onSubmit = { e, p, register ->
+                        if (register) vm.registerTrader(e, p) else vm.loginTrader(e, p)
+                    },
+                    onRecover = { vm.recoverTraderPassword(it) },
+                    onResend = { email -> vm.resendTraderConfirmation() },
+                    onClearResult = vm::clearTraderResult,
+                    onDismiss = { vm.closeAccount() },
+                )
+            }
+        }
 
         ForecastDialog(
             day = ui.forecastDay,
@@ -781,11 +802,13 @@ private fun MainContent(
 private fun MarketTopBar(
     ui: UiState,
     onOpenSettings: () -> Unit,
+    onOpenAccount: () -> Unit = {},
     onSelectMarket: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val language = dz.sntp.market.util.appLanguage(context)
     val settingsLabel = stringResource(R.string.open_settings)
+    val accountLabel = stringResource(R.string.open_account)
     // At 200% the brand and the area need two lines each; capping them at one
     // cut the app's own name down to «س...» in the header of every screen.
     val largeText = LocalDensity.current.fontScale >= 1.3f
@@ -863,6 +886,32 @@ private fun MarketTopBar(
                 color = SntpColors.TextSecondary,
                 maxLines = headerLines,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        // Account is a first-class door, not a row buried in Settings: the
+        // acceptance rule is two taps from the bar to the sign-up form.
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, SntpColors.Divider, CircleShape)
+                .clickable(role = Role.Button, onClick = onOpenAccount)
+                .semantics { contentDescription = accountLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (ui.traderEmail != null || ui.traderPendingEmail != null) {
+                    Icons.Filled.AccountCircle
+                } else {
+                    // `material-icons-core` has no PersonAdd; Person is the
+                    // account door in both states, the colour carries the state.
+                    Icons.Filled.Person
+                },
+                contentDescription = null,
+                tint = SntpColors.DeepGreen,
+                modifier = Modifier.size(22.dp),
             )
         }
         Spacer(Modifier.width(8.dp))

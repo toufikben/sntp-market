@@ -8,16 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -27,14 +22,12 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -47,7 +40,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,8 +47,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dz.sntp.market.R
 import dz.sntp.market.data.model.Tier
@@ -89,41 +79,22 @@ fun SettingsSection(
     onFeedback: () -> Unit,
     onDeleteAccount: () -> Unit,
     onClose: () -> Unit,
-    /** Trader email account. Null callbacks hide the whole block (tests, previews). */
+    /** Trader email account. Null callback hides the whole block (tests, previews). */
     traderEmail: String? = null,
     traderConfirmed: Boolean = false,
     traderPendingEmail: String? = null,
     traderBusy: Boolean = false,
     traderResult: String? = null,
-    onRegisterTrader: ((String, String) -> Unit)? = null,
-    onLoginTrader: ((String, String) -> Unit)? = null,
+    /**
+     * Whether the account card exists at all. Sign-in happens on
+     * [TraderAuthScreen]; this card only says who you are and offers the door.
+     */
+    showTraderAccount: Boolean = false,
     onLogoutTrader: () -> Unit = {},
     onResendConfirmation: () -> Unit = {},
-    onRecoverPassword: (String) -> Unit = {},
-    /** Drops a previous attempt's outcome so a reopened auth dialog starts clean. */
-    onClearTraderResult: () -> Unit = {},
-    /**
-     * A lock somewhere else asked for an account. The screen answers by
-     * bringing the trade-account card into view and opening its form - an
-     * owner who tapped a lock on the shop page must not land on the
-     * notification switches and wonder what happened.
-     */
-    traderSignInRequested: Boolean = false,
-    onTraderSignInHandled: () -> Unit = {},
+    /** Opens [TraderAuthScreen] from inside Settings. */
+    onOpenAccount: () -> Unit = {},
 ) {
-    // A lock elsewhere asked for an account. Bring the trade-account card into
-    // view; the card itself opens its form. The requester is the standard
-    // scrolling API - no manual offsets that break when a group above changes
-    // height. Clearing the request is the card's job, not this effect's: doing
-    // it here reset the flag before the child's effect had a chance to open the
-    // dialog, which is exactly the "nothing happened" the fix is about.
-    val accountRequester = remember { BringIntoViewRequester() }
-    LaunchedEffect(traderSignInRequested) {
-        if (!traderSignInRequested) return@LaunchedEffect
-        // Let the first layout settle so the target exists before the scroll.
-        withFrameNanos { }
-        accountRequester.bringIntoView()
-    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -226,28 +197,19 @@ fun SettingsSection(
 
     SettingsGroup(
         title = stringResource(R.string.settings_group_account),
-        modifier = Modifier.bringIntoViewRequester(accountRequester),
     ) {
         // Identity first: who you are signed in as decides what the rows below
         // (reputation, plan) actually belong to.
-        if (onRegisterTrader != null) {
+        if (showTraderAccount) {
             TraderAccountBlock(
                 email = traderEmail,
                 confirmed = traderConfirmed,
                 pendingEmail = traderPendingEmail,
                 busy = traderBusy,
                 result = traderResult,
-                onRegister = onRegisterTrader,
-                onLogin = onLoginTrader,
                 onLogout = onLogoutTrader,
                 onResend = onResendConfirmation,
-                onRecover = onRecoverPassword,
-                onClearResult = onClearTraderResult,
-                // The card owns the request: it opens the form and reports it
-                // consumed. One owner for one flag - two effects clearing it
-                // raced and the form never opened.
-                openRegister = traderSignInRequested,
-                onRegisterOpened = onTraderSignInHandled,
+                onOpenAccount = onOpenAccount,
             )
             SntpDivider(Modifier.padding(horizontal = 16.dp))
         }
@@ -557,9 +519,10 @@ private fun PlanRow(tier: Tier, onUpgrade: () -> Unit) {
 }
 
 /**
- * Trader email account block inside the account group. Guests get the
- * register/login entry points (browsing never demands an account); traders
- * get their confirmed state or the pending-confirmation hint with resend.
+ * Who you are, inside Settings. The form lives on [TraderAuthScreen]; this card
+ * only reports the account state and offers the door. A dialog could not show a
+ * password or name a failure, and it hid the whole sign-in behind a scroll in a
+ * settings page nobody opens first.
  */
 @Composable
 private fun TraderAccountBlock(
@@ -568,35 +531,10 @@ private fun TraderAccountBlock(
     pendingEmail: String?,
     busy: Boolean,
     result: String?,
-    onRegister: (String, String) -> Unit,
-    onLogin: ((String, String) -> Unit)?,
     onLogout: () -> Unit,
     onResend: () -> Unit,
-    onRecover: (String) -> Unit,
-    onClearResult: () -> Unit,
-    /** A lock elsewhere in the app asked for this form; open it on arrival. */
-    openRegister: Boolean = false,
-    /** The form is open; the request that carried it has been answered. */
-    onRegisterOpened: () -> Unit = {},
+    onOpenAccount: () -> Unit,
 ) {
-    var dialogMode by remember { mutableStateOf<String?>(null) }
-    // A guest who tapped a lock is already convinced: opening the form is the
-    // answer. `dialogMode` is keyed on the request so a second tap after a
-    // dismissal reopens it instead of being ignored.
-    LaunchedEffect(openRegister) {
-        if (openRegister && email == null && pendingEmail == null) {
-            onClearResult()
-            dialogMode = "register"
-        }
-        // Reported either way: an already-signed-in owner has no form to open,
-        // and a flag left standing would reopen a dialog he dismissed.
-        if (openRegister) onRegisterOpened()
-    }
-    // A signed-in result closes the auth dialog: leaving it open showed a
-    // blank form again over the now-signed-in account block.
-    androidx.compose.runtime.LaunchedEffect(result) {
-        if (result == "signed") dialogMode = null
-    }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(
             text = stringResource(R.string.trader_section_title),
@@ -650,18 +588,13 @@ private fun TraderAccountBlock(
                         style = MaterialTheme.typography.labelSmall,
                         color = SntpColors.Open,
                     )
-                    "failed" -> Text(
-                        stringResource(R.string.trader_failed),
+                    "failed", "failed_server" -> Text(
+                        stringResource(R.string.auth_server),
                         style = MaterialTheme.typography.labelSmall,
                         color = SntpColors.Closed,
                     )
                     "failed_rate" -> Text(
-                        stringResource(R.string.trader_failed_rate),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SntpColors.Closed,
-                    )
-                    "failed_server" -> Text(
-                        stringResource(R.string.trader_failed_server),
+                        stringResource(R.string.auth_rate),
                         style = MaterialTheme.typography.labelSmall,
                         color = SntpColors.Closed,
                     )
@@ -679,41 +612,10 @@ private fun TraderAccountBlock(
                     style = SntpButtonStyle.Secondary,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
-                    onClick = { dialogMode = "register" },
+                    onClick = onOpenAccount,
                 )
-                Spacer(Modifier.height(8.dp))
-                TextButton(
-                    onClick = { dialogMode = "login" },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.trader_login))
-                }
-                if (result == "failed") {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.trader_failed),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SntpColors.Closed,
-                    )
-                }
             }
         }
-    }
-
-    dialogMode?.let { mode ->
-        TraderAuthDialog(
-            registerMode = mode == "register",
-            busy = busy,
-            result = result,
-            onSubmit = { e, p ->
-                if (mode == "register") onRegister(e, p) else onLogin?.invoke(e, p)
-            },
-            onRecover = onRecover,
-            onClearResult = onClearResult,
-            onDismiss = { dialogMode = null },
-            onResend = { onResend() },
-        )
     }
 }
 
@@ -745,134 +647,8 @@ internal fun authErrorResForLegacy(code: String?): Int = when (code) {
     else -> R.string.trader_failed
 }
 
-@Composable
-private fun TraderAuthDialog(
-    registerMode: Boolean,
-    busy: Boolean,
-    result: String?,
-    onSubmit: (String, String) -> Unit,
-    onRecover: (String) -> Unit,
-    onClearResult: () -> Unit,
-    onDismiss: () -> Unit,
-    onResend: (String) -> Unit = {},
-) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    // A previous attempt's outcome is NOT this attempt's. `traderResult` lives in
-    // the ViewModel and outlives the dialog, so opening the form again after a
-    // failed sign-in printed «تعذّر الاتصال» over a form the user had not
-    // submitted yet — and after a recovery request it printed «تم إرسال الرابط»
-    // as if the fresh dialog had already sent one. Cleared once, on open; the
-    // outcome of the submit that follows arrives afterwards and is shown.
-    androidx.compose.runtime.LaunchedEffect(Unit) { onClearResult() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (registerMode) R.string.trader_register else R.string.trader_login,
-                ),
-            )
-        },
-        text = {
-            // The dialog is short, but the keyboard eats more than half of a
-            // small screen: without a scroll the password field ends up under
-            // the keyboard and the user types blind. `imePadding` pushes the
-            // content above it, the scroll keeps the focused field reachable.
-            Column(
-                Modifier
-                    .verticalScroll(rememberScrollState())
-                    .imePadding(),
-            ) {
-                if (result == "pending") {
-                    Text(stringResource(R.string.trader_pending_hint))
-                } else {
-                    if (result == "recovered") {
-                        Text(
-                            stringResource(R.string.trader_recover_done),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SntpColors.Open,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                    }
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text(stringResource(R.string.trader_email_label)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.trader_password_label)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (result == "auth_unconfirmed") {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.auth_unconfirmed),
-                            color = SntpColors.Closed,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        TextButton(
-                            enabled = !busy && email.contains("@"),
-                            onClick = { onResend(email) },
-                        ) {
-                            Text(stringResource(R.string.trader_resend))
-                        }
-                    } else if (result != null && result.startsWith("auth_")) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(authErrorRes(result)),
-                            color = SntpColors.Closed,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    } else if (result == "failed" || result.startsWith("failed_")) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(authErrorResForLegacy(result)),
-                            color = SntpColors.Closed,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (result != "pending") {
-                TextButton(
-                    enabled = !busy && email.contains("@") && password.length >= 6,
-                    onClick = { onSubmit(email, password) },
-                ) {
-                    Text(
-                        stringResource(
-                            if (registerMode) R.string.trader_register_submit
-                            else R.string.trader_login_submit,
-                        ),
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            Row {
-                if (!registerMode && result != "pending") {
-                    TextButton(
-                        enabled = !busy && email.contains("@"),
-                        onClick = { onRecover(email) },
-                    ) {
-                        Text(stringResource(R.string.trader_forgot))
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        },
-    )
-}
+/*
+ * The auth dialog lived here. It is gone, not wrapped: it could not show the
+ * password, printed one sentence for six causes, and had no entry point outside
+ * Settings. `TraderAuthScreen.kt` is the whole replacement.
+ */

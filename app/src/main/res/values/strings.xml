@@ -363,6 +363,24 @@
     <string name="advertise_prefill_subject">طلب إعلان — SNTP</string>
     <string name="advertise_prefill_body">مرحباً، أريد إعلاناً لمحلي في تطبيق سوق سانتيبي.\n\nاسم المحل:\nالسوق:\nالهاتف:\nالوصف:</string>
     <string name="trader_section_title">حساب التاجر</string>
+    <!-- The account form is a screen, not a dialog: it must explain why an
+         account is needed before asking for a password. -->
+    <string name="trader_welcome_reason">نشر محلّك وعروضك يحتاج حساباً. التصفّح بلا حساب.</string>
+    <string name="trader_create_account">إنشاء حساب</string>
+    <string name="trader_have_account">عندي حساب</string>
+    <string name="trader_show_password">إظهار</string>
+    <string name="trader_hide_password">إخفاء</string>
+    <string name="trader_strength">قوة كلمة السر: %1$s</string>
+    <string name="trader_strength_weak">ضعيفة</string>
+    <string name="trader_strength_ok">مقبولة</string>
+    <string name="trader_strength_strong">قوية</string>
+    <string name="trader_confirm_sent">أرسلنا رابط تأكيد إلى %1$s. افتح الرسالة ثم عد وسجّل الدخول.</string>
+    <string name="trader_register_hint">سنسلّ لك رابط تأكيد على هذا البريد.</string>
+    <string name="trader_resend_in">إعادة الإرسال بعد %1$d ثانية</string>
+    <string name="trader_changed_email">غيّرت البريد</string>
+    <string name="trader_email_invalid">اكتب بريداً صحيحاً</string>
+    <string name="trader_password_short">كلمة السر قصيرة — 6 أحرف على الأقل</string>
+    <string name="open_account">حسابك</string>
     <string name="trader_register">سجّل كتاجر بالإيميل</string>
     <string name="trader_login">لدي حساب تاجر</string>
     <string name="trader_email_label">البريد الإلكتروني</string>
