@@ -1381,3 +1381,78 @@ cannot be reached from two of its own surfaces.
 Defect 274 is unverified on the phone: the device is disconnected. The review's five questions (F10
 heartbeat pricing, Week placement, midday closures, wholesale prices, ad cap scope) are unanswered and
 round D does not start without them. `a1fbe5b` is committed and not pushed.
+
+---
+
+## Session 60 — the five decisions, and the review rewritten as v3
+
+The owner answered all five questions and granted full latitude on anything else in the app that needs
+rewriting. The decisions, recorded so they are not reopened:
+
+1. **F10 accepted as proposed:** the presence heartbeat becomes free for every owner; Pro moves from
+   "the right to write" to "the right to be seen". The server gate at `schema.sql:2937-2943` comes off
+   in round 4.
+2. **Week folded into Today.** The bar stays at four tabs. The fifth tab I proposed in v1 is withdrawn:
+   five items at 720 px with 200% text is a case that has to be tested and fails.
+3. **Two periods per day deferred** until evidence exists. In its place: a "your hours are wrong?"
+   report inside the shop page, reusing `feedback`, so the decision is made on real reports instead of
+   a guess. Ten or more reports open the `slot 1..3` work.
+4. **No prices at all.** Not optional, not "starting from" — the field is removed from every round and
+   replaced by a pre-filled WhatsApp message. This also settles that v1's offer-price axis is dead.
+5. **Ads stay linked to the shop and are listed under it, newest first.** The per-market cap stays as a
+   page cap (30) and the per-shop cap becomes 10, with rotation between shops so one advertiser cannot
+   swallow the page.
+
+Additions the owner asked for, and my judgement on each:
+
+- **Favourites + follow notifications** (accepted). Local `followedShops` in `Prefs`, a bell on the
+  shop page and card, a «المفضّلة» chip in the directory, and a `WorkManager` check that posts through
+  a new `sntp_follow` channel. Local, not server-side: the notification is generated on the device
+  either way, and a server table would exist only to tell the device something it already caches.
+- **Rework the sign-in and the loading** (accepted, and moved to the top). This is the honest reading
+  of "the auth UI is very weak and the loading is very weak": the current sign-in is an `AlertDialog`
+  with two fields, no password reveal, one generic failure string for four different causes, and no
+  entry point from the bar; the launch blocks the first frame on six network reads while a cache it
+  already keeps goes unread.
+
+### New findings this session
+
+- **F18** - `TraderAuthDialog` (`SettingsSection.kt:720-810`): no password visibility toggle, one
+  `trader_failed` string for invalid credentials, unconfirmed email, taken email and rate limiting
+  (`MainViewModel.kt:1051` only distinguishes two of six causes), and no route to it except Settings.
+- **F19** - boot draws the skeleton until `refresh(initial = true)` completes (`MainViewModel.kt:321`,
+  `MainScreen.kt:370`) although `cachedState`/`cachedShops`/`cachedWeek` are all on disk.
+- **F20** - every `wa.me` link opens an empty chat (`AdsScreen.kt:217`, shop page). A pre-filled
+  message is a one-line change and moves the product from "find a number" to "ask a question".
+- **F21** - one notification channel for the whole product (`Notifier.kt:23-43`); follow events need
+  their own so a user can silence shop news without losing the market state alert.
+- **F22** - `ShopsSection` already has search and category chips (`:87-136`), so a favourites chip is
+  a filter on an existing pipeline, not a new screen.
+- **F23** - `WorkManager` already runs two jobs (morning, pending-vote flush), so the follow check
+  rides existing infrastructure.
+
+### Plan rewritten as v3
+
+`plans/102-product-review.md` is now v3, Arabic throughout (v2 was bilingual), eight sections plus a
+gate table, and seven rounds:
+
+- **0 - wiring, no server:** defect 274, `openShopId` + `BackHandler`, one `ShopIndex`.
+- **1 - identity and launch:** cached first frame + "last updated" badge, a full `TraderAuthScreen`
+  with four states, six named error cases, entry points from every lock.
+- **2 - offers and shop:** badge + tap-through, "offers now" newest first, split caps with rotation,
+  pre-filled WhatsApp, share.
+- **3 - favourites and follow:** local set, chip, card, `sntp_follow` channel, dedupe keys, quiet hours,
+  deep link to the shop.
+- **4 - truthful state:** "opens in X", "open now" filter, nearest (location asked on tap only),
+  "closed until", hours-report button, the F10 change.
+- **5 - surfaces:** `dp` to `SntpDimens` file by file, four empty states, Week panel, four-tab bar.
+- **6 - deferred by decision:** two periods (evidence-gated), visitor confirmation (owner-gated).
+
+Rounds 0-3 touch no server at all. Only round 4 needs a migration.
+
+### Still open
+
+- **Defect 274** is still unverified: the device reconnected this session but
+  `com.productchat.aiphotostudio` is in the foreground, so the one-inspector-at-a-time rule keeps our
+  app closed until that app is gone.
+- Round 6's visitor confirmation needs an owner answer after round 4 is on the phone.
