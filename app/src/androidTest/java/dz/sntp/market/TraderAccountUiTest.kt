@@ -39,6 +39,8 @@ class TraderAccountUiTest {
         onLogin: ((String, String) -> Unit)? = { _, _ -> },
         onLogout: () -> Unit = {},
         onClearResult: () -> Unit = {},
+        signInRequested: Boolean = false,
+        onSignInHandled: () -> Unit = {},
     ) {
         compose.setContent {
             SntpTheme(darkTheme = false) {
@@ -66,6 +68,8 @@ class TraderAccountUiTest {
                         onLoginTrader = onLogin,
                         onLogoutTrader = onLogout,
                         onClearTraderResult = onClearResult,
+                        traderSignInRequested = signInRequested,
+                        onTraderSignInHandled = onSignInHandled,
                     )
                 }
             }
@@ -119,5 +123,26 @@ class TraderAccountUiTest {
         compose.onNodeWithText("لدي حساب تاجر").performScrollTo().performClick()
         compose.onNodeWithText("كلمة السر").assertIsDisplayed()
         assertEquals(1, clears)
+    }
+
+    /**
+     * A lock on the shop page used to open Settings at the top - notification
+     * switches and theme - and the owner had no way to tell a lock from a plain
+     * Settings visit. A request from outside must land on the trade-account form.
+     */
+    @Test
+    fun externalRequestOpensRegisterForm() {
+        render(signInRequested = true)
+        compose.onNodeWithText("البريد الإلكتروني").assertIsDisplayed()
+        compose.onNodeWithText("إنشاء الحساب").assertIsDisplayed()
+    }
+
+    /** The request is one-shot: Settings keeps rendering after it is consumed. */
+    @Test
+    fun externalRequestIsReportedHandledOnce() {
+        var handled = 0
+        render(signInRequested = true, onSignInHandled = { handled++ })
+        compose.waitForIdle()
+        assertEquals(1, handled)
     }
 }

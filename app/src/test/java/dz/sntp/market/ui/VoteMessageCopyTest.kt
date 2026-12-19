@@ -37,6 +37,7 @@ class VoteMessageCopyTest {
         VoteMessage.VOTE_CLOSED -> R.string.vote_window_closed
         VoteMessage.DAY_SETTLED -> R.string.vote_settled
         VoteMessage.TRADER_REQUIRED -> R.string.trader_required_toast
+        VoteMessage.TRADER_SIGN_IN -> R.string.trader_signin_toast
         VoteMessage.SHOP_DELETED -> R.string.shop_deleted_toast
         VoteMessage.SHOP_DELETE_FAILED -> R.string.shop_delete_failed
         VoteMessage.SHOP_OPEN_CONFIRMED -> R.string.shop_presence_open_done

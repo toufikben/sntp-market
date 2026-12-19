@@ -139,6 +139,13 @@ enum class VoteMessage {
     VOTE_CLOSED,
     DAY_SETTLED,
     TRADER_REQUIRED,
+    /**
+     * A lock was tapped and Settings was opened on the trader form. Distinct
+     * from [TRADER_REQUIRED] because that one is a refused vote, and telling a
+     * shop owner his reputation vote failed when he asked to claim a shop
+     * names the wrong action.
+     */
+    TRADER_SIGN_IN,
     SHOP_DELETED,
     SHOP_DELETE_FAILED,
     /** The owner's "we are open" tap was accepted. */

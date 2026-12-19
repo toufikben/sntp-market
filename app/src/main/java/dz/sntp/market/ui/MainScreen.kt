@@ -439,7 +439,7 @@ private fun MainContent(
                                 onForecast = { vm.openForecast(it) },
                                 isPro = ui.isPro,
                                 isTrader = ui.isTrader,
-                                onTraderRequired = { vm.setShowSettings(true) },
+                                onTraderRequired = { vm.requestTraderSignIn() },
                             )
                         }
                         2 -> ScrollTab {
@@ -451,7 +451,7 @@ private fun MainContent(
                                 onOpenShop = { detailShop = it },
                                 onAddShop = { vm.showAddShop(true) },
                                 isTrader = ui.isTrader,
-                                onTraderRequired = { vm.setShowSettings(true) },
+                                onTraderRequired = { vm.requestTraderSignIn() },
                             )
                             if (!ui.isPro) {
                                 Spacer(Modifier.height(18.dp))
@@ -530,7 +530,7 @@ private fun MainContent(
                         vm.showClaimShop(shop.id, shop.name)
                     },
                     isTrader = ui.isTrader,
-                    onTraderRequired = { vm.setShowSettings(true) },
+                    onTraderRequired = { vm.requestTraderSignIn() },
                     ownShop = shop.mine,
                     onRequestAd = { vm.requestAd(shop.id) },
                     isPro = ui.isPro,
@@ -604,6 +604,8 @@ private fun MainContent(
                         onResendConfirmation = { vm.resendTraderConfirmation() },
                         onRecoverPassword = { vm.recoverTraderPassword(it) },
                         onClearTraderResult = vm::clearTraderResult,
+                        traderSignInRequested = ui.traderSignInRequest,
+                        onTraderSignInHandled = vm::clearTraderSignInRequest,
                     )
                 }
             }
@@ -894,7 +896,7 @@ private fun TodayTab(ui: UiState, vm: MainViewModel, onVote: (String) -> Unit) {
             myVoteStatus = ui.myVoteStatus,
             myVoteCutoff = ui.myVoteCutoff,
             isTrader = ui.isTrader,
-            onRegisterTrader = { vm.setShowSettings(true) },
+            onRegisterTrader = { vm.requestTraderSignIn() },
         )
         Spacer(Modifier.height(14.dp))
         SntpButton(
@@ -1138,6 +1140,7 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.VOTE_CLOSED -> R.string.vote_window_closed
         VoteMessage.DAY_SETTLED -> R.string.vote_settled
         VoteMessage.TRADER_REQUIRED -> R.string.trader_required_toast
+        VoteMessage.TRADER_SIGN_IN -> R.string.trader_signin_toast
         VoteMessage.SHOP_DELETED -> R.string.shop_deleted_toast
         VoteMessage.SHOP_DELETE_FAILED -> R.string.shop_delete_failed
         VoteMessage.SHOP_OPEN_CONFIRMED -> R.string.shop_presence_open_done
@@ -1183,6 +1186,8 @@ private fun ToastBanner(message: VoteMessage, onDismiss: () -> Unit, modifier: M
         VoteMessage.DAY_SETTLED ->
             Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)
         VoteMessage.TRADER_REQUIRED ->
+            Triple(Icons.Filled.Person, SntpColors.Unknown, SntpColors.UnknownBg)
+        VoteMessage.TRADER_SIGN_IN ->
             Triple(Icons.Filled.Person, SntpColors.Unknown, SntpColors.UnknownBg)
         VoteMessage.SHOP_DELETED ->
             Triple(Icons.Filled.CheckCircle, SntpColors.Open, SntpColors.OpenBg)

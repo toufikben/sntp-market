@@ -138,6 +138,12 @@ data class UiState(
     val deleteAccountFailed: Boolean = false,
     val showAddShop: Boolean = false,
     val showSettings: Boolean = false,
+    /**
+     * A lock pointed at an account: Settings opens on the trader form, not on
+     * the notification rows. The owner tapped a gate that asks for an account,
+     * and landing on a screen of switches looks like the tap did nothing.
+     */
+    val traderSignInRequest: Boolean = false,
     val forecastDay: String? = null,
     val forecastResult: String? = null,
     /** True while the request is in flight, so the sheet cannot be submitted twice. */
@@ -591,6 +597,25 @@ class MainViewModel : ViewModel() {
     }
 
     fun setShowSettings(show: Boolean) = _ui.update { it.copy(showSettings = show) }
+
+    /**
+     * Every "you need an account for this" lock lands here: Settings opens, the
+     * trade-account card scrolls into view, its register form opens, and the
+     * toast says which action asked. One entry point so the four locks cannot
+     * drift into three different arrivals.
+     */
+    fun requestTraderSignIn() {
+        _ui.update {
+            it.copy(
+                showSettings = true,
+                traderSignInRequest = true,
+                toast = VoteMessage.TRADER_SIGN_IN,
+            )
+        }
+    }
+
+    /** The request reached the form; the next tap on the same lock must fire again. */
+    fun clearTraderSignInRequest() = _ui.update { it.copy(traderSignInRequest = false) }
 
     fun openForecast(day: String?) = _ui.update {
         it.copy(forecastDay = day, forecastResult = null)

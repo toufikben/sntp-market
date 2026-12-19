@@ -8,11 +8,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -37,10 +42,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,7 +102,28 @@ fun SettingsSection(
     onRecoverPassword: (String) -> Unit = {},
     /** Drops a previous attempt's outcome so a reopened auth dialog starts clean. */
     onClearTraderResult: () -> Unit = {},
+    /**
+     * A lock somewhere else asked for an account. The screen answers by
+     * bringing the trade-account card into view and opening its form - an
+     * owner who tapped a lock on the shop page must not land on the
+     * notification switches and wonder what happened.
+     */
+    traderSignInRequested: Boolean = false,
+    onTraderSignInHandled: () -> Unit = {},
 ) {
+    // A lock elsewhere asked for an account. Bring the trade-account card into
+    // view; the card itself opens its form. The requester is the standard
+    // scrolling API - no manual offsets that break when a group above changes
+    // height. Clearing the request is the card's job, not this effect's: doing
+    // it here reset the flag before the child's effect had a chance to open the
+    // dialog, which is exactly the "nothing happened" the fix is about.
+    val accountRequester = remember { BringIntoViewRequester() }
+    LaunchedEffect(traderSignInRequested) {
+        if (!traderSignInRequested) return@LaunchedEffect
+        // Let the first layout settle so the target exists before the scroll.
+        withFrameNanos { }
+        accountRequester.bringIntoView()
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -196,7 +224,10 @@ fun SettingsSection(
         )
     }
 
-    SettingsGroup(title = stringResource(R.string.settings_group_account)) {
+    SettingsGroup(
+        title = stringResource(R.string.settings_group_account),
+        modifier = Modifier.bringIntoViewRequester(accountRequester),
+    ) {
         // Identity first: who you are signed in as decides what the rows below
         // (reputation, plan) actually belong to.
         if (onRegisterTrader != null) {
@@ -212,6 +243,11 @@ fun SettingsSection(
                 onResend = onResendConfirmation,
                 onRecover = onRecoverPassword,
                 onClearResult = onClearTraderResult,
+                // The card owns the request: it opens the form and reports it
+                // consumed. One owner for one flag - two effects clearing it
+                // raced and the form never opened.
+                openRegister = traderSignInRequested,
+                onRegisterOpened = onTraderSignInHandled,
             )
             SntpDivider(Modifier.padding(horizontal = 16.dp))
         }
@@ -312,6 +348,7 @@ private fun isolate(value: String): String = "\u2066$value\u2069"
 @Composable
 private fun SettingsGroup(
     title: String,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Text(
@@ -321,7 +358,7 @@ private fun SettingsGroup(
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
-    SntpCard(contentPadding = 0.dp) {
+    SntpCard(contentPadding = 0.dp, modifier = modifier) {
         Column(Modifier.padding(vertical = 4.dp), content = content)
     }
     Spacer(Modifier.height(16.dp))
@@ -537,8 +574,24 @@ private fun TraderAccountBlock(
     onResend: () -> Unit,
     onRecover: (String) -> Unit,
     onClearResult: () -> Unit,
+    /** A lock elsewhere in the app asked for this form; open it on arrival. */
+    openRegister: Boolean = false,
+    /** The form is open; the request that carried it has been answered. */
+    onRegisterOpened: () -> Unit = {},
 ) {
     var dialogMode by remember { mutableStateOf<String?>(null) }
+    // A guest who tapped a lock is already convinced: opening the form is the
+    // answer. `dialogMode` is keyed on the request so a second tap after a
+    // dismissal reopens it instead of being ignored.
+    LaunchedEffect(openRegister) {
+        if (openRegister && email == null && pendingEmail == null) {
+            onClearResult()
+            dialogMode = "register"
+        }
+        // Reported either way: an already-signed-in owner has no form to open,
+        // and a flag left standing would reopen a dialog he dismissed.
+        if (openRegister) onRegisterOpened()
+    }
     // A signed-in result closes the auth dialog: leaving it open showed a
     // blank form again over the now-signed-in account block.
     androidx.compose.runtime.LaunchedEffect(result) {
@@ -692,7 +745,15 @@ private fun TraderAuthDialog(
             )
         },
         text = {
-            Column {
+            // The dialog is short, but the keyboard eats more than half of a
+            // small screen: without a scroll the password field ends up under
+            // the keyboard and the user types blind. `imePadding` pushes the
+            // content above it, the scroll keeps the focused field reachable.
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+            ) {
                 if (result == "pending") {
                     Text(stringResource(R.string.trader_pending_hint))
                 } else {

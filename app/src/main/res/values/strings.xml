@@ -329,6 +329,7 @@
     <string name="vote_window_closed">انتهى وقت التصويت اليوم — أُغلق باب التعديل مع إغلاق السوق</string>
     <string name="vote_settled">اكتملت ثقة اليوم — شكراً، صوتك زائد عن الحاجة اليوم</string>
     <string name="trader_required_toast">التصويت للتجار المسجلين — سجّل بالإيميل من الإعدادات</string>
+    <string name="trader_signin_toast">هذا يحتاج حساب تاجر — نموذج التسجيل مفتوح أمامك</string>
     <string name="my_vote_today">صوتك اليوم: %1$s — عدّله قبل %2$s</string>
     <string name="my_vote_open">مفتوح</string>
     <string name="my_vote_closed">مغلق</string>

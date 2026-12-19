@@ -1215,3 +1215,37 @@ The app already had a market timetable and a market-wide state board. A **shop**
 - Upload 50265884845: `uploaded versionCode 21`, mapping uploaded, `track internal set to completed`.
 - Promote 50267252162: `versionCode 21 on track alpha` (draft).
 - Not inspected on a device yet: the phone (`IR7X5DJ7KZGEHMS8`) dropped off adb during this session (`adb devices` empty after a server restart). Nothing about the shop dot has been seen on a screen; that inspection is the next step and it needs the phone back on USB.
+
+## Session 57 — v21 on the phone: what a real trader sees (2026-12-19)
+
+Session 56 shipped v21 against a green emulator and a green readback. This session put the CI build on the physical phone and looked. The emulator tested the app; the phone tested the app **as this account**, which is Pro and not a trader, and that difference is what found the defect.
+
+### What was inspected
+
+`IR7X5DJ7KZGEHMS8` (RMX3910, Android 16), CI debug APK `app-public-debug.apk` — `dz.sntp.market.debug`, versionCode 21, versionName `0.1.16-debug`. Evidence: `sntp-evidence-v21\` shots 01–18 plus the `uiautomator` dumps for each. The app was force-stopped at the end and the launcher confirmed in the foreground.
+
+| Check | Result |
+|---|---|
+| Five bottom tabs render and switch | pass |
+| Directory row shows the presence dot | outlined green + «بلا تأكيد» — correct for a shop with declared hours and no tap |
+| Detail dot beside the shop name | pass, same state |
+| `ShopPresenceNote` sentence | correct, says shop status ≠ market status |
+| Directory order | alphabetical; no Pro shop is live, so Pro-first is untestable on real data |
+| Pro sheet — audience and price | «أول 100 صاحب محل…», 1000/9000 DZD |
+| Pro sheet — features | «محلّك أولاً في الدليل», «10 أيام» |
+| Pro sheet — Pro holder | «لديك Pro بالفعل — لا حاجة لاشتراك ثانٍ», both buy buttons disabled |
+| Version line | «الإصدار 0.1.16-debug» |
+| Trader lock («ادّعِ ملكية المحل», «إضافة محل») | **fail** — opens the top of Settings |
+| `OwnerShopPanel`, hours editor, heartbeat | **not exercised** — the device account owns no shop |
+
+The emulator gate could not have caught the lock defect: `ShopPresenceUiTest` renders `SettingsSection` directly with the request already raised, so the *routing* from the lock was never in its scope. Only a tap on a real screen exercises the route.
+
+| # | Defect | Severity | Fix | Evidence |
+|---|---|---|---|---|
+| 274 | **Every trader lock landed on the top of Settings.** «ادّعِ ملكية المحل» (shop detail), «إضافة محل» (shops tab), the vote gate and «سجّل كتاجر» in the day tab all called `vm.setShowSettings(true)`, so the guest was dropped on the notification switches and theme — a screen with no account form on it. Nothing was broken and no button was dead; the destination was simply the wrong end of the page, and from the caller's side it looked like the lock had opened Settings at random. | **P2 (UX / discoverability)** | New single entry point `MainViewModel.requestTraderSignIn()`: opens Settings, raises `traderSignInRequest`, and toasts `TRADER_SIGN_IN` («هذا يحتاج حساب تاجر — نموذج التسجيل مفتوح أمامك»). `SettingsSection` carries a `BringIntoViewRequester` on the account group so the card scrolls into view, and `TraderAccountBlock` opens the register form on arrival and reports the request consumed. All four lock sites plus the day-tab register action are wired to it. `setShowSettings(true)` now means "open Settings" and nothing else. | Emulator: `TraderAccountUiTest.externalRequestOpensRegisterForm` and `externalRequestIsReportedHandledOnce`; `VoteMessageCopyTest` enumerates the new message. Phone: re-inspection after the run. |
+
+Two smaller things fixed while in there: the auth dialog's content now scrolls with `imePadding()`, so the password field is no longer typed blind under the keyboard on a 720×1604 screen; and the request flag has exactly one owner (`TraderAccountBlock`), because an earlier draft cleared it from both the parent and the child effect and the form never opened.
+
+### Still unverified on a phone
+
+The whole presence path belongs to a shop owner, and this device owns no shop. `OwnerShopPanel`, the week editor, the presence toggle and the heartbeat have only ever run under `ShopPresenceUiTest`. Making them phone-testable needs one of: an owned shop on the test account, or an admin-side grant of ownership. Recorded as a live-data gap, not a defect.
