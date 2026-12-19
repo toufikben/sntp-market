@@ -712,8 +712,37 @@ private fun TraderAccountBlock(
             onRecover = onRecover,
             onClearResult = onClearResult,
             onDismiss = { dialogMode = null },
+            onResend = { onResend() },
         )
     }
+}
+
+/**
+ * The sentence for one sign-in failure. Written as a map, not a chain of
+ * `when` branches inside the dialog, so a unit test can enumerate every code the
+ * view model can emit and prove none of them lands on a generic sentence.
+ */
+internal fun authErrorRes(code: String): Int = when (code) {
+    "auth_offline" -> R.string.auth_offline
+    "auth_bad_credentials" -> R.string.auth_bad_credentials
+    "auth_unconfirmed" -> R.string.auth_unconfirmed
+    "auth_exists" -> R.string.auth_exists
+    "auth_weak_password" -> R.string.auth_weak_password
+    "auth_bad_email" -> R.string.auth_bad_email
+    "auth_rate" -> R.string.auth_rate
+    "auth_disabled" -> R.string.auth_disabled
+    else -> R.string.auth_server
+}
+
+/**
+ * The resend/recovery path still emits the older `failed*` codes. They describe
+ * a *mail* failure rather than a sign-in one, so they keep their own words and
+ * still name the cause: the hourly cap is not "check your connection".
+ */
+internal fun authErrorResForLegacy(code: String?): Int = when (code) {
+    "failed_rate" -> R.string.auth_rate
+    "failed_server" -> R.string.auth_server
+    else -> R.string.trader_failed
 }
 
 @Composable
@@ -725,6 +754,7 @@ private fun TraderAuthDialog(
     onRecover: (String) -> Unit,
     onClearResult: () -> Unit,
     onDismiss: () -> Unit,
+    onResend: (String) -> Unit = {},
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -783,10 +813,30 @@ private fun TraderAuthDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (result == "failed") {
+                    if (result == "auth_unconfirmed") {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            stringResource(R.string.trader_failed),
+                            stringResource(R.string.auth_unconfirmed),
+                            color = SntpColors.Closed,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        TextButton(
+                            enabled = !busy && email.contains("@"),
+                            onClick = { onResend(email) },
+                        ) {
+                            Text(stringResource(R.string.trader_resend))
+                        }
+                    } else if (result != null && result.startsWith("auth_")) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(authErrorRes(result)),
+                            color = SntpColors.Closed,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    } else if (result == "failed" || result.startsWith("failed_")) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(authErrorResForLegacy(result)),
                             color = SntpColors.Closed,
                             style = MaterialTheme.typography.bodyMedium,
                         )

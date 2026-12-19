@@ -357,6 +357,26 @@ class MarketRepository(
 
     // ---------------------------------------------------------------- shops
 
+    /**
+     * The directory as last written to disk, with no network attempt at all.
+     *
+     * [loadShops] is the read that refreshes the screen: it tries the server,
+     * falls back to the same cache, and can take 18 seconds to fail. A cold
+     * start needs the rows before that call is even made, so the first frame is
+     * the market the phone already knows instead of a skeleton. Returns an empty
+     * list when nothing was ever cached — different from "the directory is
+     * empty", which is why the caller treats empty as "leave the old list".
+     */
+    suspend fun loadShopsFromCache(slug: String = marketSlug): List<Shop> =
+        withContext(Dispatchers.IO) {
+            val cached = prefs.cachedShops(slug) ?: return@withContext emptyList()
+            runCatching {
+                json.decodeFromString(
+                    kotlinx.serialization.builtins.ListSerializer(ShopDto.serializer()), cached
+                )
+            }.getOrNull()?.map(ShopDto::toDomain) ?: emptyList()
+        }
+
     suspend fun loadShops(slug: String = marketSlug, bearer: String? = null): List<Shop> =
         withContext(Dispatchers.IO) {
         // shops_public, never the table: the view withholds owner_device

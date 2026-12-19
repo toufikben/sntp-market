@@ -248,6 +248,18 @@
     <string name="ads_offline_body">لم نتمكن من جلب العروض. تحقّق من الشبكة ثم أعد المحاولة.</string>
     <string name="ads_book">اطلب عرضاً</string>
     <string name="ad_paid_label">إعلان مدفوع</string>
+    <string name="ad_open_shop">افتح محل %1$s</string>
+    <!-- Every sign-in failure names its own cause. One generic sentence sent a
+         trader with a wrong password to check his Wi-Fi. -->
+    <string name="auth_offline">لا يوجد اتصال. تحقّق من الشبكة ثم أعد المحاولة</string>
+    <string name="auth_bad_credentials">كلمة السر غير صحيحة، أو لا يوجد حساب بهذا البريد</string>
+    <string name="auth_unconfirmed">بريدك لم يُؤكَّد بعد. افتح رسالة التأكيد أولاً، أو أعد إرسالها</string>
+    <string name="auth_exists">هذا البريد مسجّل من قبل. سجّل الدخول بدل إنشاء حساب جديد</string>
+    <string name="auth_weak_password">كلمة السر قصيرة. استخدم 8 أحرف على الأقل</string>
+    <string name="auth_bad_email">صيغة البريد غير صحيحة. تحقّق منها وأعد المحاولة</string>
+    <string name="auth_rate">أرسلنا رسائل كثيرة إلى هذا البريد. انتظر دقيقة ثم أعد المحاولة</string>
+    <string name="auth_disabled">إنشاء الحسابات معطّل حالياً. راسلنا ونفتحه لك</string>
+    <string name="auth_server">رفض الخادم الطلب. أعد المحاولة بعد قليل، وإن تكرر فراسلنا</string>
     <string name="ad_vip">VIP</string>
     <string name="tab_offers">العروض</string>
     <string name="shop_website">الموقع</string>

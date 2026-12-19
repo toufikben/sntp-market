@@ -476,6 +476,11 @@ private fun MainContent(
                                 adminRequests = ui.pendingAdRequests,
                                 onActivateAd = { vm.activateAdRequest(it) },
                                 onRejectAd = { vm.rejectAdRequest(it) },
+                                // Same index the shop page resolves against, so
+                                // tapping a shop on an offer card and tapping it
+                                // in the directory arrive at the same page.
+                                shops = ui.shops,
+                                onOpenShop = { vm.openShop(it.id) },
                             )
                         }
                     }

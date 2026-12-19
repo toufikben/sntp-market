@@ -4,11 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,9 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,8 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dz.sntp.market.data.model.Shop
 import android.os.Build
 import android.widget.Toast
 import dz.sntp.market.R
@@ -69,7 +76,16 @@ fun AdsScreen(
     adminRequests: List<dz.sntp.market.data.model.AdRequest> = emptyList(),
     onActivateAd: (Long) -> Unit = {},
     onRejectAd: (Long) -> Unit = {},
+    /**
+     * The shops this market knows, by id. An offer carries a `shop_id` and had
+     * no way to say whose offer it was: the buyer read a paid card, liked it,
+     * and could not reach the shop behind it without leaving for the directory
+     * and searching for a name he had never been told.
+     */
+    shops: List<Shop> = emptyList(),
+    onOpenShop: (Shop) -> Unit = {},
 ) {
+    val shopIndex = remember(shops) { shops.associateBy { it.id } }
     var showAdvertise by remember { mutableStateOf(false) }
     // Admin-flavor only: in the public build AdminQueueHost is an empty stub
     // from src/public, so no review UI exists in the store binary at all.
@@ -128,7 +144,16 @@ fun AdsScreen(
     )
     Spacer(Modifier.height(12.dp))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items.forEach { ad -> AdCard(ad) }
+        items.forEach { ad ->
+            AdCard(
+                ad = ad,
+                // A `shop_id` that no longer resolves (shop deleted, or the
+                // campaign is nationwide and belongs to another market) simply
+                // shows no badge: a dead link is worse than no link.
+                shop = ad.shopId?.let { shopIndex[it] },
+                onOpenShop = onOpenShop,
+            )
+        }
     }
     if (showAdvertise) {
         AdvertiseDialog(onDismiss = { showAdvertise = false })
@@ -136,7 +161,11 @@ fun AdsScreen(
 }
 
 @Composable
-private fun AdCard(ad: AdItem) {
+private fun AdCard(
+    ad: AdItem,
+    shop: Shop?,
+    onOpenShop: (Shop) -> Unit,
+) {
     val hasImage = storageImageUrl(ad.imagePath) != null
     // Zero padding when there is a photo: the image must reach the card edge,
     // and its top corners are cut by the card's own clip.
@@ -152,14 +181,18 @@ private fun AdCard(ad: AdItem) {
             )
         }
         Column(Modifier.padding(if (hasImage) SntpDimens.lg else 0.dp)) {
-            AdCardBody(ad)
+            AdCardBody(ad = ad, shop = shop, onOpenShop = onOpenShop)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AdCardBody(ad: AdItem) {
+private fun AdCardBody(
+    ad: AdItem,
+    shop: Shop?,
+    onOpenShop: (Shop) -> Unit,
+) {
     val handler = LocalUriHandler.current
     val context = LocalContext.current
     // «VIP» is the visible badge; the paid disclosure stays as a quiet caption
@@ -191,6 +224,40 @@ private fun AdCardBody(ad: AdItem) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = SntpColors.TextSecondary,
             )
+        }
+
+        // Whose offer this is, and the door to it. The badge is a second line
+        // under the title rather than a corner chip because the title is the
+        // only thing the buyer already reads: attaching the shop there makes
+        // the ownership obvious without competing with the VIP disclosure.
+        shop?.let { owner ->
+            val openLabel = stringResource(R.string.ad_open_shop, owner.name)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.ShoppingCart,
+                    contentDescription = null,
+                    tint = SntpColors.TextSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                TextButton(
+                    onClick = { onOpenShop(owner) },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        // The accessible name must say where the tap goes: a
+                        // bare shop name reads as plain text to TalkBack.
+                        .semantics { contentDescription = openLabel },
+                ) {
+                    Text(
+                        text = owner.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SntpColors.DeepGreen,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
 
         if (ad.phone != null || ad.whatsapp != null || ad.url != null || (ad.lat != null && ad.lng != null)) {

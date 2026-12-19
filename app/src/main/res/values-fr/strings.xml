@@ -214,6 +214,16 @@
     <string name="ads_offline_body">Impossible de charger les offres. Vérifiez le réseau puis réessayez.</string>
     <string name="ads_book">Demander une offre</string>
     <string name="ad_paid_label">Publicité payante</string>
+    <string name="ad_open_shop">Ouvrir la boutique %1$s</string>
+    <string name="auth_offline">Pas de connexion. Vérifiez le réseau puis réessayez</string>
+    <string name="auth_bad_credentials">Mot de passe incorrect, ou aucun compte avec cet e-mail</string>
+    <string name="auth_unconfirmed">Votre e-mail n\'est pas encore confirmé. Ouvrez le lien reçu, ou renvoyez-le</string>
+    <string name="auth_exists">Cet e-mail est déjà inscrit. Connectez-vous au lieu de créer un compte</string>
+    <string name="auth_weak_password">Mot de passe trop court. Utilisez 8 caractères au minimum</string>
+    <string name="auth_bad_email">L\'adresse e-mail n\'est pas valide. Corrigez-la puis réessayez</string>
+    <string name="auth_rate">Trop de messages envoyés à cette adresse. Patientez une minute</string>
+    <string name="auth_disabled">La création de comptes est désactivée. Écrivez-nous et nous l\'activons</string>
+    <string name="auth_server">Le serveur a refusé la demande. Réessayez dans un instant</string>
     <string name="ad_vip">VIP</string>
     <string name="tab_offers">Offres</string>
     <string name="shop_website">Site web</string>

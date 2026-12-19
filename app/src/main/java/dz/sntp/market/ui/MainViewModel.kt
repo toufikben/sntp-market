@@ -324,11 +324,45 @@ class MainViewModel : ViewModel() {
                 val sku = if (e.source == "play") _ui.value.activeSku else null
                 _ui.update { it.copy(tier = e.tier, isPro = e.isPro, activeSku = sku) }
             }
+            // Rows from disk before the first network call, so the screen opens
+            // on the market the phone already knows. `refresh` then turns
+            // `refreshing` on and replaces them with server truth.
+            hydrateFromCache()
         }
         refresh(initial = true)
     }
 
     private var lastRefreshAt = 0L
+
+    /**
+     * Puts whatever is on disk on screen before the first network read starts.
+     *
+     * The gate used to be `loading`, and `loading` was only cleared by a refresh
+     * that had already waited on six server calls with an 18-second timeout
+     * each. On a weak signal inside the market that meant a skeleton for up to a
+     * minute and a half, every cold start, over data the phone already had.
+     *
+     * Only the market state and the directory are hydrated: they are the two
+     * reads that are cached to disk as they arrive, and the ones the first screen
+     * actually draws. Everything else keeps its empty value and lands with the
+     * refresh. The state comes back as CACHED/STALE, so the card's own caveat row
+     * says how old it is — opening from disk must never look like a live answer.
+     */
+    private suspend fun hydrateFromCache() {
+        val slug = prefs.selectedMarket()
+        val cachedState = runCatching { repo.cachedStateOnly(slug) }.getOrNull()
+        val cachedShops = runCatching { repo.loadShopsFromCache(slug) }.getOrNull()
+        if (cachedState == null && cachedShops.isNullOrEmpty()) return
+        _ui.update {
+            it.copy(
+                state = cachedState ?: it.state,
+                shops = cachedShops?.takeIf { s -> s.isNotEmpty() } ?: it.shops,
+                // The rows are real, so the skeleton is a lie the moment they
+                // exist. `refreshing` is the honest flag from here on.
+                loading = false,
+            )
+        }
+    }
 
     /**
      * Called when the screen comes back to the foreground. The market can open and
@@ -363,7 +397,10 @@ class MainViewModel : ViewModel() {
         lastRefreshAt = System.currentTimeMillis()
         val generation = ++refreshGeneration
         viewModelScope.launch {
-            if (initial) {
+            if (initial && _ui.value.state.source == Source.SEED) {
+                // Only a genuinely empty screen earns the skeleton. Rows that
+                // came from disk are already drawn, and swapping them out for a
+                // skeleton put the market the user was reading behind a spinner.
                 _ui.update { it.copy(loading = true) }
             } else {
                 _ui.update { it.copy(refreshing = true) }
@@ -980,15 +1017,49 @@ class MainViewModel : ViewModel() {
 
     // ---------------------------------------------------------- trader auth
 
+    /**
+     * Turns a failed sign-up/sign-in into a code the form can name.
+     *
+     * Every one of these used to arrive as «تعذّرت العملية. تحقق من الاتصال»
+     * (trader_failed), which sent a trader with a wrong password to check his
+     * Wi-Fi, and told a man whose address was never confirmed to keep trying the
+     * same password. GoTrue names the cause in the body; the code is only read
+     * here, never shown.
+     */
+    private fun traderAuthOutcome(err: Throwable?): String {
+        val api = err as? ApiException ?: return "auth_offline"
+        val body = api.body.lowercase()
+        // GoTrue's OAuth-style codes, then the older message-only answers.
+        return when {
+            body.contains("email_not_confirmed") ||
+                body.contains("email not confirmed") -> "auth_unconfirmed"
+            body.contains("invalid_credentials") ||
+                body.contains("invalid login credentials") -> "auth_bad_credentials"
+            body.contains("user_already_exists") ||
+                body.contains("already registered") -> "auth_exists"
+            body.contains("weak_password") ||
+                body.contains("password should be") -> "auth_weak_password"
+            body.contains("over_email_send_rate_limit") ||
+                body.contains("rate_limit") || api.code == 429 -> "auth_rate"
+            body.contains("email_address_invalid") ||
+                body.contains("unable to validate email") -> "auth_bad_email"
+            body.contains("signup_disabled") ||
+                body.contains("email_provider_disabled") -> "auth_disabled"
+            api.code >= 500 -> "auth_server"
+            else -> "auth_server"
+        }
+    }
+
     fun registerTrader(email: String, password: String) {
         if (_ui.value.traderBusy) return
         viewModelScope.launch {
             _ui.update { it.copy(traderBusy = true, traderResult = null) }
-            val outcome: String = try {
-                app.auth.registerTrader(email.trim(), password).getOrNull()
+            val res = try {
+                app.auth.registerTrader(email.trim(), password)
             } catch (e: Exception) {
-                null
-            } ?: "failed"
+                Result.failure(e)
+            }
+            val outcome = res.getOrNull() ?: traderAuthOutcome(res.exceptionOrNull())
             _ui.update {
                 it.copy(
                     traderBusy = false,
@@ -1004,16 +1075,17 @@ class MainViewModel : ViewModel() {
         if (_ui.value.traderBusy) return
         viewModelScope.launch {
             _ui.update { it.copy(traderBusy = true, traderResult = null) }
-            val ok = try {
-                app.auth.loginTrader(email.trim(), password).isSuccess
+            val res = try {
+                app.auth.loginTrader(email.trim(), password)
             } catch (e: Exception) {
-                false
+                Result.failure(e)
             }
+            val outcome = if (res.isSuccess) "signed" else traderAuthOutcome(res.exceptionOrNull())
             _ui.update {
                 it.copy(
                     traderBusy = false,
-                    traderResult = if (ok) "signed" else "failed",
-                    traderPendingEmail = if (ok) null else it.traderPendingEmail,
+                    traderResult = outcome,
+                    traderPendingEmail = if (outcome == "signed") null else it.traderPendingEmail,
                 )
             }
             refreshTraderState()

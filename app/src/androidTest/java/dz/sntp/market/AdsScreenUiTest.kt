@@ -114,4 +114,54 @@ class AdsScreenUiTest {
         compose.onNodeWithText("اطلب عرضاً").assertIsDisplayed()
         compose.onNodeWithText("لا يوجد اتصال").assertDoesNotExist()
     }
+
+    /**
+     * An offer that belongs to a shop must lead to that shop. The card knew its
+     * `shop_id` and offered no way to reach the shop, so a buyer who liked a
+     * paid ad had to leave for the directory and search a name nobody had told
+     * him.
+     */
+    @Test
+    fun anOfferShowsItsShopAndTheShopIsTappable() {
+        val shop = Shop(
+            id = "shop-1",
+            name = "محل الأمين",
+            category = "shop_cat_shoes",
+            phone = null,
+            whatsapp = null,
+            isVerified = false,
+            shopNumber = null,
+        )
+        var opened: Shop? = null
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                AdsScreen(
+                    items = listOf(ad(1, "تخفيض 20% على الأحذية").copy(shopId = "shop-1")),
+                    shops = listOf(shop),
+                    onOpenShop = { opened = it },
+                )
+            }
+        }
+        compose.onNodeWithText("محل الأمين").assertIsDisplayed()
+        compose.onNodeWithText("محل الأمين").performClick()
+        assertEquals("shop-1", opened?.id)
+    }
+
+    /**
+     * A `shop_id` nothing resolves (shop deleted, or a nationwide campaign from
+     * another market) draws no badge: a dead link is worse than no link.
+     */
+    @Test
+    fun anOfferWithAnUnknownShopDrawsNoBadge() {
+        compose.setContent {
+            SntpTheme(darkTheme = false) {
+                AdsScreen(
+                    items = listOf(ad(1, "قهوة بالجملة").copy(shopId = "gone")),
+                    shops = emptyList(),
+                )
+            }
+        }
+        compose.onNodeWithText("قهوة بالجملة").assertIsDisplayed()
+        compose.onNodeWithText("افتح محل", substring = true).assertDoesNotExist()
+    }
 }
