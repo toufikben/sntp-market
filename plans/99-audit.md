@@ -1327,3 +1327,57 @@ single boolean closure is exactly the input that produces the false permanent cl
 4. Wholesale prices inside the ad — legal/competitive effect in Algeria, and it changes which
    ads the owner accepts.
 5. Ad cap — 10 per market as today, or 10 per advertiser?
+
+---
+
+## Session 59 - product review, second pass (2026-12-19)
+
+### What was read this pass
+
+Completed the surfaces the first pass had not opened: `ShopDetailScreen.kt` (557), `HistorySection.kt`
+(358), `VoteSection.kt` 220-469 (`WeekSection`), `Ads.kt`, `AdItem.kt`, `StatusCard.kt` 1-200 and
+380-599 (`DetailRows`), `Shop.kt`, `ShopHoursDialog.kt`, `SntpComponents.kt` 1-160,
+`components/ShopPresence.kt`, `MainViewModel.kt` 1-160 / 380-639, `MarketRepository.kt` 340-459,
+`MarketProximity.kt`, `ui/theme/Dimens.kt`. Plus two measurements across the tree: raw `dp` counts per
+UI file, and string-parity between `values/` and `values-fr/`.
+
+### Findings added on top of Session 58
+
+- **F13/F14, the structural one.** The open shop is `detailShop` held with `remember` inside
+  `MainScreen` (`MainScreen.kt:451`) and `ShopDetailScreen` is only reachable from the shops tab
+  (`:521`). An ad card therefore cannot navigate to its shop even if it knows `shopId` - there is no
+  channel. The fix is to lift it: `openShopId` in `UiState` plus `openShop`/`closeShop`. That also
+  fixes a live defect: the system back button does not close the shop page today, because it is not a
+  navigation destination.
+- **F15.** `distanceWithAccuracy` (`MarketProximity.kt`) is written and clamped identically to the
+  server, and is not used to order anything. A "nearest to me" sort is free.
+- **F16.** 357 strings in each of `values/` and `values-fr/`, no asymmetry. The parity check is worth
+  keeping as a gate; nothing to fix.
+- **F17.** The visual system is correct and under-used: 66 raw `dp` in `MainScreen.kt`, 65 in
+  `SettingsSection.kt`, 38 in `ShopDetailScreen.kt`, 36 in `VoteSection.kt`, against 7 / 9 file-level
+  uses of `SntpDimens`. Two sibling cards carry different gutters, which reads as accidental. This is
+  the honest content of "make the UI more professional" - not a new palette.
+
+### Plan rewritten as four rounds
+
+`plans/102-product-review.md` is now v2:
+
+- **A - wiring, no server:** `openShopId` in the ViewModel, one `ShopIndex`, shop badge + presence on
+  the ad card with tap-through, an "offers now" section on the shop page, "opens in X", an "open now"
+  filter, nearest-first, share.
+- **B - visual unification, no logic:** `dp` to `SntpDimens` file by file, complete empty states,
+  Week folded into Today behind a collapsible panel, one-line note distinguishing history from habit.
+- **C - bar and registration:** Settings as the fifth tab, `Navigation.kt` comment and `spec 3.4`
+  corrected.
+- **D - server:** two periods per day (slot 1..3), "closed until" bounded at 7 days, price/unit/validity
+  on the offer, per-shop ad cap, the F10 decision.
+
+Round A now comes first because it removes the structural blocker; the previous ordering put the
+tab-bar change before the wiring, which would have shipped a navigation change on top of a page that
+cannot be reached from two of its own surfaces.
+
+### Still blocked, unchanged
+
+Defect 274 is unverified on the phone: the device is disconnected. The review's five questions (F10
+heartbeat pricing, Week placement, midday closures, wholesale prices, ad cap scope) are unanswered and
+round D does not start without them. `a1fbe5b` is committed and not pushed.
