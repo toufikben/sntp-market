@@ -329,7 +329,7 @@
     <string name="trader_section_title">Compte commerçant</string>
     <string name="trader_welcome_reason">Publier votre boutique et vos offres demande un compte. La consultation reste libre.</string>
     <string name="trader_create_account">Créer un compte</string>
-    <string name="trader_have_account">J\\'ai déjà un compte</string>
+    <string name="trader_have_account">J\'ai déjà un compte</string>
     <string name="trader_show_password">Afficher</string>
     <string name="trader_hide_password">Masquer</string>
     <string name="trader_strength">Force du mot de passe : %1$s</string>
@@ -339,7 +339,7 @@
     <string name="trader_confirm_sent">Nous avons envoyé un lien de confirmation à %1$s. Ouvrez le message, puis connectez-vous.</string>
     <string name="trader_register_hint">Nous vous enverrons un lien de confirmation à cette adresse.</string>
     <string name="trader_resend_in">Renvoyer dans %1$d s</string>
-    <string name="trader_changed_email">Changer d\\'adresse</string>
+    <string name="trader_changed_email">Changer d\'adresse</string>
     <string name="trader_email_invalid">Saisissez une adresse valide</string>
     <string name="trader_password_short">Mot de passe trop court — 6 caractères au minimum</string>
     <string name="open_account">Votre compte</string>
