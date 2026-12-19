@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dz.sntp.market.data.model.AdCampaignRef
 import dz.sntp.market.data.model.AdItem
+import dz.sntp.market.data.model.Shop
 import dz.sntp.market.ui.AdsScreen
 import dz.sntp.market.ui.theme.SntpTheme
 import org.junit.Assert.assertEquals
